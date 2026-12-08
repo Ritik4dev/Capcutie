@@ -1,0 +1,26 @@
+# Virtual environments & caches
+.venv/
+.venv-reframe/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Local media, outputs, renders & preview caches
+output/
+work/
+_studio_cache/
+input/*.mp4
+input/*.mov
+input/*.mkv
+input/*.avi
+input/*.wav
+input/*.mp3
+
+# Logs, OS & secrets
+*.log
+.env
+.env.local
+.DS_Store
+Thumbs.db

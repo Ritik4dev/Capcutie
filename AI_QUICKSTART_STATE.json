@@ -1,0 +1,40 @@
+{
+  "app_name": "Coffee — CapCut Studio",
+  "repo_url": "https://github.com/Ritik4dev/Capcutie",
+  "workspace_root": "c:/Users/ritik_kk99eyc/Downloads/asddf",
+  "python_venv": "c:/Users/ritik_kk99eyc/Downloads/asddf/.venv/Scripts/python.exe",
+  "reframe_venv": "c:/Users/ritik_kk99eyc/Downloads/asddf/.venv-reframe/Scripts/reframe.exe",
+  "onboarding_docs": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "SYMBOL_MAP.md",
+    "STUDIO_HANDOFF_GUIDE.md"
+  ],
+  "verify_suite_path": "tests/verify_studio.py",
+  "verify_command_powershell": "$env:QT_QPA_PLATFORM=\"offscreen\"; .\\.venv\\Scripts\\python.exe -u tests\\verify_studio.py",
+  "current_milestone": "Phase 14 Complete — Editable multi-photo revolving FX & per-photo text on CapCut timeline + uncluttered PhotoDeckEditorWidget + zero-waste AI handoff docs.",
+  "capcut_9_9_internals": {
+    "timeline_json_source_of_truth": "Timelines/<main_timeline_id>/draft_content.json synced alongside root draft_content.json, .bak, template-2.tmp, project.json, draft_meta_info.json, and root_meta_info.json via capcut_draft_ops._save_draft_json(). NEVER write only root draft_content.json.",
+    "why_home_bounce_is_needed": "CapCut Desktop holds the open timeline in RAM and maintains a .locked marker file; external disk writes while open are ignored or overwritten on CapCut autosave. Therefore edits use run_with_safe_capcut_reload(): send Ctrl+Alt+Q -> wait for .locked=False AND status=='home' -> mutate JSON + move draft to index 0 in root_meta_info.json -> click thumbnail cover above HomePageDraftTitle:<name> (with double-click/Enter fallbacks) until .locked or status=='edit' confirms re-entry.",
+    "official_capcut_previews_source": "%LOCALAPPDATA%/CapCut/User Data/Cache/ressdk_db/*/rp.db (SQLite table http_cache -> get_resources_by_category_id -> common_attr.cover_url.small animated GIFs/PNGs + effect_id).",
+    "text_cloning_quirks": "CapCut Desktop GUI writes type='out' animations with start=0 and links bezier ease curves in common_keyframes via graphID referencing top-level keyframe_graph_list[]; Compound Clips live inside materials.drafts[].draft.",
+    "multi_photo_card_fx_tracks": "CARD_EDITABLE_FX (orbit, carousel-spin, fan-build, place-in-grid, phone-fan, noise, etc.) export individual keyframed VideoSegments + linked TextSegments onto studio_fx_photo_<N>* and studio_fx_photo_text_<N>* tracks. With behind_person=True, segments split at depth==0 zero-crossings around a windowed studio_fx_subject_cutout track (render_index=14500); with behind_person=False, each photo stays as 1 uninterrupted clip."
+  },
+  "module_map": {
+    "capcut_studio_dock.py": "Coffee PySide6 GUI: Fullscreen toggle (F11), Focus Mode, WheelScrollGuard, DelayedRichTooltipFilter, live timeline scrub & mtime watcher, 8 tool tabs + redesigned 2-tab Effects Studio with conditional PhotoDeckEditorWidget & collapsed Advanced Queue.",
+    "capcut_draft_ops.py": "CapCut 9.9 draft CRUD, undo/redo snapshots, UIA home/reopen loop, _apply_editable_card_fx_to_draft (revolving/card photo + linked text keyframe tracks), clear_claude_effects_from_draft, apply_claude_effects_to_draft, deep cloning, apply_master_reel_preset_to_draft.",
+    "visual_widgets.py": "VisualPreviewCard, VisualEffectGalleryWidget, InteractiveFrameCanvas, InteractiveTimelineStripWidget, PhotoDeckEditorWidget (multi-photo picker, click-to-swap thumbnail, reorder, inline per-photo text).",
+    "preview_catalog.py": "Real-image sprite strip baker (.preview_version='real_v2'), real PCM SFX waveform strips, official CapCut GIF catalog fetcher, BrandMemoryStore, SFXBookmarkStore, ClonePackStore, ZoomCurvePresetStore.",
+    "reference_analyzer.py": "Direct Reel/Short URL downloader (yt-dlp + og:video fallback), frame-by-frame RapidOCR + color/glow/curve extractor, build_master_reel_preset(), remap_master_preset_for_topic().",
+    "capcut_catalog.py": "826 pycapcut built-in assets + load_official_capcut_catalog() + lookup_official_capcut_cover().",
+    "sfx_planner.py": "Wyzowl SFX Kit index + custom user Trendy SFX folders, WAV transcode cache, ducking, Tone budgets.",
+    "body_tracker.py": "MediaPipe face/hand/pose/selfie segmentation anchors, 10 spatial caption modes, and windowed render_subject_cutout_overlay(..., time_window=...).",
+    "studio_preview.py": "5s/10s/15s non-destructive MP4+WAV preview renderers + read_template_clip_visual_style()."
+  },
+  "constraints": [
+    "Windows PowerShell 5.1 only (use `;` instead of `&&`/`||`).",
+    "Never launch browser or CapCut UI just to take verification screenshots; run tests/verify_studio.py and ask user to inspect visually.",
+    "Never install conflicting packages (like librosa) into .venv (protects numpy/opencv/mediapipe pins). yt-dlp==2026.12.06 is installed cleanly.",
+    "Keep STARTER_PRESETS keys synchronized with CapCutStudioDock._gather_preset_config()."
+  ]
+}

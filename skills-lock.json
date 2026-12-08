@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "tscaps-editor": {
+      "commit": "6c4023fb4ce3b53f3a496ae3cfcc0f8abd6f02a1",
+      "computedHash": "fb4a3deed0a32ab4ba882fb2bf610e8912a3897814877f2b2dd5c83155d2a7ba",
+      "skillPath": "skills/tscaps-editor/SKILL.md",
+      "source": "francozanardi/tscaps",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
