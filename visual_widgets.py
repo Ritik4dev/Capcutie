@@ -3,11 +3,13 @@
 Provides:
 - VisualPreviewCard & VisualEffectGalleryWidget (12-frame sprite-strip hover/focus playback)
 - InteractiveFrameCanvas (drop-in QLabel replacement with point pick, drag-zoom box, safe zones, split wipe)
-- InteractiveTimelineStripWidget (multi-track visual timeline with scrubbing & right-click quick actions)
+- InteractiveTimelineStripWidget (multi-track timeline with scrubbing & quick actions)
+- EffectTimelineWidget (effect ranges with scrubbing, edge dragging, and zoom)
 """
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -456,6 +458,13 @@ class VisualPreviewCard(QFrame):
         self.hovered.emit(self._item_id)
         super().enterEvent(event)
 
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        # Hover scrub across card thumbnail frames (#78)
+        if self._is_hovered and len(self._frames) > 1 and self.width() > 8:
+            frac = max(0.0, min(0.999, float(event.position().x()) / float(self.width())))
+            self.set_frame_index(int(frac * len(self._frames)))
+        super().mouseMoveEvent(event)
+
     def leaveEvent(self, event: QEvent) -> None:
         self._is_hovered = False
         self._apply_card_style()
@@ -856,17 +865,12 @@ class VisualEffectGalleryWidget(QWidget):
 # ---------------------------------------------------------------------------
 
 
-class InteractiveFrameCanvas(QLabel):
-    """Drop-in QLabel replacement for LiveVideoPlayerWidget with CapCut spatial tools."""
+class SpatialCanvasMixin:
+    """Shared interactive spatial HUD (Pick Point, Drag Zoom, Split B/A, Safe Zones, Transform Layer)."""
 
-    pointPicked = Signal(float, float)
-    zoomBoxPicked = Signal(float, float, float)
-    splitRatioChanged = Signal(float)
+    VALID_MODES = ("view", "pick_point", "drag_zoom_box", "transform_layer")
 
-    VALID_MODES = ("view", "pick_point", "drag_zoom_box")
-
-    def __init__(self, text: str = "", parent: QWidget | None = None) -> None:
-        super().__init__(text, parent)
+    def _init_spatial_hud(self) -> None:
         self._mode: str = "view"
         self._safe_zones: bool = False
         self._split_enabled: bool = False
@@ -878,12 +882,142 @@ class InteractiveFrameCanvas(QLabel):
         self._dragging_box: bool = False
         self._drag_start: QPointF = QPointF()
         self._drag_current: QPointF = QPointF()
-        self._last_zoom_box: tuple[float, float, float, float] | None = None  # norm rect (x0,y0,x1,y1)
+        self._last_zoom_box: tuple[float, float, float, float] | None = None
         self._last_zoom_pct: float | None = None
+        self._transform_layer: dict[str, Any] | None = None
+        self._dragging_transform = False
+        self._transform_drag_kind = ""
+        self._transform_drag_origin = QPointF()
+        self._transform_start = (0.0, 0.35, 1.0, 0.0)
+        self._transform_start_radius = 1.0
+        self._transform_start_angle = 0.0
+        # Direct NLE canvas selection/drag over TimelineScene layers
+        self._state: Any | None = None
+        self._selected_layer_id: str = ""
+        self._selected_layer_kind: str = ""
+        self._dragging_scene_layer: bool = False
+        self._scene_drag_kind: str = ""
+        self._scene_drag_origin: QPointF = QPointF()
+        self._scene_drag_snapshot: dict[str, Any] = {}
+        self._scene_drag_radius: float = 1.0
+        self._scene_drag_angle: float = 0.0
+        self._scene_last_patch: dict[str, Any] = {}
+        self.setMouseTracking(True)  # type: ignore[attr-defined]
 
-        self.setMouseTracking(True)
+    def set_eval_state_only(self, state: Any | None) -> None:
+        self._state = state
+        self.update()  # type: ignore[attr-defined]
 
-    # -- Public API --
+    def set_selected_layer(self, kind: str, segment_id: str) -> None:
+        self._selected_layer_kind = str(kind or "")
+        self._selected_layer_id = str(segment_id or "")
+        self.update()  # type: ignore[attr-defined]
+
+    def selected_layer(self) -> tuple[str, str]:
+        return self._selected_layer_kind, self._selected_layer_id
+
+    def _scene_layer_entries(self, rect: QRectF) -> list[dict[str, Any]]:
+        """Build ordered list of interactive spatial boxes (captions -> overlays -> video) at current state."""
+        st = getattr(self, "_state", None)
+        if st is None or not rect.isValid() or rect.width() <= 2.0:
+            return []
+        entries: list[dict[str, Any]] = []
+        # 1. Active captions (topmost visual hit priority)
+        for cap in reversed(getattr(st, "active_captions", None) or []):
+            sid = str(getattr(cap, "segment_id", "") or "")
+            if not sid:
+                continue
+            cx = rect.left() + (float(cap.x_norm) + 1.0) * 0.5 * rect.width()
+            cy = rect.top() + (1.0 - float(cap.y_norm)) * 0.5 * rect.height()
+            px = max(11, int(round(rect.height() * 0.052 * max(0.35, float(cap.size) * float(getattr(cap, "scale", 1.0)) / 8.5))))
+            fnt = QFont("Anton" if not cap.font_path else Path(cap.font_path).stem, px)
+            fnt.setPixelSize(px)
+            fm = QFontMetrics(fnt)
+            tw = max(44.0, float(fm.horizontalAdvance(cap.text)) + 20.0)
+            th = max(24.0, float(fm.height()) + 10.0)
+            entries.append({
+                "kind": "caption",
+                "segment_id": sid,
+                "label": cap.text[:22],
+                "cx": cx,
+                "cy": cy,
+                "w": tw,
+                "h": th,
+                "x_norm": float(cap.x_norm),
+                "y_norm": float(cap.y_norm),
+                "scale": float(getattr(cap, "scale", 1.0)),
+                "font_size": float(cap.size),
+                "rotation": float(getattr(cap, "rotation_deg", 0.0)),
+                "ref": cap,
+            })
+        # 2. Active overlays
+        for ov in reversed(getattr(st, "active_overlays", None) or []):
+            sid = str(ov.get("segment_id") or "")
+            if not sid:
+                continue
+            cx = rect.left() + (float(ov.get("x_norm", 0.0)) + 1.0) * 0.5 * rect.width()
+            cy = rect.top() + (1.0 - float(ov.get("y_norm", 0.0))) * 0.5 * rect.height()
+            sx = max(0.05, float(ov.get("scale_x", 1.0)))
+            sy = max(0.05, float(ov.get("scale_y", 1.0)))
+            tw = max(28.0, rect.width() * 0.34 * sx)
+            th = max(28.0, tw * (sy / sx))
+            entries.append({
+                "kind": "overlay",
+                "segment_id": sid,
+                "label": str(ov.get("track_name") or Path(str(ov.get("path") or "Overlay")).stem)[:22],
+                "cx": cx,
+                "cy": cy,
+                "w": tw,
+                "h": th,
+                "x_norm": float(ov.get("x_norm", 0.0)),
+                "y_norm": float(ov.get("y_norm", 0.0)),
+                "scale_x": sx,
+                "scale_y": sy,
+                "rotation": float(ov.get("rotation_deg", 0.0)),
+                "ref": ov,
+            })
+        # 3. Primary video fallback
+        psid = str(getattr(st, "primary_segment_id", "") or "")
+        if psid:
+            tf = st.transform
+            sx = max(0.1, float(tf.scale_x))
+            sy = max(0.1, float(tf.scale_y))
+            cx = rect.left() + (float(tf.pos_x) + 1.0) * 0.5 * rect.width()
+            cy = rect.top() + (1.0 - float(tf.pos_y)) * 0.5 * rect.height()
+            entries.append({
+                "kind": "video",
+                "segment_id": psid,
+                "label": f"Video Clip #{getattr(st, 'clip_index', 0) + 1}",
+                "cx": cx,
+                "cy": cy,
+                "w": max(40.0, rect.width() * sx),
+                "h": max(40.0, rect.height() * sy),
+                "x_norm": float(tf.pos_x),
+                "y_norm": float(tf.pos_y),
+                "scale_x": sx,
+                "scale_y": sy,
+                "rotation": float(tf.rotation_deg),
+                "ref": tf,
+            })
+        return entries
+
+    def _entry_hit_kind(self, pos: QPointF, entry: dict[str, Any]) -> str:
+        cx, cy = float(entry["cx"]), float(entry["cy"])
+        w, h = float(entry["w"]), float(entry["h"])
+        rot = float(entry.get("rotation", 0.0))
+        dx, dy = pos.x() - cx, pos.y() - cy
+        ang = math.radians(rot)
+        lx = math.cos(ang) * dx + math.sin(ang) * dy
+        ly = -math.sin(ang) * dx + math.cos(ang) * dy
+        if entry["kind"] != "video" and math.hypot(lx, ly + h * 0.5 + 18.0) <= 12.0:
+            return "rotate"
+        # Four corners resize handle check (especially bottom-right & all corners for selected)
+        for hx, hy in ((-w * 0.5, -h * 0.5), (w * 0.5, -h * 0.5), (-w * 0.5, h * 0.5), (w * 0.5, h * 0.5)):
+            if math.hypot(lx - hx, ly - hy) <= 13.0:
+                return "scale"
+        if abs(lx) <= w * 0.5 + 4.0 and abs(ly) <= h * 0.5 + 4.0:
+            return "move"
+        return ""
 
     def interaction_mode(self) -> str:
         return self._mode
@@ -894,29 +1028,683 @@ class InteractiveFrameCanvas(QLabel):
             raise ValueError(f"Unsupported interaction mode {mode!r}; expected one of {self.VALID_MODES}.")
         self._mode = m
         self._dragging_box = False
-        if m == "pick_point":
-            self.setCursor(Qt.CursorShape.CrossCursor)
-        elif m == "drag_zoom_box":
-            self.setCursor(Qt.CursorShape.CrossCursor)
+        self._dragging_transform = False
+        if m in ("pick_point", "drag_zoom_box"):
+            self.setCursor(Qt.CursorShape.CrossCursor)  # type: ignore[attr-defined]
+        elif m == "transform_layer":
+            self.setCursor(Qt.CursorShape.SizeAllCursor)  # type: ignore[attr-defined]
+            self.setToolTip("Drag the headline to move it · drag the lower-right handle to resize · drag the top handle to rotate")  # type: ignore[attr-defined]
         else:
-            self.setCursor(Qt.CursorShape.ArrowCursor)
-        self.update()
+            self.setCursor(Qt.CursorShape.ArrowCursor)  # type: ignore[attr-defined]
+            self.setToolTip("")  # type: ignore[attr-defined]
+        self.update()  # type: ignore[attr-defined]
 
     def set_safe_zones(self, enabled: bool) -> None:
         self._safe_zones = bool(enabled)
-        self.update()
+        self.update()  # type: ignore[attr-defined]
 
     def set_split_compare(self, enabled: bool, compare_pixmap: QPixmap | None = None) -> None:
         self._split_enabled = bool(enabled)
         self._compare_pixmap = compare_pixmap
-        self.update()
+        self.update()  # type: ignore[attr-defined]
 
     def clear_overlays(self) -> None:
         self._picked_point_norm = None
         self._last_zoom_box = None
         self._last_zoom_pct = None
         self._dragging_box = False
-        self.update()
+        self.update()  # type: ignore[attr-defined]
+
+    def set_transform_layer(
+        self,
+        text: str,
+        *,
+        x: float = 0.0,
+        y: float = 0.35,
+        scale: float = 1.0,
+        rotation: float = 0.0,
+        color: str = "#FFD60A",
+    ) -> None:
+        value = str(text or "").strip()
+        if not value:
+            self._transform_layer = None
+        else:
+            self._transform_layer = {
+                "text": value,
+                "x": _clamp(float(x), -1.0, 1.0),
+                "y": _clamp(float(y), -1.0, 1.0),
+                "scale": _clamp(float(scale), 0.25, 3.0),
+                "rotation": _clamp(float(rotation), -180.0, 180.0),
+                "color": str(color or "#FFD60A"),
+            }
+        self.update()  # type: ignore[attr-defined]
+
+    def set_transform_image_layer(
+        self,
+        pixmap: QPixmap | None,
+        *,
+        x: float = 0.0,
+        y: float = 0.0,
+        scale: float = 1.0,
+        rotation: float = 0.0,
+        base_scale_x: float = 1.0,
+        base_scale_y: float = 1.0,
+        base_rotation: float = 0.0,
+        alpha: float = 1.0,
+    ) -> None:
+        """Show an image as a separate, directly manipulable preview layer."""
+        if pixmap is None or pixmap.isNull():
+            self.clear_transform_layer()
+            return
+        self._transform_layer = {
+            "pixmap": QPixmap(pixmap),
+            "x": _clamp(float(x), -1.0, 1.0),
+            "y": _clamp(float(y), -1.0, 1.0),
+            "scale": _clamp(float(scale), 0.25, 3.0),
+            "rotation": _clamp(float(rotation), -180.0, 180.0),
+            "base_scale_x": max(0.05, min(3.0, float(base_scale_x))),
+            "base_scale_y": max(0.05, min(3.0, float(base_scale_y))),
+            "base_rotation": float(base_rotation),
+            "alpha": _clamp(float(alpha), 0.0, 1.0),
+            "color": "#d4d4d8",
+        }
+        self.update()  # type: ignore[attr-defined]
+
+    def clear_transform_layer(self) -> None:
+        self._transform_layer = None
+        self._dragging_transform = False
+        self.update()  # type: ignore[attr-defined]
+
+    def transform_layer_values(self) -> tuple[float, float, float, float] | None:
+        layer = self._transform_layer
+        if not layer:
+            return None
+        return float(layer["x"]), float(layer["y"]), float(layer["scale"]), float(layer["rotation"])
+
+    def _transform_geometry(self, rect: QRectF) -> tuple[QPointF, float, float, float, float] | None:
+        layer = self._transform_layer
+        if not layer:
+            return None
+        center = self.capcut_norm_to_widget(float(layer["x"]), float(layer["y"]))
+        scale = float(layer["scale"])
+        pixmap = layer.get("pixmap")
+        if isinstance(pixmap, QPixmap) and not pixmap.isNull():
+            sx = float(layer.get("base_scale_x", 1.0))
+            sy = float(layer.get("base_scale_y", 1.0))
+            width = max(24.0, rect.width() * 0.28 * scale * sx)
+            height = width * pixmap.height() / max(1.0, pixmap.width()) * (sy / max(0.05, sx))
+            if height > rect.height() * 0.82:
+                factor = rect.height() * 0.82 / height
+                width *= factor
+                height *= factor
+            return center, width, height, float(layer.get("base_rotation", 0.0)) + float(layer["rotation"]), 0.0
+        font = QFont("Anton")
+        font_px = max(13, int(rect.height() * 0.105 * scale))
+        font.setPixelSize(font_px)
+        metrics = QFontMetrics(font)
+        text_w = float(metrics.horizontalAdvance(str(layer["text"])))
+        max_w = max(36.0, rect.width() * 0.88)
+        if text_w > max_w:
+            font_px = max(10, int(font_px * max_w / max(1.0, text_w)))
+            font.setPixelSize(font_px)
+            metrics = QFontMetrics(font)
+            text_w = float(metrics.horizontalAdvance(str(layer["text"])))
+        width = min(max_w, text_w + max(18.0, font_px * 0.56))
+        height = float(metrics.height()) + max(10.0, font_px * 0.5)
+        return center, width, height, float(layer["rotation"]), float(font_px)
+
+    def _transform_local_point(self, pos: QPointF, geometry: tuple[QPointF, float, float, float, float]) -> QPointF:
+        center, _w, _h, rotation, _font = geometry
+        dx, dy = pos.x() - center.x(), pos.y() - center.y()
+        angle = math.radians(rotation)
+        return QPointF(math.cos(angle) * dx + math.sin(angle) * dy, -math.sin(angle) * dx + math.cos(angle) * dy)
+
+    def _transform_hit_kind(self, pos: QPointF, rect: QRectF) -> str:
+        geometry = self._transform_geometry(rect)
+        if geometry is None:
+            return ""
+        _center, width, height, _rotation, _font_px = geometry
+        local = self._transform_local_point(pos, geometry)
+        if math.hypot(local.x(), local.y() + height * 0.5 + 20.0) <= 12.0:
+            return "rotate"
+        if math.hypot(local.x() - width * 0.5, local.y() - height * 0.5) <= 13.0:
+            return "scale"
+        if abs(local.x()) <= width * 0.5 and abs(local.y()) <= height * 0.5:
+            return "move"
+        return ""
+
+    def displayed_pixmap_rect(self) -> QRectF:
+        return QRectF(self.contentsRect())  # type: ignore[attr-defined]
+
+    def widget_to_capcut_norm(self, pos: QPointF) -> tuple[float, float] | None:
+        """Convert widget coordinates into CapCut bottom-up normalized coordinates [-1, 1]."""
+        rect = self.displayed_pixmap_rect()
+        if not rect.isValid() or rect.width() <= 1.0 or rect.height() <= 1.0:
+            return None
+        fx = (pos.x() - rect.left()) / rect.width()
+        fy = (pos.y() - rect.top()) / rect.height()
+        x_norm = round(_clamp(fx * 2.0 - 1.0, -1.0, 1.0), 4)
+        y_norm = round(_clamp(1.0 - fy * 2.0, -1.0, 1.0), 4)
+        return (x_norm, y_norm)
+
+    def capcut_norm_to_widget(self, x_norm: float, y_norm: float) -> QPointF:
+        rect = self.displayed_pixmap_rect()
+        fx = (float(x_norm) + 1.0) * 0.5
+        fy = (1.0 - float(y_norm)) * 0.5
+        return QPointF(rect.left() + fx * rect.width(), rect.top() + fy * rect.height())
+
+    def _clamp_to_rect(self, pos: QPointF, rect: QRectF) -> QPointF:
+        return QPointF(
+            _clamp(pos.x(), rect.left(), rect.right()),
+            _clamp(pos.y(), rect.top(), rect.bottom()),
+        )
+
+    def _handle_hud_mouse_press(self, event: QMouseEvent) -> bool:
+        rect = self.displayed_pixmap_rect()
+        pos = event.position()
+        if event.button() == Qt.MouseButton.RightButton and rect.isValid() and rect.contains(pos):
+            entries = self._scene_layer_entries(rect)
+            hit_entry = None
+            for ent in entries:
+                if ent["kind"] != "video" and self._entry_hit_kind(pos, ent):
+                    hit_entry = ent
+                    break
+            if hit_entry is None and entries:
+                hit_entry = entries[-1]
+            if hit_entry is not None:
+                self._selected_layer_kind = hit_entry["kind"]
+                self._selected_layer_id = hit_entry["segment_id"]
+                self.update()  # type: ignore[attr-defined]
+                if hasattr(self, "layerSelected"):
+                    self.layerSelected.emit(hit_entry["kind"], hit_entry["segment_id"])  # type: ignore[attr-defined]
+                if hasattr(self, "layerContextRequested"):
+                    self.layerContextRequested.emit(hit_entry["kind"], hit_entry["segment_id"], event.globalPosition().toPoint())  # type: ignore[attr-defined]
+                return True
+            return False
+        if event.button() != Qt.MouseButton.LeftButton:
+            return False
+        if not (rect.isValid() and rect.width() > 2.0):
+            return False
+        if self._split_enabled:
+            split_x = rect.left() + self._split_ratio * rect.width()
+            if abs(pos.x() - split_x) <= 12.0 and rect.top() <= pos.y() <= rect.bottom():
+                self._dragging_split = True
+                return True
+        if not rect.contains(pos):
+            return False
+        if self._mode == "transform_layer" and self._transform_layer:
+            kind = self._transform_hit_kind(pos, rect)
+            if kind:
+                self._dragging_transform = True
+                self._transform_drag_kind = kind
+                self._transform_drag_origin = pos
+                layer = self._transform_layer
+                self._transform_start = (
+                    float(layer["x"]), float(layer["y"]),
+                    float(layer["scale"]), float(layer["rotation"]),
+                )
+                geometry = self._transform_geometry(rect)
+                if geometry:
+                    center = geometry[0]
+                    dx, dy = pos.x() - center.x(), pos.y() - center.y()
+                    self._transform_start_radius = max(1.0, math.hypot(dx, dy))
+                    self._transform_start_angle = math.degrees(math.atan2(dy, dx))
+                return True
+        elif self._mode == "pick_point":
+            norm = self.widget_to_capcut_norm(pos)
+            if norm is not None:
+                self._picked_point_norm = norm
+                self.update()  # type: ignore[attr-defined]
+                self.pointPicked.emit(norm[0], norm[1])  # type: ignore[attr-defined]
+                return True
+        elif self._mode == "drag_zoom_box":
+            clamped = self._clamp_to_rect(pos, rect)
+            self._dragging_box = True
+            self._drag_start = clamped
+            self._drag_current = clamped
+            self.update()  # type: ignore[attr-defined]
+            return True
+        elif self._mode == "view":
+            entries = self._scene_layer_entries(rect)
+            if entries:
+                chosen = None
+                chosen_kind = ""
+                # Check handles of already-selected layer first (even slightly outside box)
+                if self._selected_layer_id:
+                    for ent in entries:
+                        if ent["segment_id"] == self._selected_layer_id:
+                            hk = self._entry_hit_kind(pos, ent)
+                            if hk in ("scale", "rotate") or (ent["kind"] != "video" and hk == "move"):
+                                chosen = ent
+                                chosen_kind = hk
+                            break
+                if chosen is None:
+                    for ent in entries:
+                        if ent["kind"] == "video":
+                            continue
+                        hk = self._entry_hit_kind(pos, ent)
+                        if hk:
+                            chosen = ent
+                            chosen_kind = hk
+                            break
+                if chosen is None:
+                    chosen = entries[-1]  # fallback primary video clip
+                    chosen_kind = "move"
+
+                self._selected_layer_kind = chosen["kind"]
+                self._selected_layer_id = chosen["segment_id"]
+                self._dragging_scene_layer = True
+                self._scene_drag_kind = chosen_kind
+                self._scene_drag_origin = pos
+                self._scene_drag_snapshot = dict(chosen)
+                self._scene_last_patch = {}
+                dx, dy = pos.x() - chosen["cx"], pos.y() - chosen["cy"]
+                self._scene_drag_radius = max(4.0, math.hypot(dx, dy))
+                self._scene_drag_angle = math.degrees(math.atan2(dy, dx))
+                self.update()  # type: ignore[attr-defined]
+                if hasattr(self, "layerSelected"):
+                    self.layerSelected.emit(chosen["kind"], chosen["segment_id"])  # type: ignore[attr-defined]
+                return True
+        return False
+
+    def _handle_hud_mouse_move(self, event: QMouseEvent) -> bool:
+        rect = self.displayed_pixmap_rect()
+        pos = event.position()
+        if self._dragging_scene_layer and rect.isValid():
+            snap = self._scene_drag_snapshot
+            kind = str(snap.get("kind") or "")
+            sid = str(snap.get("segment_id") or "")
+            patch: dict[str, Any] = {}
+            if self._scene_drag_kind == "move":
+                dx = (pos.x() - self._scene_drag_origin.x()) * 2.0 / max(1.0, rect.width())
+                dy = -(pos.y() - self._scene_drag_origin.y()) * 2.0 / max(1.0, rect.height())
+                nx = round(_clamp(float(snap.get("x_norm", 0.0)) + dx, -1.0, 1.0), 4)
+                ny = round(_clamp(float(snap.get("y_norm", 0.0)) + dy, -1.0, 1.0), 4)
+                patch = {"x": nx, "y": ny}
+            elif self._scene_drag_kind == "scale":
+                cx, cy = float(snap.get("cx", rect.center().x())), float(snap.get("cy", rect.center().y()))
+                rad = max(4.0, math.hypot(pos.x() - cx, pos.y() - cy))
+                ratio = max(0.25, min(3.5, rad / max(4.0, self._scene_drag_radius)))
+                if kind == "caption":
+                    new_fs = round(_clamp(float(snap.get("font_size", 8.5)) * ratio, 3.0, 48.0), 2)
+                    patch = {"font_size": new_fs}
+                else:
+                    nsx = round(_clamp(float(snap.get("scale_x", 1.0)) * ratio, 0.1, 4.0), 3)
+                    nsy = round(_clamp(float(snap.get("scale_y", 1.0)) * ratio, 0.1, 4.0), 3)
+                    patch = {"scale_x": nsx, "scale_y": nsy}
+            elif self._scene_drag_kind == "rotate":
+                cx, cy = float(snap.get("cx", rect.center().x())), float(snap.get("cy", rect.center().y()))
+                ang = math.degrees(math.atan2(pos.y() - cy, pos.x() - cx))
+                delta = ang - self._scene_drag_angle
+                while delta > 180:
+                    delta -= 360
+                while delta < -180:
+                    delta += 360
+                patch = {"rotation": round(_clamp(float(snap.get("rotation", 0.0)) + delta, -180.0, 180.0), 1)}
+            if patch and sid:
+                self._scene_last_patch = patch
+                if hasattr(self, "layerEdited"):
+                    self.layerEdited.emit(kind, sid, patch, False)  # type: ignore[attr-defined]
+                self.update()  # type: ignore[attr-defined]
+                return True
+        if self._dragging_transform and self._transform_layer and rect.isValid():
+            layer = self._transform_layer
+            sx, sy, ss, sr = self._transform_start
+            if self._transform_drag_kind == "move":
+                dx = (pos.x() - self._transform_drag_origin.x()) * 2.0 / max(1.0, rect.width())
+                dy = -(pos.y() - self._transform_drag_origin.y()) * 2.0 / max(1.0, rect.height())
+                layer["x"] = _clamp(sx + dx, -1.0, 1.0)
+                layer["y"] = _clamp(sy + dy, -1.0, 1.0)
+            elif self._transform_drag_kind == "scale":
+                geometry = self._transform_geometry(rect)
+                if geometry:
+                    center = self.capcut_norm_to_widget(sx, sy)
+                    radius = max(1.0, math.hypot(pos.x() - center.x(), pos.y() - center.y()))
+                    layer["scale"] = _clamp(ss * radius / self._transform_start_radius, 0.25, 3.0)
+            elif self._transform_drag_kind == "rotate":
+                geometry = self._transform_geometry(rect)
+                if geometry:
+                    center = self.capcut_norm_to_widget(sx, sy)
+                    angle = math.degrees(math.atan2(pos.y() - center.y(), pos.x() - center.x()))
+                    delta = angle - self._transform_start_angle
+                    while delta > 180:
+                        delta -= 360
+                    while delta < -180:
+                        delta += 360
+                    layer["rotation"] = _clamp(sr + delta, -180.0, 180.0)
+            self.layerTransformChanged.emit(  # type: ignore[attr-defined]
+                float(layer["x"]), float(layer["y"]), float(layer["scale"]), float(layer["rotation"])
+            )
+            self.update()  # type: ignore[attr-defined]
+            return True
+        if self._dragging_split and rect.isValid() and rect.width() > 2.0:
+            self._split_ratio = _clamp((pos.x() - rect.left()) / rect.width(), 0.02, 0.98)
+            self.update()  # type: ignore[attr-defined]
+            self.splitRatioChanged.emit(self._split_ratio)  # type: ignore[attr-defined]
+            return True
+        if self._dragging_box and self._mode == "drag_zoom_box" and rect.isValid():
+            self._drag_current = self._clamp_to_rect(pos, rect)
+            self.update()  # type: ignore[attr-defined]
+            return True
+        if self._split_enabled and rect.isValid() and rect.width() > 2.0:
+            split_x = rect.left() + self._split_ratio * rect.width()
+            if abs(pos.x() - split_x) <= 12.0 and rect.top() <= pos.y() <= rect.bottom():
+                self.setCursor(Qt.CursorShape.SplitHCursor)  # type: ignore[attr-defined]
+            elif self._mode == "transform_layer":
+                kind = self._transform_hit_kind(pos, rect)
+                self.setCursor({"move": Qt.CursorShape.SizeAllCursor, "scale": Qt.CursorShape.SizeFDiagCursor, "rotate": Qt.CursorShape.CrossCursor}.get(kind, Qt.CursorShape.ArrowCursor))  # type: ignore[attr-defined]
+            elif self._mode in ("pick_point", "drag_zoom_box"):
+                self.setCursor(Qt.CursorShape.CrossCursor)  # type: ignore[attr-defined]
+            else:
+                self.setCursor(Qt.CursorShape.ArrowCursor)  # type: ignore[attr-defined]
+        elif self._mode == "transform_layer":
+            kind = self._transform_hit_kind(pos, rect) if rect.isValid() else ""
+            self.setCursor({"move": Qt.CursorShape.SizeAllCursor, "scale": Qt.CursorShape.SizeFDiagCursor, "rotate": Qt.CursorShape.CrossCursor}.get(kind, Qt.CursorShape.ArrowCursor))  # type: ignore[attr-defined]
+        elif self._mode == "view" and rect.isValid():
+            cur = Qt.CursorShape.ArrowCursor
+            for ent in self._scene_layer_entries(rect):
+                if ent["segment_id"] == self._selected_layer_id or ent["kind"] != "video":
+                    hk = self._entry_hit_kind(pos, ent)
+                    if hk == "scale":
+                        cur = Qt.CursorShape.SizeFDiagCursor
+                        break
+                    elif hk == "rotate":
+                        cur = Qt.CursorShape.CrossCursor
+                        break
+                    elif hk == "move" and ent["kind"] != "video":
+                        cur = Qt.CursorShape.SizeAllCursor
+                        break
+            self.setCursor(cur)  # type: ignore[attr-defined]
+        return False
+
+    def _handle_hud_mouse_release(self, event: QMouseEvent) -> bool:
+        if event.button() != Qt.MouseButton.LeftButton:
+            return False
+        if self._dragging_scene_layer:
+            self._dragging_scene_layer = False
+            patch = dict(self._scene_last_patch)
+            kind = str(self._scene_drag_snapshot.get("kind") or "")
+            sid = str(self._scene_drag_snapshot.get("segment_id") or "")
+            self._scene_drag_kind = ""
+            if patch and sid and hasattr(self, "layerEdited"):
+                self.layerEdited.emit(kind, sid, patch, True)  # type: ignore[attr-defined]
+            return True
+        if self._dragging_transform:
+            self._dragging_transform = False
+            self._transform_drag_kind = ""
+            return True
+        if self._dragging_split:
+            self._dragging_split = False
+            return True
+        if self._dragging_box and self._mode == "drag_zoom_box":
+            self._dragging_box = False
+            rect = self.displayed_pixmap_rect()
+            if rect.isValid() and rect.width() > 2.0 and rect.height() > 2.0:
+                box = QRectF(self._drag_start, self._clamp_to_rect(event.position(), rect)).normalized()
+                if box.width() >= 4.0 and box.height() >= 4.0:
+                    bw_frac = max(0.01, box.width() / rect.width())
+                    bh_frac = max(0.01, box.height() / rect.height())
+                    zoom_pct = round(_clamp(100.0 / max(bw_frac, bh_frac), 105.0, 240.0), 1)
+                    center_norm = self.widget_to_capcut_norm(box.center())
+                    if center_norm is not None:
+                        cx, cy = center_norm
+                        nx0 = (box.left() - rect.left()) / rect.width()
+                        ny0 = (box.top() - rect.top()) / rect.height()
+                        nx1 = (box.right() - rect.left()) / rect.width()
+                        ny1 = (box.bottom() - rect.top()) / rect.height()
+                        self._last_zoom_box = (nx0, ny0, nx1, ny1)
+                        self._last_zoom_pct = zoom_pct
+                        self.update()  # type: ignore[attr-defined]
+                        self.zoomBoxPicked.emit(cx, cy, zoom_pct)  # type: ignore[attr-defined]
+                        return True
+            self.update()  # type: ignore[attr-defined]
+        return False
+
+    def _paint_hud_overlays(self, painter: QPainter, rect: QRectF, *, draw_split_pixmap: bool = True) -> None:
+        if not rect.isValid() or rect.width() <= 2.0 or rect.height() <= 2.0:
+            return
+        needs = (
+            self._split_enabled
+            or self._safe_zones
+            or (self._mode == "pick_point" and self._picked_point_norm is not None)
+            or (self._mode == "drag_zoom_box" and (self._dragging_box or self._last_zoom_box is not None))
+            or self._transform_layer is not None
+            or bool(self._selected_layer_id)
+        )
+        if not needs:
+            return
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        if self._split_enabled:
+            self._paint_split_compare(painter, rect, draw_split_pixmap=draw_split_pixmap)
+        if self._safe_zones:
+            self._paint_safe_zones(painter, rect)
+        if self._mode == "pick_point" and self._picked_point_norm is not None:
+            self._paint_crosshair(painter, rect, self._picked_point_norm)
+        if self._mode == "drag_zoom_box":
+            self._paint_zoom_box(painter, rect)
+        if self._transform_layer is not None:
+            self._paint_transform_layer(painter, rect)
+        if self._dragging_scene_layer:
+            self._paint_magnetic_guides(painter, rect)
+        if self._selected_layer_id and self._mode == "view":
+            self._paint_selected_scene_box(painter, rect)
+
+    def _paint_magnetic_guides(self, painter: QPainter, rect: QRectF) -> None:
+        cx, cy = rect.center().x(), rect.center().y()
+        snap_p = self._scene_last_patch
+        sx = abs(float(snap_p.get("x", 1.0))) < 0.04
+        sy = abs(float(snap_p.get("y", 1.0))) < 0.04
+        painter.save()
+        painter.setPen(QPen(QColor("#22D3EE"), 1.0, Qt.PenStyle.DashLine))
+        if sx:
+            painter.drawLine(QPointF(cx, rect.top()), QPointF(cx, rect.bottom()))
+        if sy:
+            painter.drawLine(QPointF(rect.left(), cy), QPointF(rect.right(), cy))
+        painter.restore()
+
+    def _paint_selected_scene_box(self, painter: QPainter, rect: QRectF) -> None:
+        for ent in self._scene_layer_entries(rect):
+            if ent["segment_id"] != self._selected_layer_id:
+                continue
+            cx, cy = float(ent["cx"]), float(ent["cy"])
+            w, h = float(ent["w"]), float(ent["h"])
+            rot = float(ent.get("rotation", 0.0))
+            box = QRectF(-w * 0.5, -h * 0.5, w, h)
+            painter.save()
+            painter.translate(QPointF(cx, cy))
+            painter.rotate(rot)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor("#38BDF8"), 1.6, Qt.PenStyle.DashLine))
+            painter.drawRect(box)
+            # Corner scale handles
+            painter.setPen(QPen(QColor("#0F1117"), 1.0))
+            painter.setBrush(QColor("#38BDF8"))
+            for hx, hy in ((-w * 0.5, -h * 0.5), (w * 0.5, -h * 0.5), (-w * 0.5, h * 0.5), (w * 0.5, h * 0.5)):
+                painter.drawRect(QRectF(hx - 4.0, hy - 4.0, 8.0, 8.0))
+            if ent["kind"] != "video":
+                painter.setPen(QPen(QColor("#38BDF8"), 1.3))
+                painter.drawLine(QPointF(0, -h * 0.5), QPointF(0, -h * 0.5 - 18.0))
+                painter.setBrush(QColor("#F8FAFC"))
+                painter.drawEllipse(QPointF(0, -h * 0.5 - 18.0), 5.0, 5.0)
+            painter.restore()
+            self._draw_pill(painter, QPointF(max(rect.left() + 4.0, cx - w * 0.5), max(rect.top() + 4.0, cy - h * 0.5 - 22.0)), f"{ent['kind'].upper()}: {ent['label']}")
+            break
+
+    def _paint_transform_layer(self, painter: QPainter, rect: QRectF) -> None:
+        geometry = self._transform_geometry(rect)
+        if geometry is None or self._transform_layer is None:
+            return
+        center, width, height, rotation, font_px = geometry
+        local_rect = QRectF(-width * 0.5, -height * 0.5, width, height)
+        painter.save()
+        painter.translate(center)
+        painter.rotate(rotation)
+        pixmap = self._transform_layer.get("pixmap")
+        if isinstance(pixmap, QPixmap) and not pixmap.isNull():
+            target = local_rect.adjusted(0, 0, 0, 0)
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+            painter.setOpacity(float(self._transform_layer.get("alpha", 1.0)))
+            painter.drawPixmap(target, pixmap, QRectF(pixmap.rect()))
+            painter.setOpacity(1.0)
+            if self._mode == "transform_layer":
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                painter.setPen(QPen(QColor("#d4d4d8"), 1.4, Qt.PenStyle.DashLine))
+                painter.drawRect(local_rect)
+                painter.setPen(QPen(QColor("#d4d4d8"), 1.2))
+                painter.drawLine(QPointF(0, -height * 0.5), QPointF(0, -height * 0.5 - 20))
+                for point in (QPointF(-width * .5, -height * .5), QPointF(width * .5, -height * .5), QPointF(-width * .5, height * .5)):
+                    painter.setBrush(QColor("#f4f4f5")); painter.drawEllipse(point, 4.0, 4.0)
+                painter.setBrush(QColor("#b8c8cb")); painter.drawEllipse(QPointF(width * .5, height * .5), 7.0, 7.0)
+            painter.restore()
+            return
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(20, 22, 26, 218))
+        painter.drawRoundedRect(local_rect, max(5.0, height * 0.18), max(5.0, height * 0.18))
+        painter.setPen(QColor(str(self._transform_layer.get("color") or "#FFD60A")))
+        font = QFont("Anton")
+        font.setPixelSize(int(font_px))
+        painter.setFont(font)
+        painter.drawText(local_rect.adjusted(8, 2, -8, -2), Qt.AlignmentFlag.AlignCenter, str(self._transform_layer.get("text") or ""))
+        if self._mode == "transform_layer":
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(QPen(QColor("#d4d4d8"), 1.4, Qt.PenStyle.DashLine))
+            painter.drawRoundedRect(local_rect.adjusted(-2, -2, 2, 2), 3, 3)
+            painter.setPen(QPen(QColor("#d4d4d8"), 1.2))
+            painter.drawLine(QPointF(0, -height * 0.5), QPointF(0, -height * 0.5 - 20))
+            for point in (
+                QPointF(-width * 0.5, -height * 0.5),
+                QPointF(width * 0.5, -height * 0.5),
+                QPointF(-width * 0.5, height * 0.5),
+            ):
+                painter.setBrush(QColor("#f4f4f5"))
+                painter.drawEllipse(point, 4.0, 4.0)
+            painter.setBrush(QColor("#b8c8cb"))
+            painter.drawEllipse(QPointF(width * 0.5, height * 0.5), 7.0, 7.0)
+        painter.restore()
+
+    def _paint_split_compare(self, painter: QPainter, rect: QRectF, *, draw_split_pixmap: bool = True) -> None:
+        split_x = rect.left() + self._split_ratio * rect.width()
+        if draw_split_pixmap and self._compare_pixmap is not None and not self._compare_pixmap.isNull():
+            painter.save()
+            painter.setClipRect(QRectF(rect.left(), rect.top(), max(0.0, split_x - rect.left()), rect.height()))
+            scaled = self._compare_pixmap.scaled(
+                rect.size().toSize(),
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            painter.drawPixmap(rect.topLeft(), scaled)
+            painter.restore()
+
+        painter.setPen(QPen(QColor(ACCENT_CYAN), 2.0))
+        painter.drawLine(QPointF(split_x, rect.top()), QPointF(split_x, rect.bottom()))
+        cy = rect.center().y()
+        painter.setBrush(QBrush(QColor(BG_BASE)))
+        painter.setPen(QPen(QColor(ACCENT_CYAN), 1.8))
+        painter.drawEllipse(QPointF(split_x, cy), 10.0, 10.0)
+        painter.setPen(QPen(QColor(TEXT_PRIMARY), 1.4))
+        painter.drawLine(QPointF(split_x - 4.0, cy), QPointF(split_x - 2.0, cy - 3.0))
+        painter.drawLine(QPointF(split_x - 4.0, cy), QPointF(split_x - 2.0, cy + 3.0))
+        painter.drawLine(QPointF(split_x + 4.0, cy), QPointF(split_x + 2.0, cy - 3.0))
+        painter.drawLine(QPointF(split_x + 4.0, cy), QPointF(split_x + 2.0, cy + 3.0))
+        self._draw_pill(painter, QPointF(rect.left() + 8.0, rect.top() + 8.0), "BEFORE")
+        self._draw_pill(painter, QPointF(rect.right() - 56.0, rect.top() + 8.0), "AFTER")
+
+    def _paint_safe_zones(self, painter: QPainter, rect: QRectF) -> None:
+        safe = QRectF(
+            rect.left() + rect.width() * 0.06,
+            rect.top() + rect.height() * 0.14,
+            rect.width() * 0.80,
+            rect.height() * 0.64,
+        )
+        action_safe = rect.adjusted(rect.width() * 0.05, rect.height() * 0.05, -rect.width() * 0.05, -rect.height() * 0.05)
+        painter.save()
+        outside = QPainterPath()
+        outside.addRect(rect)
+        inner = QPainterPath()
+        inner.addRect(safe)
+        painter.fillPath(outside.subtracted(inner), QColor(17, 19, 24, 72))
+        painter.setPen(QPen(QColor(56, 189, 248, 125), 1.0, Qt.PenStyle.DotLine))
+        painter.drawRect(action_safe)
+        painter.setPen(QPen(QColor(148, 163, 184, 175), 1.2, Qt.PenStyle.DashLine))
+        painter.drawRect(safe)
+        self._draw_pill(painter, QPointF(safe.left() + 4.0, safe.top() + 4.0), "9:16 REELS SAFE · ACTION 90%")
+        painter.restore()
+
+    def _paint_crosshair(self, painter: QPainter, rect: QRectF, norm: tuple[float, float]) -> None:
+        pt = self.capcut_norm_to_widget(norm[0], norm[1])
+        painter.save()
+        painter.setPen(QPen(QColor(ACCENT_CYAN), 1.8))
+        painter.setBrush(QBrush(QColor(14, 165, 233, 45)))
+        painter.drawEllipse(pt, 9.0, 9.0)
+        painter.drawLine(QPointF(pt.x() - 14.0, pt.y()), QPointF(pt.x() + 14.0, pt.y()))
+        painter.drawLine(QPointF(pt.x(), pt.y() - 14.0), QPointF(pt.x(), pt.y() + 14.0))
+        label = f"({norm[0]:+.2f}, {norm[1]:+.2f})"
+        lx = _clamp(pt.x() + 12.0, rect.left() + 4.0, max(rect.left() + 4.0, rect.right() - 96.0))
+        ly = _clamp(pt.y() - 22.0, rect.top() + 4.0, max(rect.top() + 4.0, rect.bottom() - 22.0))
+        self._draw_pill(painter, QPointF(lx, ly), label)
+        painter.restore()
+
+    def _paint_zoom_box(self, painter: QPainter, rect: QRectF) -> None:
+        box: QRectF | None = None
+        zoom_pct: float | None = None
+        if self._dragging_box:
+            box = QRectF(self._drag_start, self._drag_current).normalized()
+            if box.width() >= 4.0 and box.height() >= 4.0:
+                bw = max(0.01, box.width() / rect.width())
+                bh = max(0.01, box.height() / rect.height())
+                zoom_pct = round(_clamp(100.0 / max(bw, bh), 105.0, 240.0), 1)
+        elif self._last_zoom_box is not None:
+            nx0, ny0, nx1, ny1 = self._last_zoom_box
+            box = QRectF(
+                rect.left() + nx0 * rect.width(),
+                rect.top() + ny0 * rect.height(),
+                (nx1 - nx0) * rect.width(),
+                (ny1 - ny0) * rect.height(),
+            )
+            zoom_pct = self._last_zoom_pct
+        if box is None or box.width() < 2.0 or box.height() < 2.0:
+            return
+        painter.save()
+        painter.setBrush(QBrush(QColor(14, 165, 233, 36)))
+        painter.setPen(QPen(QColor(ACCENT_CYAN), 1.8, Qt.PenStyle.DashLine))
+        painter.drawRect(box)
+        if zoom_pct is not None:
+            self._draw_pill(
+                painter,
+                QPointF(box.left() + 4.0, max(rect.top() + 4.0, box.top() - 20.0)),
+                f"{zoom_pct:.1f}%",
+            )
+        painter.restore()
+
+    def _draw_pill(self, painter: QPainter, top_left: QPointF, text: str) -> None:
+        font = QFont("Segoe UI", 8)
+        font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(font)
+        fm = QFontMetrics(font)
+        tw = fm.horizontalAdvance(text) + 10
+        th = fm.height() + 4
+        pill = QRectF(top_left.x(), top_left.y(), float(tw), float(th))
+        painter.setPen(QPen(QColor(ACCENT_CYAN), 1.0))
+        painter.setBrush(QBrush(QColor(17, 19, 24, 220)))
+        painter.drawRoundedRect(pill, 4.0, 4.0)
+        painter.setPen(QColor(TEXT_PRIMARY))
+        painter.drawText(pill, Qt.AlignmentFlag.AlignCenter, text)
+
+
+class InteractiveFrameCanvas(SpatialCanvasMixin, QLabel):
+    """Drop-in QLabel fallback canvas for LiveVideoPlayerWidget with CapCut spatial tools."""
+
+    pointPicked = Signal(float, float)
+    zoomBoxPicked = Signal(float, float, float)
+    splitRatioChanged = Signal(float)
+    layerTransformChanged = Signal(float, float, float, float)
+    layerSelected = Signal(str, str)
+    layerEdited = Signal(str, str, object, bool)
+    layerContextRequested = Signal(str, str, object)
+
+    def __init__(self, text: str = "", parent: QWidget | None = None) -> None:
+        super().__init__(text, parent)
+        self._init_spatial_hud()
 
     def displayed_pixmap_rect(self) -> QRectF:
         """Return the exact KeepAspectRatio video rectangle inside contentsRect()."""
@@ -954,268 +1742,88 @@ class InteractiveFrameCanvas(QLabel):
 
         return QRectF(x, y, dw, dh)
 
-    def widget_to_capcut_norm(self, pos: QPointF) -> tuple[float, float] | None:
-        """Convert widget coordinates into CapCut bottom-up normalized coordinates [-1, 1]."""
-        rect = self.displayed_pixmap_rect()
-        if not rect.isValid() or rect.width() <= 1.0 or rect.height() <= 1.0:
-            return None
-        fx = (pos.x() - rect.left()) / rect.width()
-        fy = (pos.y() - rect.top()) / rect.height()
-        x_norm = round(_clamp(fx * 2.0 - 1.0, -1.0, 1.0), 4)
-        y_norm = round(_clamp(1.0 - fy * 2.0, -1.0, 1.0), 4)
-        return (x_norm, y_norm)
-
-    def capcut_norm_to_widget(self, x_norm: float, y_norm: float) -> QPointF:
-        rect = self.displayed_pixmap_rect()
-        fx = (float(x_norm) + 1.0) * 0.5
-        fy = (1.0 - float(y_norm)) * 0.5
-        return QPointF(rect.left() + fx * rect.width(), rect.top() + fy * rect.height())
-
-    # -- Mouse Events --
-
-    def _clamp_to_rect(self, pos: QPointF, rect: QRectF) -> QPointF:
-        return QPointF(
-            _clamp(pos.x(), rect.left(), rect.right()),
-            _clamp(pos.y(), rect.top(), rect.bottom()),
-        )
-
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            rect = self.displayed_pixmap_rect()
-            pos = event.position()
-            if rect.isValid() and rect.width() > 2.0:
-                if self._split_enabled:
-                    split_x = rect.left() + self._split_ratio * rect.width()
-                    if abs(pos.x() - split_x) <= 12.0 and rect.top() <= pos.y() <= rect.bottom():
-                        self._dragging_split = True
-                        event.accept()
-                        return
-
-                if rect.contains(pos):
-                    if self._mode == "pick_point":
-                        norm = self.widget_to_capcut_norm(pos)
-                        if norm is not None:
-                            self._picked_point_norm = norm
-                            self.update()
-                            self.pointPicked.emit(norm[0], norm[1])
-                            event.accept()
-                            return
-                    elif self._mode == "drag_zoom_box":
-                        clamped = self._clamp_to_rect(pos, rect)
-                        self._dragging_box = True
-                        self._drag_start = clamped
-                        self._drag_current = clamped
-                        self.update()
-                        event.accept()
-                        return
+        if self._handle_hud_mouse_press(event):
+            event.accept()
+            return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
-        rect = self.displayed_pixmap_rect()
-        pos = event.position()
-        if self._dragging_split and rect.isValid() and rect.width() > 2.0:
-            self._split_ratio = _clamp((pos.x() - rect.left()) / rect.width(), 0.02, 0.98)
-            self.update()
-            self.splitRatioChanged.emit(self._split_ratio)
+        if self._handle_hud_mouse_move(event):
             event.accept()
             return
-
-        if self._dragging_box and self._mode == "drag_zoom_box" and rect.isValid():
-            self._drag_current = self._clamp_to_rect(pos, rect)
-            self.update()
-            event.accept()
-            return
-
-        if self._split_enabled and rect.isValid() and rect.width() > 2.0:
-            split_x = rect.left() + self._split_ratio * rect.width()
-            if abs(pos.x() - split_x) <= 12.0 and rect.top() <= pos.y() <= rect.bottom():
-                self.setCursor(Qt.CursorShape.SplitHCursor)
-            elif self._mode in ("pick_point", "drag_zoom_box"):
-                self.setCursor(Qt.CursorShape.CrossCursor)
-            else:
-                self.setCursor(Qt.CursorShape.ArrowCursor)
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            if self._dragging_split:
-                self._dragging_split = False
-                event.accept()
-                return
-
-            if self._dragging_box and self._mode == "drag_zoom_box":
-                self._dragging_box = False
-                rect = self.displayed_pixmap_rect()
-                if rect.isValid() and rect.width() > 2.0 and rect.height() > 2.0:
-                    box = QRectF(self._drag_start, self._clamp_to_rect(event.position(), rect)).normalized()
-                    if box.width() >= 4.0 and box.height() >= 4.0:
-                        bw_frac = max(0.01, box.width() / rect.width())
-                        bh_frac = max(0.01, box.height() / rect.height())
-                        zoom_pct = round(_clamp(100.0 / max(bw_frac, bh_frac), 105.0, 240.0), 1)
-                        center_norm = self.widget_to_capcut_norm(box.center())
-                        if center_norm is not None:
-                            cx, cy = center_norm
-                            nx0 = (box.left() - rect.left()) / rect.width()
-                            ny0 = (box.top() - rect.top()) / rect.height()
-                            nx1 = (box.right() - rect.left()) / rect.width()
-                            ny1 = (box.bottom() - rect.top()) / rect.height()
-                            self._last_zoom_box = (nx0, ny0, nx1, ny1)
-                            self._last_zoom_pct = zoom_pct
-                            self.update()
-                            self.zoomBoxPicked.emit(cx, cy, zoom_pct)
-                            event.accept()
-                            return
-                self.update()
+        if self._handle_hud_mouse_release(event):
+            event.accept()
+            return
         super().mouseReleaseEvent(event)
 
-    # -- Painting --
+    def _paint_soft_scene_layers(self, painter: QPainter, rect: QRectF) -> None:
+        st = getattr(self, "_state", None)
+        if st is None:
+            return
+        cache = getattr(self, "_soft_ov_pixmaps", None)
+        if cache is None:
+            cache = {}
+            setattr(self, "_soft_ov_pixmaps", cache)
+        for ov in (getattr(st, "active_overlays", None) or []):
+            p_str = str(ov.get("path") or "")
+            if not p_str or not Path(p_str).exists():
+                continue
+            if p_str not in cache:
+                pm = QPixmap(p_str)
+                if pm.isNull():
+                    continue
+                cache[p_str] = pm
+            pm = cache[p_str]
+            cx = rect.left() + (float(ov.get("x_norm", 0.0)) + 1.0) * 0.5 * rect.width()
+            cy = rect.top() + (1.0 - float(ov.get("y_norm", 0.0))) * 0.5 * rect.height()
+            sx = max(0.05, float(ov.get("scale_x", 1.0)))
+            sy = max(0.05, float(ov.get("scale_y", 1.0)))
+            tw = rect.width() * 0.34 * sx
+            th = tw * (pm.height() / max(1.0, pm.width())) * (sy / sx)
+            painter.save()
+            painter.translate(cx, cy)
+            painter.rotate(float(ov.get("rotation_deg", 0.0)))
+            painter.setOpacity(max(0.0, min(1.0, float(ov.get("alpha", 1.0)))))
+            painter.drawPixmap(QRectF(-tw * 0.5, -th * 0.5, tw, th), pm, QRectF(pm.rect()))
+            painter.restore()
+        for cap in (getattr(st, "active_captions", None) or []):
+            cx = rect.left() + (float(cap.x_norm) + 1.0) * 0.5 * rect.width()
+            cy = rect.top() + (1.0 - float(cap.y_norm)) * 0.5 * rect.height()
+            px = max(11, int(round(rect.height() * 0.052 * max(0.35, float(cap.size) * float(getattr(cap, "scale", 1.0)) / 8.5))))
+            fnt = QFont("Anton" if not cap.font_path else Path(cap.font_path).stem, px)
+            fnt.setPixelSize(px)
+            painter.save()
+            painter.translate(cx, cy)
+            painter.rotate(float(getattr(cap, "rotation_deg", 0.0)))
+            painter.setOpacity(max(0.0, min(1.0, float(getattr(cap, "alpha", 1.0)))))
+            painter.setFont(fnt)
+            fm = QFontMetrics(fnt)
+            tw = fm.horizontalAdvance(cap.text) + 16
+            th = fm.height() + 8
+            box = QRectF(-tw * 0.5, -th * 0.5, tw, th)
+            if cap.bg_hex:
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor(cap.bg_hex))
+                painter.drawRoundedRect(box, 6.0, 6.0)
+            painter.setPen(QColor("#0F0F0F"))
+            painter.drawText(box.translated(1.5, 1.5), Qt.AlignmentFlag.AlignCenter, cap.text)
+            painter.setPen(QColor(cap.color_hex or "#FFFFFF"))
+            painter.drawText(box, Qt.AlignmentFlag.AlignCenter, cap.text)
+            painter.restore()
 
     def paintEvent(self, event: Any) -> None:
         super().paintEvent(event)
-
         rect = self.displayed_pixmap_rect()
         if not rect.isValid() or rect.width() <= 2.0 or rect.height() <= 2.0:
             return
-
-        needs_overlay = (
-            self._split_enabled
-            or self._safe_zones
-            or (self._mode == "pick_point" and self._picked_point_norm is not None)
-            or (self._mode == "drag_zoom_box" and (self._dragging_box or self._last_zoom_box is not None))
-        )
-        if not needs_overlay:
-            return
-
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-
-        if self._split_enabled:
-            self._paint_split_compare(painter, rect)
-        if self._safe_zones:
-            self._paint_safe_zones(painter, rect)
-        if self._mode == "pick_point" and self._picked_point_norm is not None:
-            self._paint_crosshair(painter, rect, self._picked_point_norm)
-        if self._mode == "drag_zoom_box":
-            self._paint_zoom_box(painter, rect)
-
+        self._paint_soft_scene_layers(painter, rect)
+        self._paint_hud_overlays(painter, rect, draw_split_pixmap=True)
         painter.end()
-
-    def _paint_split_compare(self, painter: QPainter, rect: QRectF) -> None:
-        split_x = rect.left() + self._split_ratio * rect.width()
-        if self._compare_pixmap is not None and not self._compare_pixmap.isNull():
-            painter.save()
-            painter.setClipRect(QRectF(rect.left(), rect.top(), max(0.0, split_x - rect.left()), rect.height()))
-            scaled = self._compare_pixmap.scaled(
-                rect.size().toSize(),
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            painter.drawPixmap(rect.topLeft(), scaled)
-            painter.restore()
-
-        # Vertical wipe bar
-        painter.setPen(QPen(QColor(ACCENT_CYAN), 2.0))
-        painter.drawLine(QPointF(split_x, rect.top()), QPointF(split_x, rect.bottom()))
-
-        # Centered drag handle
-        cy = rect.center().y()
-        painter.setBrush(QBrush(QColor(BG_BASE)))
-        painter.setPen(QPen(QColor(ACCENT_CYAN), 1.8))
-        painter.drawEllipse(QPointF(split_x, cy), 10.0, 10.0)
-        painter.setPen(QPen(QColor(TEXT_PRIMARY), 1.4))
-        painter.drawLine(QPointF(split_x - 4.0, cy), QPointF(split_x - 2.0, cy - 3.0))
-        painter.drawLine(QPointF(split_x - 4.0, cy), QPointF(split_x - 2.0, cy + 3.0))
-        painter.drawLine(QPointF(split_x + 4.0, cy), QPointF(split_x + 2.0, cy - 3.0))
-        painter.drawLine(QPointF(split_x + 4.0, cy), QPointF(split_x + 2.0, cy + 3.0))
-
-        # Before / After micro badges
-        self._draw_pill(painter, QPointF(rect.left() + 8.0, rect.top() + 8.0), "BEFORE")
-        self._draw_pill(painter, QPointF(rect.right() - 56.0, rect.top() + 8.0), "AFTER")
-
-    def _paint_safe_zones(self, painter: QPainter, rect: QRectF) -> None:
-        # Standard 9:16 vertical Reels / TikTok / Shorts safe margins
-        safe = QRectF(
-            rect.left() + rect.width() * 0.06,
-            rect.top() + rect.height() * 0.14,
-            rect.width() * 0.80,
-            rect.height() * 0.64,
-        )
-        painter.save()
-        # Subtle dim outside safe area
-        outside = QPainterPath()
-        outside.addRect(rect)
-        inner = QPainterPath()
-        inner.addRect(safe)
-        painter.fillPath(outside.subtracted(inner), QColor(17, 19, 24, 72))
-
-        pen = QPen(QColor(148, 163, 184, 175), 1.2, Qt.PenStyle.DashLine)
-        painter.setPen(pen)
-        painter.drawRect(safe)
-        self._draw_pill(painter, QPointF(safe.left() + 4.0, safe.top() + 4.0), "9:16 SAFE")
-        painter.restore()
-
-    def _paint_crosshair(self, painter: QPainter, rect: QRectF, norm: tuple[float, float]) -> None:
-        pt = self.capcut_norm_to_widget(norm[0], norm[1])
-        painter.save()
-        painter.setPen(QPen(QColor(ACCENT_CYAN), 1.8))
-        painter.setBrush(QBrush(QColor(14, 165, 233, 45)))
-        painter.drawEllipse(pt, 9.0, 9.0)
-        painter.drawLine(QPointF(pt.x() - 14.0, pt.y()), QPointF(pt.x() + 14.0, pt.y()))
-        painter.drawLine(QPointF(pt.x(), pt.y() - 14.0), QPointF(pt.x(), pt.y() + 14.0))
-
-        label = f"({norm[0]:+.2f}, {norm[1]:+.2f})"
-        lx = _clamp(pt.x() + 12.0, rect.left() + 4.0, max(rect.left() + 4.0, rect.right() - 96.0))
-        ly = _clamp(pt.y() - 22.0, rect.top() + 4.0, max(rect.top() + 4.0, rect.bottom() - 22.0))
-        self._draw_pill(painter, QPointF(lx, ly), label)
-        painter.restore()
-
-    def _paint_zoom_box(self, painter: QPainter, rect: QRectF) -> None:
-        box: QRectF | None = None
-        zoom_pct: float | None = None
-        if self._dragging_box:
-            box = QRectF(self._drag_start, self._drag_current).normalized()
-            if box.width() >= 4.0 and box.height() >= 4.0:
-                bw = max(0.01, box.width() / rect.width())
-                bh = max(0.01, box.height() / rect.height())
-                zoom_pct = round(_clamp(100.0 / max(bw, bh), 105.0, 240.0), 1)
-        elif self._last_zoom_box is not None:
-            nx0, ny0, nx1, ny1 = self._last_zoom_box
-            box = QRectF(
-                rect.left() + nx0 * rect.width(),
-                rect.top() + ny0 * rect.height(),
-                (nx1 - nx0) * rect.width(),
-                (ny1 - ny0) * rect.height(),
-            )
-            zoom_pct = self._last_zoom_pct
-
-        if box is None or box.width() < 2.0 or box.height() < 2.0:
-            return
-
-        painter.save()
-        painter.setBrush(QBrush(QColor(14, 165, 233, 36)))
-        painter.setPen(QPen(QColor(ACCENT_CYAN), 1.8, Qt.PenStyle.DashLine))
-        painter.drawRect(box)
-        if zoom_pct is not None:
-            self._draw_pill(
-                painter,
-                QPointF(box.left() + 4.0, max(rect.top() + 4.0, box.top() - 20.0)),
-                f"{zoom_pct:.1f}%",
-            )
-        painter.restore()
-
-    def _draw_pill(self, painter: QPainter, top_left: QPointF, text: str) -> None:
-        font = QFont("Segoe UI", 8)
-        font.setWeight(QFont.Weight.DemiBold)
-        painter.setFont(font)
-        fm = QFontMetrics(font)
-        tw = fm.horizontalAdvance(text) + 10
-        th = fm.height() + 4
-        pill = QRectF(top_left.x(), top_left.y(), float(tw), float(th))
-        painter.setPen(QPen(QColor(ACCENT_CYAN), 1.0))
-        painter.setBrush(QBrush(QColor(17, 19, 24, 220)))
-        painter.drawRoundedRect(pill, 4.0, 4.0)
-        painter.setPen(QColor(TEXT_PRIMARY))
-        painter.drawText(pill, Qt.AlignmentFlag.AlignCenter, text)
 
 
 # ---------------------------------------------------------------------------
@@ -1441,6 +2049,18 @@ class InteractiveTimelineStripWidget(QWidget):
 
     # -- Painting --
 
+    def _paint_ruler(self, painter: QPainter, tr: QRectF) -> None:
+        ruler_rect = QRectF(tr.left(), 1.0, tr.width(), float(self._RULER_H))
+        painter.fillRect(ruler_rect, QColor(BG_CARD))
+        painter.setPen(QColor(TEXT_MUTED))
+        painter.setFont(QFont("Segoe UI", 7))
+        ticks = max(2, min(10, int(self._duration_sec / 2.0) + 1))
+        for i in range(ticks + 1):
+            sec = self._duration_sec * i / ticks
+            x = self._time_to_x(sec)
+            painter.drawLine(QPointF(x, float(self._RULER_H - 4)), QPointF(x, float(self._RULER_H)))
+            painter.drawText(QRectF(x - 18.0, 1.0, 36.0, float(self._RULER_H - 4)), Qt.AlignmentFlag.AlignCenter, f"{sec:.1f}s")
+
     def paintEvent(self, event: Any) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
@@ -1530,6 +2150,385 @@ class InteractiveTimelineStripWidget(QWidget):
 
         painter.end()
 
+
+class AppliedLayerTimelineWidget(QWidget):
+    """Scrollable visual overview of the draft's actual CapCut track segments."""
+
+    timeSelected = Signal(float, str, str)
+
+    _GUTTER = 148.0
+    _ROW_H = 27.0
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setMinimumSize(320, 96)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.setMouseTracking(True)
+        self._duration = 1.0
+        self._playhead = 0.0
+        self._layers: list[dict[str, Any]] = []
+        self._selected: tuple[int, str] | None = None
+
+    def set_layer_data(self, duration_sec: float, layers: list[dict[str, Any]] | None = None) -> None:
+        self._duration = max(0.1, float(duration_sec or 0.0))
+        self._layers = []
+        for layer in layers or []:
+            segs = []
+            for seg in layer.get("segments") or []:
+                start = max(0.0, float(seg.get("start_sec", 0.0)))
+                end = max(start + 0.04, float(seg.get("end_sec", start + 0.1)))
+                segs.append({**seg, "start_sec": start, "end_sec": end})
+            self._layers.append({**layer, "segments": segs})
+        self.setMinimumHeight(max(96, 34 + len(self._layers) * self._ROW_H))
+        self._playhead = min(self._playhead, self._duration)
+        self.update()
+
+    def set_playhead(self, seconds: float) -> None:
+        self._playhead = max(0.0, min(self._duration, float(seconds)))
+        self.update()
+
+    def _time_to_x(self, sec: float) -> float:
+        area = max(1.0, self.width() - self._GUTTER - 8.0)
+        return self._GUTTER + area * max(0.0, min(1.0, sec / self._duration))
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() != Qt.MouseButton.LeftButton:
+            return super().mousePressEvent(event)
+        t = self._playhead if event.position().x() < self._GUTTER else max(0.0, min(self._duration, (event.position().x() - self._GUTTER) / max(1.0, self.width() - self._GUTTER - 8.0) * self._duration))
+        row = int((event.position().y() - 28.0) // self._ROW_H)
+        if 0 <= row < len(self._layers):
+            layer = self._layers[row]
+            segment_id = ""
+            for seg in layer["segments"]:
+                if seg["start_sec"] <= t <= seg["end_sec"]:
+                    segment_id = str(seg.get("id") or "")
+                    break
+            self._selected = (row, segment_id)
+            self._playhead = t
+            self.update()
+            self.timeSelected.emit(t, str(layer.get("name") or "Layer"), segment_id)
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            t = self._playhead if event.position().x() < self._GUTTER else max(0.0, min(self._duration, (event.position().x() - self._GUTTER) / max(1.0, self.width() - self._GUTTER - 8.0) * self._duration))
+            row = int((event.position().y() - 28.0) // self._ROW_H)
+            if 0 <= row < len(self._layers):
+                layer = self._layers[row]
+                self._playhead = t
+                self.update()
+                self.timeSelected.emit(t, str(layer.get("name") or "Layer"), "")
+                event.accept()
+                return
+        super().mouseMoveEvent(event)
+
+    def paintEvent(self, event: Any) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.fillRect(self.rect(), QColor(BG_BASE))
+        painter.setPen(QColor(BORDER_DEFAULT))
+        painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+        track_left = self._GUTTER
+        track_w = max(1.0, self.width() - track_left - 8.0)
+        painter.setPen(QColor(TEXT_MUTED))
+        painter.setFont(QFont("Segoe UI", 8))
+        tick_count = max(2, min(12, int(self._duration / 2.0) + 1))
+        for i in range(tick_count + 1):
+            sec = self._duration * i / tick_count
+            x = self._time_to_x(sec)
+            painter.drawLine(QPointF(x, 17), QPointF(x, float(self.height())))
+            painter.drawText(QRectF(x - 22, 1, 44, 14), Qt.AlignmentFlag.AlignHCenter, f"{sec:.1f}")
+
+        colors = {
+            "video": "#4E8FA8", "text": "#AA83C2", "audio": "#64A47B",
+            "effect": "#D17F67", "filter": "#CFAC61", "adjust": "#73AFA6",
+        }
+        font = QFont("Segoe UI", 8)
+        for row, layer in enumerate(self._layers):
+            y = 22.0 + row * self._ROW_H
+            painter.fillRect(QRectF(1, y, float(self._GUTTER - 4), self._ROW_H - 2), QColor(BG_CARD))
+            name = str(layer.get("name") or layer.get("type") or f"Track {row + 1}")
+            painter.setPen(QColor(TEXT_PRIMARY))
+            painter.setFont(font)
+            painter.drawText(QRectF(7, y, self._GUTTER - 14, self._ROW_H - 2), Qt.AlignmentFlag.AlignVCenter, QFontMetrics(font).elidedText(name, Qt.TextElideMode.ElideRight, int(self._GUTTER - 18)))
+            track_rect = QRectF(track_left, y, track_w, self._ROW_H - 2)
+            painter.fillRect(track_rect, QColor(BG_CARD))
+            color = colors.get(str(layer.get("type") or "").lower(), "#78849A")
+            for seg in layer["segments"]:
+                x0, x1 = self._time_to_x(seg["start_sec"]), self._time_to_x(seg["end_sec"])
+                rect = QRectF(x0, y + 2, max(4.0, x1 - x0), self._ROW_H - 6)
+                selected = self._selected == (row, str(seg.get("id") or ""))
+                painter.setBrush(QColor(color if selected else color + "88"))
+                painter.setPen(QPen(QColor("#DCE6F2" if selected else color), 1.2 if selected else 0.8))
+                painter.drawRoundedRect(rect, 3, 3)
+                if rect.width() > 34:
+                    painter.setPen(QColor(TEXT_PRIMARY))
+                    painter.drawText(rect.adjusted(4, 0, -3, 0), Qt.AlignmentFlag.AlignVCenter, QFontMetrics(font).elidedText(str(seg.get("label") or "Clip"), Qt.TextElideMode.ElideRight, int(rect.width() - 7)))
+        px = self._time_to_x(self._playhead)
+        painter.setPen(QPen(QColor(PLAYHEAD_COLOR), 1.6))
+        painter.drawLine(QPointF(px, 14), QPointF(px, float(self.height())))
+        painter.end()
+
+
+class EffectTimelineWidget(QWidget):
+    """Compact editor timeline with scrubbing, clip selection, and draggable FX edges."""
+
+    timeSelected = Signal(float)
+    effectSelected = Signal(int)
+    effectRangeChanged = Signal(int, float, float)
+    effectTrackToggled = Signal(int, bool)
+
+    _LEFT = 66.0
+    _RULER = 24.0
+    _MIN_EFFECT = 0.5
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("EffectTimeline")
+        self.setMinimumHeight(142)
+        self.setMaximumHeight(390)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._duration = 30.0
+        self._view_start = 0.0
+        self._view_span = 30.0
+        self._playhead = 0.0
+        self._effects: list[dict[str, Any]] = []
+        self._selected = -1
+        self._drag_mode = ""
+        self._drag_index = -1
+        self._drag_origin = 0.0
+        self._drag_start = 0.0
+        self._drag_end = 0.0
+
+    def set_timeline_data(self, duration_sec: float, effects: list[dict[str, Any]] | None = None) -> None:
+        old_duration = self._duration
+        self._duration = max(0.5, float(duration_sec or 0.0))
+        self._effects = [dict(effect) for effect in (effects or [])]
+        # Show each queued effect as its own layer lane, while keeping short
+        # plans compact and bounding very large plans to a scroll-free height.
+        self.setMinimumHeight(min(390, max(142, 110 + len(self._effects) * 34)))
+        if self._view_span >= old_duration - 0.01:
+            self.fit_timeline()
+        else:
+            self._view_span = min(self._view_span, self._duration)
+            self._view_start = min(self._view_start, max(0.0, self._duration - self._view_span))
+        self._playhead = min(self._playhead, self._duration)
+        if self._selected >= len(self._effects):
+            self._selected = len(self._effects) - 1
+        self.update()
+
+    def set_playhead(self, sec: float) -> None:
+        self._playhead = max(0.0, min(self._duration, float(sec)))
+        self.update()
+
+    def duration_seconds(self) -> float:
+        return self._duration
+
+    def playhead_seconds(self) -> float:
+        return self._playhead
+
+    def fit_timeline(self) -> None:
+        self._view_start = 0.0
+        self._view_span = self._duration
+        self.update()
+
+    def zoom_by(self, factor: float, center_sec: float | None = None) -> None:
+        center = self._playhead if center_sec is None else float(center_sec)
+        new_span = max(0.5, min(self._duration, self._view_span / max(0.1, float(factor))))
+        self._view_start = max(0.0, min(self._duration - new_span, center - new_span * 0.5))
+        self._view_span = new_span
+        self.update()
+
+    def focus_range(self, start_sec: float, end_sec: float) -> None:
+        padding = max(0.35, (float(end_sec) - float(start_sec)) * 0.35)
+        span = min(self._duration, max(2.0, float(end_sec) - float(start_sec) + padding * 2.0))
+        center = (float(start_sec) + float(end_sec)) * 0.5
+        self._view_span = span
+        self._view_start = max(0.0, min(self._duration - span, center - span * 0.5))
+        self.update()
+
+    def _view_end(self) -> float:
+        return min(self._duration, self._view_start + self._view_span)
+
+    def _track_right(self) -> float:
+        return max(self._LEFT + 12.0, float(self.width()) - 12.0)
+
+    def _x_to_time(self, x: float) -> float:
+        span = self._track_right() - self._LEFT
+        return max(self._view_start, min(self._view_end(), self._view_start + (x - self._LEFT) / max(1.0, span) * self._view_span))
+
+    def _time_to_x(self, sec: float) -> float:
+        span = self._track_right() - self._LEFT
+        return self._LEFT + (max(self._view_start, min(self._view_end(), sec)) - self._view_start) / self._view_span * span
+
+    def _effect_rect(self, effect: dict[str, Any], index: int = 0) -> QRectF:
+        lane_y = self._RULER + 65.0 + index * 34.0
+        start = max(self._view_start, float(effect.get("start", 0.0)))
+        end = min(self._view_end(), float(effect.get("end", 0.0)))
+        if end <= start:
+            return QRectF(0.0, lane_y, 0.0, 31.0)
+        x0 = self._time_to_x(start)
+        x1 = self._time_to_x(end)
+        return QRectF(x0, lane_y, max(5.0, x1 - x0), 31.0)
+
+    def _effect_at(self, point: QPointF) -> int:
+        for idx in range(len(self._effects) - 1, -1, -1):
+            if self._effect_rect(self._effects[idx], idx).contains(point):
+                return idx
+        return -1
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.setFocus(Qt.FocusReason.MouseFocusReason)
+            t = self._x_to_time(event.position().x())
+            idx = self._effect_at(event.position())
+            self._playhead = t
+            self.timeSelected.emit(t)
+            if idx >= 0:
+                self._selected = idx
+                self.effectSelected.emit(idx)
+                rect = self._effect_rect(self._effects[idx], idx)
+                edge = 9.0
+                self._drag_mode = "start" if event.position().x() <= rect.left() + edge else (
+                    "end" if event.position().x() >= rect.right() - edge else "move"
+                )
+                self._drag_index = idx
+                self._drag_origin = t
+                self._drag_start = float(self._effects[idx].get("start", 0.0))
+                self._drag_end = float(self._effects[idx].get("end", self._drag_start + 1.0))
+            else:
+                self._selected = -1
+                self._drag_mode = "scrub"
+                self._drag_index = -1
+            self.update()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def contextMenuEvent(self, event: Any) -> None:
+        idx = self._effect_at(event.pos())
+        if idx < 0:
+            event.ignore()
+            return
+        self._selected = idx
+        self.effectSelected.emit(idx)
+        effect = self._effects[idx]
+        tracking = bool(effect.get("track_face", False))
+        menu = QMenu(self)
+        action = menu.addAction("Clear face/head anchor" if tracking else "Anchor to face/head")
+        action.triggered.connect(lambda _checked=False: self.effectTrackToggled.emit(idx, not tracking))
+        menu.exec(event.globalPos())
+        self.update()
+        event.accept()
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if not (event.buttons() & Qt.MouseButton.LeftButton) or not self._drag_mode:
+            idx = self._effect_at(event.position())
+            self.setCursor(Qt.CursorShape.SizeHorCursor if idx >= 0 else Qt.CursorShape.ArrowCursor)
+            super().mouseMoveEvent(event)
+            return
+        t = self._x_to_time(event.position().x())
+        self._playhead = t
+        if self._drag_mode == "scrub":
+            self.timeSelected.emit(t)
+        elif 0 <= self._drag_index < len(self._effects):
+            effect = self._effects[self._drag_index]
+            delta = t - self._drag_origin
+            if self._drag_mode == "start":
+                effect["start"] = round(max(0.0, min(self._drag_end - self._MIN_EFFECT, self._drag_start + delta)), 3)
+            elif self._drag_mode == "end":
+                effect["end"] = round(min(self._duration, max(self._drag_start + self._MIN_EFFECT, self._drag_end + delta)), 3)
+            else:
+                length = self._drag_end - self._drag_start
+                start = max(0.0, min(self._duration - length, self._drag_start + delta))
+                effect["start"], effect["end"] = round(start, 3), round(start + length, 3)
+        self.update()
+        event.accept()
+
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self._drag_mode:
+            if self._drag_mode != "scrub" and 0 <= self._drag_index < len(self._effects):
+                effect = self._effects[self._drag_index]
+                self.effectRangeChanged.emit(
+                    self._drag_index,
+                    float(effect.get("start", 0.0)),
+                    float(effect.get("end", 0.0)),
+                )
+            self._drag_mode = ""
+            self._drag_index = -1
+            event.accept()
+            return
+        super().mouseReleaseEvent(event)
+
+    def paintEvent(self, event: Any) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.fillRect(self.rect(), QColor("#202124"))
+        painter.setPen(QPen(QColor("#3f3f46"), 1.0))
+        painter.drawRoundedRect(QRectF(0.5, 0.5, self.width() - 1.0, self.height() - 1.0), 7.0, 7.0)
+
+        x0, x1 = self._LEFT, self._track_right()
+        ruler_y = self._RULER
+        painter.setPen(QPen(QColor("#52525b"), 1.0))
+        painter.drawLine(QPointF(x0, ruler_y), QPointF(x1, ruler_y))
+        painter.setFont(QFont("Segoe UI", 8))
+        for tick in range(9):
+            sec = self._view_start + self._view_span * tick / 8.0
+            x = self._time_to_x(sec)
+            painter.setPen(QPen(QColor("#52525b"), 1.0))
+            painter.drawLine(QPointF(x, ruler_y - 3), QPointF(x, ruler_y + 4))
+            painter.setPen(QColor("#a1a1aa"))
+            painter.drawText(QRectF(x - 20, 2, 40, 15), Qt.AlignmentFlag.AlignHCenter, f"{sec:.1f}s")
+
+        video_y = 39.0
+        fx_y = self._RULER + 65.0
+        painter.setPen(QColor("#a1a1aa"))
+        painter.setFont(QFont("Segoe UI", 8, QFont.Weight.DemiBold))
+        painter.drawText(QRectF(8, video_y, self._LEFT - 14, 26), Qt.AlignmentFlag.AlignVCenter, "VIDEO")
+        effect_lane_count = max(1, len(self._effects))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor("#2b2d31"))
+        painter.drawRoundedRect(QRectF(x0, video_y, x1 - x0, 25), 4, 4)
+        for idx in range(effect_lane_count):
+            lane_y = fx_y + idx * 34.0
+            painter.setPen(QColor("#a1a1aa"))
+            painter.setFont(QFont("Segoe UI", 8, QFont.Weight.DemiBold))
+            lane_label = f"FX {idx + 1}" if self._effects else "EFFECTS"
+            painter.drawText(QRectF(8, lane_y, self._LEFT - 14, 26), Qt.AlignmentFlag.AlignVCenter, lane_label)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#2b2d31"))
+            painter.drawRoundedRect(QRectF(x0, lane_y, x1 - x0, 31), 4, 4)
+
+        for idx, effect in enumerate(self._effects):
+            rect = self._effect_rect(effect, idx)
+            if rect.width() <= 0:
+                continue
+            selected = idx == self._selected
+            painter.setBrush(QColor("#557b83" if selected else "#4a5056"))
+            painter.setPen(QPen(QColor("#a3c3c8" if selected else "#70767c"), 1.0))
+            painter.drawRoundedRect(rect, 4, 4)
+            painter.setPen(QColor("#f4f4f5"))
+            name = str(effect.get("fx") or effect.get("name") or "Effect").replace("-", " ").title()
+            label_rect = rect.adjusted(10, 0, -10, 0)
+            painter.drawText(label_rect, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, QFontMetrics(painter.font()).elidedText(name, Qt.TextElideMode.ElideRight, max(0, int(label_rect.width()))))
+            if selected and rect.width() >= 18:
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(QColor("#d4d4d8"))
+                painter.drawRoundedRect(QRectF(rect.left() + 2, rect.top() + 5, 4, rect.height() - 10), 2, 2)
+                painter.drawRoundedRect(QRectF(rect.right() - 6, rect.top() + 5, 4, rect.height() - 10), 2, 2)
+
+        px = self._time_to_x(self._playhead)
+        painter.setPen(QPen(QColor("#e5e7eb"), 1.3))
+        painter.drawLine(QPointF(px, 18), QPointF(px, self.height() - 8))
+        painter.setBrush(QColor("#e5e7eb"))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawRoundedRect(QRectF(px - 3.5, 17, 7, 7), 2, 2)
+        painter.end()
+
     def _paint_ruler(self, painter: QPainter, tr: QRectF) -> None:
         painter.setPen(QPen(QColor(BORDER_DEFAULT), 1.0))
         painter.drawLine(QPointF(tr.left(), float(self._RULER_H)), QPointF(tr.right(), float(self._RULER_H)))
@@ -1562,10 +2561,12 @@ class PhotoDeckEditorWidget(QFrame):
     """Clean, visual horizontal card deck for picking/reordering revolving photos and editing per-photo text."""
 
     cardsChanged = Signal()
+    cardSelected = Signal(int)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._cards: list[dict[str, str]] = []
+        self._selected_index = 0
         self.setObjectName("PhotoDeckRoot")
         self.setStyleSheet(
             f"QFrame#PhotoDeckRoot {{ background-color: {BG_BASE}; border: 1px solid {BORDER_DEFAULT}; border-radius: 8px; }}"
@@ -1606,7 +2607,7 @@ class PhotoDeckEditorWidget(QFrame):
 
         self._scroll = QScrollArea()
         self._scroll.setWidgetResizable(True)
-        self._scroll.setFixedHeight(158)
+        self._scroll.setFixedHeight(184)
         self._scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self._scroll.setStyleSheet(
@@ -1633,11 +2634,22 @@ class PhotoDeckEditorWidget(QFrame):
             if p and Path(p).is_file():
                 cleaned.append({"path": str(Path(p).resolve()), "text": str(c.get("text") or "")})
         self._cards = cleaned
+        self._selected_index = min(self._selected_index, max(0, len(cleaned) - 1))
         self._rebuild_deck()
         self.cardsChanged.emit()
 
     def get_cards(self) -> list[dict[str, str]]:
         return [dict(c) for c in self._cards]
+
+    def selected_index(self) -> int:
+        return self._selected_index
+
+    def select_card(self, idx: int) -> None:
+        if not (0 <= idx < len(self._cards)):
+            return
+        self._selected_index = idx
+        self._rebuild_deck()
+        self.cardSelected.emit(idx)
 
     def clear_cards(self) -> None:
         if not self._cards:
@@ -1744,9 +2756,9 @@ class PhotoDeckEditorWidget(QFrame):
 
         for idx, card in enumerate(self._cards):
             cf = QFrame()
-            cf.setFixedSize(128, 142)
+            cf.setFixedSize(238, 164)
             cf.setStyleSheet(
-                f"QFrame {{ background-color: {BG_CARD}; border: 1px solid {BORDER_DEFAULT}; border-radius: 8px; }}"
+                f"QFrame {{ background-color: {BG_CARD}; border: 1px solid {'#a1a1aa' if idx == self._selected_index else BORDER_DEFAULT}; border-radius: 8px; }}"
                 f"QFrame:hover {{ border-color: {BORDER_HOVER}; }}"
             )
             cl = QVBoxLayout(cf)
@@ -1799,7 +2811,16 @@ class PhotoDeckEditorWidget(QFrame):
                 thumb_btn.setIcon(QIcon(scaled))
                 thumb_btn.setIconSize(scaled.size())
             thumb_btn.clicked.connect(lambda _=False, i=idx: self._swap_card_photo(i))
-            cl.addWidget(thumb_btn)
+            thumb_row = QHBoxLayout()
+            thumb_row.setContentsMargins(0, 0, 0, 0)
+            thumb_row.addWidget(thumb_btn)
+            select_btn = QPushButton("Edit on preview")
+            select_btn.setFixedHeight(24)
+            select_btn.setMinimumWidth(104)
+            select_btn.setToolTip("Select this photo to move, scale, or rotate it in the video preview")
+            select_btn.clicked.connect(lambda _=False, i=idx: self.select_card(i))
+            thumb_row.addWidget(select_btn)
+            cl.addLayout(thumb_row)
 
             txt_in = QLineEdit(card.get("text", ""))
             txt_in.setPlaceholderText(f"Text #{idx + 1}...")
@@ -1828,5 +2849,7 @@ __all__ = [
     "VisualEffectGalleryWidget",
     "InteractiveFrameCanvas",
     "InteractiveTimelineStripWidget",
+    "EffectTimelineWidget",
+    "AppliedLayerTimelineWidget",
     "PhotoDeckEditorWidget",
 ]

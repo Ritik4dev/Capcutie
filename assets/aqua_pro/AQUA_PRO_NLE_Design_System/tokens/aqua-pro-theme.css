@@ -1,0 +1,46 @@
+/* AQUA PRO NLE STUDIO — DESIGN SYSTEM TOKENS & LIQUID GLASS STYLES */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap');
+
+:root {
+  --bg-obsidian: #0D1117;
+  --panel-dark-glass: rgba(18, 24, 34, 0.88);
+  --panel-border: 1px solid rgba(255, 255, 255, 0.10);
+  --porcelain-rest: #EEF2F6;
+  --porcelain-text: #0F172A;
+  --liquid-active-bg: linear-gradient(135deg, #16324F 0%, #0D131F 60%, #3A1E28 100%);
+  --aqua-rim: #38BDF8;
+  --cobalt-cta: #2563EB;
+  --amber-gradient: linear-gradient(145deg, #8C5E42 0%, #241C1A 60%, #10141C 100%);
+
+  --font-display: 'Plus Jakarta Sans', sans-serif;
+  --font-ui: 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+.nle-dock-panel {
+  background: var(--panel-dark-glass);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: var(--panel-border);
+  border-radius: 10px;
+}
+
+/* 2x2 Liquid Color-Inversion Card States */
+.preset-card-rest {
+  background: var(--porcelain-rest);
+  color: var(--porcelain-text);
+  border-radius: 12px;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.32s ease, color 0.32s ease;
+}
+
+.preset-card-active {
+  background: var(--liquid-active-bg);
+  color: #F8FAFC;
+  border: 1.5px solid var(--aqua-rim);
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.25);
+}
+
+.timecode-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}

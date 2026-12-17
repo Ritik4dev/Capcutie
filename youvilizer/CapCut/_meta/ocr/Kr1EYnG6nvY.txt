@@ -1,0 +1,12 @@
+Kr1EYnG6nvY | ✍️ Hand Drawn Animation Effect in CapCut | Easy Video Editing Tutorial | 64s
+ 0.0  Basic Pattern | Size | Hardness | Opacity
+ 4.8  Mute clip | Al clipper | audlin | Cover | Animation
+ 6.4  Muteclip | aurlin | Out | Loop | None | Order In | Reverse OrderBlur Wipe LefBlur Wipe Rig
+ 8.0  OutLoop
+ 9.6  pper | Add text Auto captions | Stickers | Draw | Texttemplatt
+12.8  clip | lin | OrderIn | Reverse OrdeiBlur Wipe LefiBlur Wipe Rig
+14.4  audio
+16.0  OVE
+17.6  LOVE | Split | Animations Duplicate | Delete
+22.4  Undo:Draw
+27.2  AIclipper | Reverse Orde:Blur Wipe LefBlur Wipe Rig | In and out animations can be applied together

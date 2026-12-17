@@ -1,0 +1,16 @@
+# d7XNRM0dSI0
+t010  anmol type
+t010  anmol. type
+t021  Get
+t021  TmeToGet seop
+t021  To
+t022  Time To
+t023  Gkseep
+t086  anmol_type
+t086  enmol_type
+t160  anmol_.type
+t161  anmol_lype
+t246  6:30M
+t247  GoodNdght
+t011  anmol_ type
+t311  anmol.type

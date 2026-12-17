@@ -1,0 +1,632 @@
+{
+  "version": 3,
+  "source": {
+    "captions": "CAPTION_PRESETS + font_templates.json (fonts read from @viewcci reels)",
+    "native_text_anim": "CapCut TextIntro names via capcut_catalog.resolve_text_intro",
+    "transitions": "CapCut TransitionType names that pycapcut exposes (60 names)",
+    "sfx": "repos/sfx-kit/sounds.json (320 CC0 sounds, sync points included)",
+    "rules": "youvilizer/CapCut/tutorials notes: text-zoom-transition, flash-effect, beat-sync, matching-assets-sfx",
+    "matttclipz": "read from 6 real reels of @matttclipz, 13 Dec 2026 (see CHANNEL_EDIT_STYLE_NOTES.md)",
+    "cutswithmilo": "read from 30 real reels of @cutswithmilo, 16 Dec 2026 (see CHANNEL_CUTSWITHMILO_NOTES.md)"
+  },
+  "how_to_read": {
+    "captions.preset": "name in capcut_draft_ops.CAPTION_PRESETS",
+    "captions.font_template": "id in font_templates.json, or null to keep the preset's own font",
+    "captions.native_intro": "real CapCut text intro name, e.g. 'Random Typewriter', or null",
+    "captions.y": "text height, -0.52 = lower third, +0.60 = upper third",
+    "transition.name": "CapCut transition name, or null for a hard cut",
+    "transition.duration_ms": "how long the transition covers, 150-500 is normal",
+    "transition.every": "1 = all cuts, 2 = every second cut",
+    "sfx.on_cut": "sound placed on each cut point",
+    "sfx.on_start": "sound placed at the first frame",
+    "sfx.on_end": "sound placed at the last frame",
+    "volume": "0.0-1.5, 0.8 is normal, 1.2 is loud"
+  },
+  "presets": [
+    {
+      "id": "viral-hook-punch",
+      "label": "Viral Hook Punch (text zoom + whoosh)",
+      "use_for": "talking head, product, any 9:16 hook in the first 3 seconds",
+      "evidence": "tutorial -Etv9nrQHTg (zoom the word until it fills the frame) + XuO8ng-2wJ8 (whoosh on the cut)",
+      "captions": {
+        "preset": "TS Pop Bold (White + Black Stroke)",
+        "font_template": "druk-helvetica",
+        "size": null,
+        "y": null,
+        "kf_anim": "pop-in",
+        "native_intro": null,
+        "highlight_color_hex": "#FFD60A",
+        "word_by_word": true
+      },
+      "transition": { "name": "Zoom_Transition", "duration_ms": 300, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "whoosh-fast-hard", "volume": 0.8 }],
+        "on_start": [{ "sound_id": "impact-medium-hard", "volume": 0.9 }],
+        "on_end": []
+      },
+      "trap": "Keep the transition under 0.35 s. A longer one reads as a fade."
+    },
+    {
+      "id": "flash-cut-hype",
+      "label": "Flash Cut Hype (white flash + hit)",
+      "use_for": "fast montage, gym, car, sports, beat-driven edits",
+      "evidence": "tutorial 2jWSEk0maLs (flash effect 2-4 frames) + EshSLhXnIE4 (velocity on the beat)",
+      "captions": {
+        "preset": "Hormozi Yellow Punch",
+        "font_template": "epicpro-arial",
+        "size": null,
+        "y": null,
+        "kf_anim": "snap-in",
+        "native_intro": null,
+        "highlight_color_hex": "#FFFFFF",
+        "word_by_word": false
+      },
+      "transition": { "name": "White_Flash", "duration_ms": 160, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "impact-light-hard", "volume": 0.75 }],
+        "on_start": [{ "sound_id": "bass-808-short", "volume": 0.8 }],
+        "on_end": [{ "sound_id": "faller-1s-strong", "volume": 0.8 }]
+      },
+      "trap": "Flash plus overlay on the same frame double-exposes. Put the flash on the cut only."
+    },
+    {
+      "id": "clean-explainer",
+      "label": "Clean Explainer (pill box, hard cuts)",
+      "use_for": "tutorial, explainer, screen recording, voice-over",
+      "evidence": "CAPTION_PRESETS 'Clean Pill Box' + tutorial XuO8ng-2wJ8 (subtle SFX stay under the voice)",
+      "captions": {
+        "preset": "Clean Pill Box (Dark Backdrop)",
+        "font_template": "montserrat-truefate",
+        "size": null,
+        "y": null,
+        "kf_anim": "rise-in",
+        "native_intro": null,
+        "highlight_color_hex": "#7DD3FC",
+        "word_by_word": false
+      },
+      "transition": { "name": null, "duration_ms": 0, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "click-tap-soft", "volume": 0.45 }],
+        "on_start": [],
+        "on_end": []
+      },
+      "trap": "The SFX must sit 6-10 dB under the voice, or the words get muddy."
+    },
+    {
+      "id": "cinematic-serif",
+      "label": "Cinematic Serif (film burn + slam)",
+      "use_for": "cinematic b-roll, travel, brand film, 24 fps look",
+      "evidence": "font pair vogue-contane from @viewcci reel Dg1PeiHuiSB + CAPTION_PRESETS 'TS: Margo'",
+      "captions": {
+        "preset": "TS: Margo (Warm Story Serif)",
+        "font_template": "vogue-contane",
+        "size": null,
+        "y": null,
+        "kf_anim": "fade-in",
+        "native_intro": null,
+        "highlight_color_hex": "#F3E3C3",
+        "word_by_word": false
+      },
+      "transition": { "name": "Film_Burn", "duration_ms": 420, "every": 2 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "cinematic-slam-big", "volume": 0.7 }],
+        "on_start": [{ "sound_id": "shimmer-long-soft", "volume": 0.6 }],
+        "on_end": [{ "sound_id": "faller-2s-soft", "volume": 0.7 }]
+      },
+      "trap": "Film burn needs contrast in the shots on both sides, or the burn hides nothing."
+    },
+    {
+      "id": "velocity-beat",
+      "label": "Velocity Beat (whip cut + swish)",
+      "use_for": "dance, edits on a 120-140 BPM song, sports highlight",
+      "evidence": "tutorial EshSLhXnIE4 (Hero and Bullet velocity presets) + swish SFX on the cut",
+      "captions": {
+        "preset": "TS: Nova (Bold High-Contrast)",
+        "font_template": "futura-manis",
+        "size": null,
+        "y": null,
+        "kf_anim": "scale-in",
+        "native_intro": null,
+        "highlight_color_hex": "#FF3B30",
+        "word_by_word": true
+      },
+      "transition": { "name": "Whip_Tear", "duration_ms": 220, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "swish-hard", "volume": 0.85 }],
+        "on_start": [{ "sound_id": "riser-1s-strong", "volume": 0.7 }],
+        "on_end": [{ "sound_id": "boom-drop-strong", "volume": 0.85 }]
+      },
+      "trap": "Speed ramps must end exactly on the beat marker. Delete extra beats first."
+    },
+    {
+      "id": "glitch-tech",
+      "label": "Glitch Tech (signal glitch + glitch SFX)",
+      "use_for": "tech, gaming, AI, software demo, dark neon look",
+      "evidence": "CAPTION_PRESETS 'Neon Cyan Studio' + transition Signal_Glitch_2 + digital-glitch-clear",
+      "captions": {
+        "preset": "Neon Cyan Studio",
+        "font_template": "optimes-alego",
+        "size": null,
+        "y": null,
+        "kf_anim": "scale-in",
+        "native_intro": null,
+        "highlight_color_hex": "#22D3EE",
+        "word_by_word": false
+      },
+      "transition": { "name": "Signal_Glitch_2", "duration_ms": 260, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "digital-glitch-clear", "volume": 0.6 }],
+        "on_start": [{ "sound_id": "digital-power-up", "volume": 0.7 }],
+        "on_end": [{ "sound_id": "digital-power-down", "volume": 0.7 }]
+      },
+      "trap": "Two glitch sounds in a row sound broken, not cool. Keep them 1.5 s apart."
+    },
+    {
+      "id": "memory-soft",
+      "label": "Memory Soft (bubbles + shimmer)",
+      "use_for": "photo dump, memories, birthday, soft lifestyle",
+      "evidence": "CAPTION_PRESETS 'TS: Yuki' + transition Dreamy_Bubbles + tutorial memory-photo-wall notes",
+      "captions": {
+        "preset": "TS: Yuki (Tender Soft White)",
+        "font_template": "elegant-symphony",
+        "size": null,
+        "y": null,
+        "kf_anim": "fade-in",
+        "native_intro": null,
+        "highlight_color_hex": "#FFE9A8",
+        "word_by_word": false
+      },
+      "transition": { "name": "Dreamy_Bubbles", "duration_ms": 500, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "shimmer-short-soft", "volume": 0.5 }],
+        "on_start": [{ "sound_id": "pop-small-in", "volume": 0.5 }],
+        "on_end": [{ "sound_id": "shimmer-long-sparkle", "volume": 0.55 }]
+      },
+      "trap": "Soft sounds get lost under music. Keep the music under -14 LUFS, or raise SFX to 0.7."
+    },
+    {
+      "id": "luxury-slow",
+      "label": "Luxury Slow (slow zoom + riser)",
+      "use_for": "fashion, beauty, watch, real estate, luxury product",
+      "evidence": "font pair recoleta-berthold from @viewcci reel DgrpXttuK_1 + transition Zoom_to_Change",
+      "captions": {
+        "preset": "TS: Rhea (Editorial Cream)",
+        "font_template": "recoleta-berthold",
+        "size": null,
+        "y": null,
+        "kf_anim": "rise-in",
+        "native_intro": null,
+        "highlight_color_hex": "#D4AF37",
+        "word_by_word": false
+      },
+      "transition": { "name": "Zoom_to_Change", "duration_ms": 480, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "whoosh-slow-soft", "volume": 0.6 }],
+        "on_start": [{ "sound_id": "riser-2s-soft", "volume": 0.6 }],
+        "on_end": [{ "sound_id": "sting-bold-short", "volume": 0.7 }]
+      },
+      "trap": "Slow zoom plus slow transition feels sleepy. Keep clips under 2.5 s."
+    },
+    {
+      "id": "mattt-pov-typewriter",
+      "label": "POV Typewriter (white text top, typing sound)",
+      "use_for": "POV meme, relatable skit, chat story, AI joke",
+      "evidence": "@matttclipz reel DgOuZ2YId37 (POV caption top third, white + black stroke) and reels Dg02YB1ofTh / Dg3eCdsoqzN (CapCut 'Random Typewriter' + 'Apple Phone Typing Sound')",
+      "captions": {
+        "preset": "TS Pop Bold (White + Black Stroke)",
+        "font_template": "montserrat-truefate",
+        "size": 6.8,
+        "y": 0.62,
+        "kf_anim": "fade-in",
+        "native_intro": "Random Typewriter",
+        "highlight_color_hex": "#FFFFFF",
+        "word_by_word": false
+      },
+      "transition": { "name": null, "duration_ms": 0, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "keyboard-typing-quick-short", "volume": 0.55 }],
+        "on_start": [{ "sound_id": "keyboard-typing-quick-medium", "volume": 0.5 }],
+        "on_end": []
+      },
+      "trap": "The typing sound must stop when the words stop. Cut the SFX, do not let it run."
+    },
+    {
+      "id": "mattt-stretch-snap",
+      "label": "Stretch Snap (CapCut 'Stretch In' + pop)",
+      "use_for": "one big word on screen, label reveal, price or count",
+      "evidence": "@matttclipz reels Dg02YB1ofTh and Dg3eCdsoqzN show CapCut 'Stretch In' and 'Squeeze' on a 4 word list",
+      "captions": {
+        "preset": "TS: Nova (Bold High-Contrast)",
+        "font_template": "druk-helvetica",
+        "size": 9.0,
+        "y": 0.10,
+        "kf_anim": "scale-in",
+        "native_intro": "Stretch",
+        "highlight_color_hex": "#FFFFFF",
+        "word_by_word": true
+      },
+      "transition": { "name": "Snap_Zoom", "duration_ms": 180, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "pop-medium-in", "volume": 0.7 }],
+        "on_start": [{ "sound_id": "swish-medium", "volume": 0.6 }],
+        "on_end": []
+      },
+      "trap": "A stretch longer than 0.3 s looks like a rubber band. Keep it fast."
+    },
+    {
+      "id": "mattt-portal-boom",
+      "label": "Burned Portal Boom (portal effect + explosion)",
+      "use_for": "cinematic intro, dramatic reveal, transition into the subject",
+      "evidence": "@matttclipz reel Dg1kDPzIzQA shows CapCut effect 'Burned Portal' with sound 'Explosion'",
+      "captions": {
+        "preset": "TS: Ezra (Punchy Statements)",
+        "font_template": "epicpro-arial",
+        "size": 8.0,
+        "y": -0.30,
+        "kf_anim": "pop-in",
+        "native_intro": null,
+        "highlight_color_hex": "#FF9F0A",
+        "word_by_word": false
+      },
+      "transition": { "name": "Lightflow_Scan", "duration_ms": 380, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "boom-hit-strong", "volume": 0.85 }],
+        "on_start": [{ "sound_id": "cinematic-slam-massive", "volume": 0.9 }],
+        "on_end": [{ "sound_id": "faller-2s-strong", "volume": 0.7 }]
+      },
+      "trap": "The boom needs 1.5 s of quiet after it, or the next hit sounds weak."
+    },
+    {
+      "id": "mattt-glitter-cut",
+      "label": "Glitter Spread (sparkle + soft cut)",
+      "use_for": "beauty, jewellery, outfits, soft product",
+      "evidence": "@matttclipz reel Dg1kDPzIzQA shows CapCut effect 'Glitter Spread' with sound 'Kirarin glitter star Q'",
+      "captions": {
+        "preset": "TS: Rhea (Editorial Cream)",
+        "font_template": "vogue-contane",
+        "size": 7.2,
+        "y": -0.50,
+        "kf_anim": "fade-in",
+        "native_intro": "Fade In",
+        "highlight_color_hex": "#F5E6C8",
+        "word_by_word": false
+      },
+      "transition": { "name": "Hot_Shimmers", "duration_ms": 320, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "shimmer-medium-sparkle", "volume": 0.6 }],
+        "on_start": [{ "sound_id": "shimmer-long-sparkle", "volume": 0.55 }],
+        "on_end": []
+      },
+      "trap": "Two sparkles on top of each other turn into noise. One layer only."
+    },
+    {
+      "id": "mattt-cursor-swipe",
+      "label": "Cursor Swipe (swipe in + whoosh)",
+      "use_for": "UI demo, app screen, before and after, tutorial",
+      "evidence": "@matttclipz reel Dg1kDPzIzQA shows CapCut effect 'Cursor Swipe' with sound 'swish_whoosh (large)'",
+      "captions": {
+        "preset": "Clean Pill Box (Dark Backdrop)",
+        "font_template": "montserrat-truefate",
+        "size": 6.6,
+        "y": -0.62,
+        "kf_anim": "rise-in",
+        "native_intro": "Slide Up",
+        "highlight_color_hex": "#7DD3FC",
+        "word_by_word": false
+      },
+      "transition": { "name": "Swipe_Left", "duration_ms": 240, "every": 1 },
+      "sfx": {
+        "on_cut": [{ "sound_id": "whoosh-fast-medium", "volume": 0.75 }],
+        "on_start": [{ "sound_id": "swish-soft", "volume": 0.5 }],
+        "on_end": []
+      },
+      "trap": "The swipe sound must end on the cut, not start on it. Trim the head."
+    },
+    {
+      "id": "milo-shutter-snap",
+      "label": "Shutter Snap (camera shutter + snapshot cut)",
+      "use_for": "photo dump, carousel-to-video, freeze pose, street look, fast snap cuts",
+      "evidence": "@cutswithmilo reel Dg8b1gpRiql: Cam Shutter + camera shutter sound; reel Dg3jkl1RL9M: Flash Zoom + Shutter Sound of the Camera; reel Dg1gO89xTrR: Film Erase + Camera shutter sound Kasha. Milo's CapCut name is not in the app transition list, so the app uses Snapshot (closest real name, guess).",
+      "captions": {
+        "preset": "TS Pop Bold (White + Black Stroke)",
+        "font_template": "montserrat-truefate",
+        "size": 7.4,
+        "y": 0.55,
+        "kf_anim": "snap-in",
+        "native_intro": null,
+        "highlight_color_hex": "#FFD60A",
+        "word_by_word": false
+      },
+      "transition": {
+        "name": "Snapshot",
+        "duration_ms": 220,
+        "every": 1
+      },
+      "sfx": {
+        "on_cut": [
+          {
+            "sound_id": "mechanical-shutter-light",
+            "volume": 0.7
+          }
+        ],
+        "on_start": [
+          {
+            "sound_id": "click-snap-soft",
+            "volume": 0.5
+          }
+        ],
+        "on_end": []
+      },
+      "trap": "The shutter must land on the same frame as the visual change. Move the sound 1-2 frames early if it feels late."
+    },
+    {
+      "id": "milo-glitch-flash",
+      "label": "Glitch Flash (whiteout cut + glitch logo sound)",
+      "use_for": "tech, gaming, photos of screens, fast meme cuts, beat sync",
+      "evidence": "@cutswithmilo reel Dg71vJbxypz: Digital Whiteout + Glitch sound that matches the sound logo, Bright Flash + shutter; reel Dg3jkl1RL9M: Lateral Glitch + Glitch sound; reel Dg3vFrCRE9q: Rose Flash + Glitch sound. App transition Signal_Glitch_2 is the closest real name (guess).",
+      "captions": {
+        "preset": "TS: Nova (Bold High-Contrast)",
+        "font_template": "druk-helvetica",
+        "size": 8.2,
+        "y": 0.2,
+        "kf_anim": "scale-in",
+        "native_intro": "Glitch",
+        "highlight_color_hex": "#FFFFFF",
+        "word_by_word": true
+      },
+      "transition": {
+        "name": "Signal_Glitch_2",
+        "duration_ms": 240,
+        "every": 1
+      },
+      "sfx": {
+        "on_cut": [
+          {
+            "sound_id": "digital-glitch-clear",
+            "volume": 0.65
+          }
+        ],
+        "on_start": [
+          {
+            "sound_id": "digital-blip-clear",
+            "volume": 0.5
+          }
+        ],
+        "on_end": []
+      },
+      "trap": "Two glitch sounds in a row sound broken. Keep them at least 1.5 s apart and never stack one on a voice word."
+    },
+    {
+      "id": "milo-typewriter-pop",
+      "label": "Typewriter Pop (Random Typewriter + keyboard sound)",
+      "use_for": "text-on-screen hook, POV caption, list reveal, chat story",
+      "evidence": "@cutswithmilo reel Dg1PJ0zRONv: Random Typewriter + Apple Phone Typing Sound, Slide Left + short wind noise; reel Dglh7klJIkX text animation pairs; reel DgGo4ScuQww: Typing + Realistic sound effects for typing on keyboards. Random Typewriter is a real app text intro.",
+      "captions": {
+        "preset": "TS Pop Bold (White + Black Stroke)",
+        "font_template": "montserrat-truefate",
+        "size": 7.2,
+        "y": -0.5,
+        "kf_anim": "fade-in",
+        "native_intro": "Random Typewriter",
+        "highlight_color_hex": "#FFD60A",
+        "word_by_word": false
+      },
+      "transition": {
+        "name": null,
+        "duration_ms": 0,
+        "every": 1
+      },
+      "sfx": {
+        "on_cut": [
+          {
+            "sound_id": "keyboard-letter-soft",
+            "volume": 0.45
+          }
+        ],
+        "on_start": [
+          {
+            "sound_id": "keyboard-typing-quick-medium",
+            "volume": 0.55
+          }
+        ],
+        "on_end": []
+      },
+      "trap": "Cut the typing sound when the last letter lands. A keyboard sound that runs past the text looks cheap."
+    },
+    {
+      "id": "milo-scribble-notes",
+      "label": "Scribble Title (hand-written title + pencil sound)",
+      "use_for": "recipe, list, note-to-self, warm personal story, educational hook",
+      "evidence": "@cutswithmilo reel DgGo4ScuQww: Scribble + writing sound (pencil), Shutter + camera shutter 8 burst shots. Scribble is not in the app text intro list, so the app uses a plain fade-in and a pencil sound (guess).",
+      "captions": {
+        "preset": "TS: Margo (Warm Story Serif)",
+        "font_template": "vogue-contane",
+        "size": 7.6,
+        "y": 0.45,
+        "kf_anim": "fade-in",
+        "native_intro": null,
+        "highlight_color_hex": "#F3E3C3",
+        "word_by_word": false
+      },
+      "transition": {
+        "name": null,
+        "duration_ms": 0,
+        "every": 1
+      },
+      "sfx": {
+        "on_cut": [
+          {
+            "sound_id": "writing-scribble",
+            "volume": 0.5
+          }
+        ],
+        "on_start": [
+          {
+            "sound_id": "writing-pencil-write",
+            "volume": 0.6
+          }
+        ],
+        "on_end": []
+      },
+      "trap": "Keep the pencil sound under -18 dB over music. A loud pencil scratch sounds like noise."
+    },
+    {
+      "id": "milo-cursor-click",
+      "label": "Cursor Click (slide cut + mouse click)",
+      "use_for": "screen demo, app tip, before and after, carousel slide, UI reveal",
+      "evidence": "@cutswithmilo reel Dgt2R4dRLxm: Cursor Zoom + Mouse click 1; reel Dg1gO89xTrR: Cursor Swipe + Mouse click 1; reel DgtU0C4Rmoc: Cursor Swipe + swish_whoosh (large). App transition Swipe_Left is the closest real name (guess).",
+      "captions": {
+        "preset": "Clean Pill Box (Dark Backdrop)",
+        "font_template": "montserrat-truefate",
+        "size": 6.6,
+        "y": -0.62,
+        "kf_anim": "rise-in",
+        "native_intro": "Slide Left",
+        "highlight_color_hex": "#7DD3FC",
+        "word_by_word": false
+      },
+      "transition": {
+        "name": "Swipe_Left",
+        "duration_ms": 200,
+        "every": 1
+      },
+      "sfx": {
+        "on_cut": [
+          {
+            "sound_id": "click-mouse-medium",
+            "volume": 0.7
+          }
+        ],
+        "on_start": [
+          {
+            "sound_id": "click-button-soft",
+            "volume": 0.5
+          }
+        ],
+        "on_end": []
+      },
+      "trap": "Click on the cut, not before it. A click that lands 100 ms early reads as a random noise."
+    },
+    {
+      "id": "milo-splash-slosh",
+      "label": "Splash Cut (liquid transition + water splash)",
+      "use_for": "summer, drinks, pool, colour pop, playful product, jump cut",
+      "evidence": "@cutswithmilo reel Dg4Bn45REYx: Liquid Splash + Heavy Object Splash into Water; reel Dg6VZqCx8RV: Juice + Heavy Object Splash into Water; reel Dg3vFrCRE9q: Liquid Warp + spring sound. App transition Slosh is the closest real name (guess).",
+      "captions": {
+        "preset": "TS: Aria (Crisp Coral Accent)",
+        "font_template": "futura-manis",
+        "size": 7.8,
+        "y": 0.3,
+        "kf_anim": "pop-in",
+        "native_intro": null,
+        "highlight_color_hex": "#FF6B5B",
+        "word_by_word": false
+      },
+      "transition": {
+        "name": "Slosh",
+        "duration_ms": 280,
+        "every": 1
+      },
+      "sfx": {
+        "on_cut": [
+          {
+            "sound_id": "props-splash",
+            "volume": 0.75
+          }
+        ],
+        "on_start": [
+          {
+            "sound_id": "pop-medium-bubble",
+            "volume": 0.45
+          }
+        ],
+        "on_end": [
+          {
+            "sound_id": "props-drip",
+            "volume": 0.5
+          }
+        ]
+      },
+      "trap": "A splash on every cut gets old fast. Use it every second cut, or only where the shot really changes."
+    },
+    {
+      "id": "milo-paper-flip",
+      "label": "Paper Flip (page turn cut + paper sound)",
+      "use_for": "sketchbook, photo album, list reveal, school, calm tutorial",
+      "evidence": "@cutswithmilo reel Dg-wGz5xzXj: Calendar Flip + Flip the book; reel Dgqpzq1xOQ7: Paper Ball + Paper bag rough 14, Film Erase + Glitch sound; reel Dg3jkl1RL9M: Down + swish_whoosh (large). App transition Paper_Flip is the closest real name (guess).",
+      "captions": {
+        "preset": "TS: Cleo (Minimal Studio Slate)",
+        "font_template": "vogue-contane",
+        "size": 7.0,
+        "y": 0.42,
+        "kf_anim": "rise-in",
+        "native_intro": "Page Turn In",
+        "highlight_color_hex": "#FFFFFF",
+        "word_by_word": false
+      },
+      "transition": {
+        "name": "Paper_Flip",
+        "duration_ms": 300,
+        "every": 1
+      },
+      "sfx": {
+        "on_cut": [
+          {
+            "sound_id": "props-page-turn",
+            "volume": 0.7
+          }
+        ],
+        "on_start": [
+          {
+            "sound_id": "foley-paper-touch",
+            "volume": 0.5
+          }
+        ],
+        "on_end": []
+      },
+      "trap": "Page turn plus a long transition looks like a slideshow. Keep the cut at 0.3 s or less."
+    },
+    {
+      "id": "milo-portal-burst",
+      "label": "Portal Burst (portal reveal + explosion hit)",
+      "use_for": "dramatic reveal, character intro, game clip, bold statement",
+      "evidence": "@cutswithmilo reel DgtU0C4Rmoc: Burned Portal + Explosion, Glitter Spread + Kirarin glitter star Q, Powder Splash + Fart; reel Dg71vJbxypz: Cartoon Love + explosion sound; reel Dgvkf7axgXp: Golden Portal + Magic reveal. Burned Portal is not in the app transition list; the app uses Subject_Flash plus a boom (guess).",
+      "captions": {
+        "preset": "TS: Ezra (Punchy Statements)",
+        "font_template": "epicpro-arial",
+        "size": 8.0,
+        "y": -0.3,
+        "kf_anim": "pop-in",
+        "native_intro": "Zoom In",
+        "highlight_color_hex": "#FF9F0A",
+        "word_by_word": false
+      },
+      "transition": {
+        "name": "Subject_Flash",
+        "duration_ms": 200,
+        "every": 1
+      },
+      "sfx": {
+        "on_cut": [
+          {
+            "sound_id": "boom-hit-strong",
+            "volume": 0.8
+          }
+        ],
+        "on_start": [
+          {
+            "sound_id": "impact-medium-hard",
+            "volume": 0.7
+          }
+        ],
+        "on_end": [
+          {
+            "sound_id": "faller-1s-strong",
+            "volume": 0.6
+          }
+        ]
+      },
+      "trap": "Leave 1.5 s of quiet after the boom, or the next hit sounds weak."
+    }
+  ]
+}

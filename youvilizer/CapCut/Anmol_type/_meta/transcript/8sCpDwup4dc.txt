@@ -1,0 +1,15 @@
+# 8sCpDwup4dc
+Make your animations Smoother in just 1min in capcut pc
+
+[0:00] You can never become a creative editor if you don't know how to make your animation so smoother. Most of the
+[0:05] editors do animations like this. It's not a smooth, it's looking like flop. So, let me show you how you can make
+[0:10] your animation so smoother. So, first of all, go to the CapCut and add the end keyframe in your PNG. Then, go backward
+[0:15] in the timeline. Then, change the position of the PNG wherever you want to position it, like this. Now, most of you
+[0:20] just leave your animation at this point, but you don't need to do this. Instead, first of all, you stretch your
+[0:25] keyframes, right click on your keyframe, click on show preset, and choose cubic out. Here, you can see. Now, our
+[0:30] animation is looking a little bit smoother. So, to make it more smoother, I will stretch the keyframe and again
+[0:35] right click on the keyframes, click on the show preset, and choose cubic out. And here, you can see before and after.
+[0:39] It's looking way more smoother than the previous one. So, if you're a CapCut editor and you're struggling to edit
+[0:43] amazing videos inside CapCut, then my name is Anmol Type and in this channel, you can see bunch of videos. Here, you
+[0:49] can see full tutorials on how to edit amazing videos inside CapCut. So, subscribe this channel and I will meet
+[0:54] you in the tutorial.

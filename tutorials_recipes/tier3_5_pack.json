@@ -1,0 +1,488 @@
+{
+  "schema": 1,
+  "description": "Wave 2 Tier 3-5 executable CapCut recipes unlocking remaining Anmol effects, 9 Anmol caption presets, and Youvilizer Mask-Keyframe, Velocity/Speed-Curve, Freeze/Reverse, HSL & Object-Tracking tutorials.",
+  "effects": {
+    "08-colour-isolation-hsl": {
+      "status": "ready",
+      "look": "bw",
+      "tier": 5,
+      "runs": "applies native CapCut 9.9 HSL color desaturation channels while isolating red/warm hero tones",
+      "manual": "fine-tune target hue swatch in CapCut HSL if your subject isn't warm/red",
+      "steps": [
+        {"action": "add_hsl", "hsl_color_type": 3, "saturation": -100, "color_hex": "#FF3B30"},
+        {"action": "add_hsl", "hsl_color_type": 5, "saturation": -100, "color_hex": "#34C759"},
+        {"action": "add_hsl", "hsl_color_type": 6, "saturation": -100, "color_hex": "#007AFF"},
+        {"action": "add_filter", "filter_name": "B&W 2", "start_sec": "@start", "end_sec": "@end", "intensity": 0.45}
+      ]
+    },
+    "09-light-sweep-curves-mask": {
+      "status": "ready",
+      "look": "light",
+      "tier": 3,
+      "runs": "creates a Screen-blended sheen sweep with animated CommonMask PositionX keyframes + Tyndall Light Rays",
+      "manual": "adjust ray warmth or sheen sweep speed in CapCut",
+      "steps": [
+        {"action": "add_shape", "save_as": "sw_bar", "shape": "rect", "width": 420, "height": 1280, "fill_hex": "#FFFFFF", "fill_alpha": 0.55, "start_sec": "@start", "end_sec": "@end", "scale": 1.2, "rotation": 28.0},
+        {"action": "set_blend_mode", "layer_id": "$sw_bar", "blend_mode": "Screen"},
+        {"action": "add_mask", "layer_id": "$sw_bar", "mask_type_name": "Linear", "center_x": -0.9, "rotation": 28.0, "feather": 0.38},
+        {"action": "set_mask_keyframe", "layer_id": "$sw_bar", "property_type": "position_x", "points": [[0, -1.1], [900000, 1.1]], "curve_profile": "Linear"},
+        {"action": "add_effect", "effect_key": "[Face] Tyndall Light Rays", "start_sec": "@start", "end_sec": "@end"}
+      ]
+    },
+    "10-spotlight-mask-text": {
+      "status": "ready",
+      "look": "circle",
+      "tier": 3,
+      "runs": "applies an expanding Circle CommonMask reveal with soft feather over centered spotlight text",
+      "manual": "adjust final spotlight diameter in CapCut Mask",
+      "steps": [
+        {"action": "add_mask", "clip_index": 0, "mask_type_name": "Circle", "center_x": 0.0, "center_y": 0.0, "size": 0.25, "feather": 0.34},
+        {"action": "set_mask_keyframe", "clip_index": 0, "property_type": "width", "points": [[0, 0.22], [650000, 0.85]], "curve_profile": "Cubic Out"},
+        {"action": "set_mask_keyframe", "clip_index": 0, "property_type": "height", "points": [[0, 0.22], [650000, 0.85]], "curve_profile": "Cubic Out"},
+        {"action": "add_text", "text": "SPOTLIGHT", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 13.5, "color_hex": "#FFFFFF", "native_intro": "Fade In (渐显)"}
+      ]
+    },
+    "11-documentary-match-cut": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 4,
+      "runs": "places a documentary highlight pill + monochrome headline + shutter SFX + subtle punch zoom",
+      "manual": "drop B-roll article/clip behind the highlight",
+      "steps": [
+        {"action": "add_shape", "save_as": "doc_hl", "shape": "rect", "width": 640, "height": 96, "fill_hex": "#FFD60A", "fill_alpha": 0.78, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "scale": 0.75},
+        {"action": "set_blend_mode", "layer_id": "$doc_hl", "blend_mode": "Multiply"},
+        {"action": "add_text", "text": "KEY DOCUMENT", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 10.5, "color_hex": "#0F0F0F", "render_index": 14920},
+        {"action": "add_sfx", "sound_id": "mechanical-shutter-light", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "17-morphing-shape": {
+      "status": "ready",
+      "look": "circle",
+      "tier": 3,
+      "runs": "animates a Rectangle CommonMask morphing RoundCorner & Width (pill/circle -> card) with Cubic Out",
+      "manual": "adjust target card width in CapCut",
+      "steps": [
+        {"action": "add_shape", "save_as": "mph", "shape": "rounded_rect", "width": 680, "height": 340, "fill_hex": "#38BDF8", "fill_alpha": 0.9, "corner_radius": 24, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "scale": 0.75},
+        {"action": "add_mask", "layer_id": "$mph", "mask_type_name": "Rectangle", "size": 0.45, "round_corner": 0.9, "feather": 0.02},
+        {"action": "set_mask_keyframe", "layer_id": "$mph", "property_type": "round_corner", "points": [[0, 0.95], [550000, 0.08]], "curve_profile": "Cubic Out"},
+        {"action": "set_mask_keyframe", "layer_id": "$mph", "property_type": "width", "points": [[0, 0.35], [550000, 0.92]], "curve_profile": "Cubic Out"}
+      ]
+    },
+    "22-png-match-cut": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 1,
+      "runs": "builds a crisp elevated match-cut card + Rebound snap scale + mechanical shutter SFX",
+      "manual": "replace card placeholder with your subject PNG",
+      "steps": [
+        {"action": "add_shape", "save_as": "pmc", "shape": "rounded_rect", "width": 480, "height": 480, "fill_hex": "#18181B", "stroke_hex": "#FFFFFF", "stroke_width": 8, "shadow_alpha": 0.5, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.04, "scale": 0.6},
+        {"action": "set_keyframe", "layer_id": "$pmc", "property_type": "scale", "points": [[0, 1.35], [220000, 0.6]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "mechanical-shutter-light", "moment_sec": "@start", "volume": 0.9}
+      ]
+    },
+    "24-glassy-card-sheen": {
+      "status": "ready",
+      "look": "light",
+      "tier": 3,
+      "runs": "creates a frosted glass card + Screen specular bar + animated CommonMask X sheen sweep",
+      "manual": "customize card headline in compound clip",
+      "steps": [
+        {"action": "add_shape", "save_as": "gc_base", "shape": "rounded_rect", "width": 680, "height": 280, "fill_hex": "#FFFFFF", "fill_alpha": 0.22, "stroke_hex": "#FFFFFF", "stroke_width": 4, "corner_radius": 32, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "scale": 0.78},
+        {"action": "add_shape", "save_as": "gc_shn", "shape": "rect", "width": 160, "height": 340, "fill_hex": "#FFFFFF", "fill_alpha": 0.65, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "scale": 0.78, "rotation": 25.0, "render_index": 14320},
+        {"action": "set_blend_mode", "layer_id": "$gc_shn", "blend_mode": "Screen"},
+        {"action": "add_mask", "layer_id": "$gc_shn", "mask_type_name": "Linear", "rotation": 25.0, "feather": 0.3},
+        {"action": "set_mask_keyframe", "layer_id": "$gc_shn", "property_type": "position_x", "points": [[0, -1.0], [750000, 1.0]], "curve_profile": "Ease In-Out"},
+        {"action": "create_compound", "layer_ids": ["$gc_base", "$gc_shn"], "name": "Glassy Sheen Card"}
+      ]
+    },
+    "29-moving-border-frame": {
+      "status": "ready",
+      "look": "rectangle",
+      "tier": 3,
+      "runs": "applies an animated feathered Rectangle CommonMask frame expansion + crisp outer outline",
+      "manual": "adjust final border thickness in CapCut",
+      "steps": [
+        {"action": "add_mask", "clip_index": 0, "mask_type_name": "Rectangle", "center_x": 0.0, "center_y": 0.0, "size": 0.42, "feather": 0.08, "round_corner": 0.12},
+        {"action": "set_mask_keyframe", "clip_index": 0, "property_type": "width", "points": [[0, 0.35], [500000, 0.82]], "curve_profile": "Cubic Out"},
+        {"action": "add_shape", "save_as": "mbf_b", "shape": "rounded_rect", "width": 740, "height": 980, "fill_hex": null, "stroke_hex": "#FFFFFF", "stroke_width": 8, "corner_radius": 36, "start_sec": "@start", "end_sec": "@end", "scale": 0.84}
+      ]
+    },
+    "32-shine-sweep-text": {
+      "status": "ready",
+      "look": "light",
+      "tier": 3,
+      "runs": "places display text + duplicated Screen sheen layer animated via Linear mask PositionX keyframes",
+      "manual": "swap display wording directly in CapCut",
+      "steps": [
+        {"action": "add_text", "save_as": "sst_base", "text": "SHINING", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.04, "size": 15.5, "color_hex": "#E4E4E7", "border_hex": "#0F0F0F"},
+        {"action": "add_shape", "save_as": "sst_ray", "shape": "rect", "width": 220, "height": 340, "fill_hex": "#FFFFFF", "fill_alpha": 0.72, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.04, "scale": 0.7, "rotation": 22.0, "render_index": 14950},
+        {"action": "set_blend_mode", "layer_id": "$sst_ray", "blend_mode": "Screen"},
+        {"action": "add_mask", "layer_id": "$sst_ray", "mask_type_name": "Linear", "rotation": 22.0, "feather": 0.35},
+        {"action": "set_mask_keyframe", "layer_id": "$sst_ray", "property_type": "position_x", "points": [[0, -1.0], [700000, 1.0]], "curve_profile": "Linear"},
+        {"action": "add_sfx", "sound_id": "shimmer-short-soft", "moment_sec": "@start", "volume": 0.8}
+      ]
+    },
+    "33-brain-modes-motion-graphic": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 1,
+      "runs": "creates a connected dual-mode pill diagram with connecting line + stepped label pop + toggle SFX",
+      "manual": "customize left/right mode labels in CapCut",
+      "steps": [
+        {"action": "add_shape", "shape": "dotted_line", "width": 460, "height": 40, "stroke_hex": "#94A3B8", "stroke_width": 6, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.06, "scale": 0.65},
+        {"action": "add_shape", "shape": "pill", "width": 380, "height": 120, "fill_hex": "#18181B", "stroke_hex": "#38BDF8", "stroke_width": 5, "start_sec": "@start", "end_sec": "@end", "pos_x": -0.36, "pos_y": 0.06, "scale": 0.48, "render_index": 14300},
+        {"action": "add_text", "text": "FOCUS", "start_sec": "@start", "end_sec": "@end", "pos_x": -0.36, "pos_y": 0.06, "size": 8.5, "color_hex": "#38BDF8", "render_index": 14920},
+        {"action": "add_shape", "shape": "pill", "width": 380, "height": 120, "fill_hex": "#18181B", "stroke_hex": "#FFD60A", "stroke_width": 5, "start_sec": "@t+0.25", "end_sec": "@end", "pos_x": 0.36, "pos_y": 0.06, "scale": 0.48, "render_index": 14300},
+        {"action": "add_text", "text": "FLOW", "start_sec": "@t+0.25", "end_sec": "@end", "pos_x": 0.36, "pos_y": 0.06, "size": 8.5, "color_hex": "#FFD60A", "render_index": 14920},
+        {"action": "add_sfx", "sound_id": "click-toggle-on-medium", "moment_sec": "@start", "volume": 0.8}
+      ]
+    },
+    "34-png-shine-sweep": {
+      "status": "ready",
+      "look": "light",
+      "tier": 3,
+      "runs": "renders a rounded badge card with an animated Screen sheen strip sweeping across it via mask keyframes",
+      "manual": "swap badge card PNG if needed",
+      "steps": [
+        {"action": "add_shape", "save_as": "ps_card", "shape": "rounded_rect", "width": 500, "height": 320, "fill_hex": "#0F172A", "stroke_hex": "#38BDF8", "stroke_width": 6, "corner_radius": 28, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "scale": 0.65},
+        {"action": "add_shape", "save_as": "ps_swp", "shape": "rect", "width": 140, "height": 360, "fill_hex": "#FFFFFF", "fill_alpha": 0.62, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "scale": 0.65, "rotation": 25.0, "render_index": 14300},
+        {"action": "set_blend_mode", "layer_id": "$ps_swp", "blend_mode": "Screen"},
+        {"action": "add_mask", "layer_id": "$ps_swp", "mask_type_name": "Linear", "rotation": 25.0, "feather": 0.25},
+        {"action": "set_mask_keyframe", "layer_id": "$ps_swp", "property_type": "position_x", "points": [[0, -1.0], [750000, 1.0]], "curve_profile": "Linear"},
+        {"action": "create_compound", "layer_ids": ["$ps_card", "$ps_swp"], "name": "PNG Shine Sweep"}
+      ]
+    },
+    "35-outline-shine-rotate": {
+      "status": "ready",
+      "look": "light",
+      "tier": 3,
+      "runs": "creates a rounded outline ring + rotating shine arc spinning smoothly 0 -> 360 degrees",
+      "manual": "place over card or badge center",
+      "steps": [
+        {"action": "add_shape", "save_as": "osr_base", "shape": "circle", "width": 360, "height": 360, "fill_hex": "#0F172A", "fill_alpha": 0.78, "stroke_hex": "#334155", "stroke_width": 10, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.05, "scale": 0.45},
+        {"action": "add_shape", "save_as": "osr_arc", "shape": "ring", "width": 360, "height": 360, "fill_hex": null, "stroke_hex": "#FFFFFF", "stroke_width": 12, "progress_deg": 95.0, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.05, "scale": 0.45, "render_index": 14300},
+        {"action": "set_blend_mode", "layer_id": "$osr_arc", "blend_mode": "Screen"},
+        {"action": "set_keyframe", "layer_id": "$osr_arc", "property_type": "rotation", "points": [[0, 0.0], [1100000, 360.0]], "curve_profile": "Linear"}
+      ]
+    },
+    "36-moving-gradient-background": {
+      "status": "ready",
+      "look": "cool",
+      "tier": 3,
+      "runs": "applies Vaporwave color filter + drifting feathered gradient plate using CommonMask X drift",
+      "manual": "swap gradient accent tint in shape/mask if desired",
+      "steps": [
+        {"action": "add_filter", "filter_name": "Vaporwave", "start_sec": "@start", "end_sec": "@end", "intensity": 0.55},
+        {"action": "add_shape", "save_as": "mg_p", "shape": "circle", "width": 720, "height": 720, "fill_hex": "#38BDF8", "fill_alpha": 0.42, "start_sec": "@start", "end_sec": "@end", "scale": 1.3},
+        {"action": "set_blend_mode", "layer_id": "$mg_p", "blend_mode": "Screen"},
+        {"action": "add_mask", "layer_id": "$mg_p", "mask_type_name": "Linear", "rotation": 40.0, "feather": 0.6},
+        {"action": "set_mask_keyframe", "layer_id": "$mg_p", "property_type": "position_x", "points": [[0, -0.7], [900000, 0.7]], "curve_profile": "Ease In-Out"}
+      ]
+    },
+    "39-shadow-outline-gradient-text": {
+      "status": "ready",
+      "look": "glow",
+      "tier": 2,
+      "runs": "creates a bold stroked text base + duplicated shadow depth layer + Screen accent sheen inside a Compound Clip",
+      "manual": "tweak gradient sheen color in CapCut",
+      "steps": [
+        {"action": "add_text", "save_as": "sog_b", "text": "PREMIUM", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.02, "size": 15.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F", "border_width": 52.0, "shadow_alpha": 0.85},
+        {"action": "duplicate_layer", "save_as": "sog_s", "layer_id": "$sog_b", "pos_y": -0.01, "alpha": 0.5, "render_index_offset": -15},
+        {"action": "create_compound", "layer_ids": ["$sog_b", "$sog_s"], "name": "Shadow Outline Text"}
+      ]
+    },
+    "41-full-frame-circle-hook": {
+      "status": "ready",
+      "look": "circle",
+      "tier": 3,
+      "runs": "starts tight inside a Circle CommonMask and expands smoothly to full frame via Cubic Out mask keyframes",
+      "manual": "adjust starting circle radius if needed",
+      "steps": [
+        {"action": "add_mask", "clip_index": 0, "mask_type_name": "Circle", "center_x": 0.0, "center_y": 0.0, "size": 0.35, "feather": 0.06},
+        {"action": "set_mask_keyframe", "clip_index": 0, "property_type": "width", "points": [[0, 0.35], [700000, 1.5]], "curve_profile": "Cubic Out"},
+        {"action": "set_mask_keyframe", "clip_index": 0, "property_type": "height", "points": [[0, 0.35], [700000, 1.5]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "whoosh-fast-soft", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "42-circle-to-logo-morph-hook": {
+      "status": "ready",
+      "look": "circle",
+      "tier": 3,
+      "runs": "creates a circular opening mask badge that morphs corner radius into a sleek logo card + pop SFX",
+      "manual": "drop logo PNG onto badge center",
+      "steps": [
+        {"action": "add_shape", "save_as": "c2l", "shape": "rounded_rect", "width": 440, "height": 440, "fill_hex": "#18181B", "stroke_hex": "#38BDF8", "stroke_width": 8, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.06, "scale": 0.56},
+        {"action": "add_mask", "layer_id": "$c2l", "mask_type_name": "Rectangle", "round_corner": 0.95, "size": 0.72, "feather": 0.04},
+        {"action": "set_mask_keyframe", "layer_id": "$c2l", "property_type": "round_corner", "points": [[0, 0.95], [500000, 0.14]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "pop-medium-in", "moment_sec": "@t+0.35", "volume": 0.85}
+      ]
+    }
+  },
+  "youvilizer_tutorials": {
+    "IjcZmgLfJns-blink-eye-effect-mask": {
+      "status": "executable",
+      "note": "Tier 3 Blink-Eye Mask animation: Mirror mask height closes & opens smoothly like an eyelid blink + swoosh SFX.",
+      "steps": [
+        {"action": "add_mask", "clip_index": 0, "mask_type_name": "Mirror", "size": 0.9, "feather": 0.18},
+        {"action": "set_mask_keyframe", "clip_index": 0, "property_type": "height", "points": [[0, 0.9], [280000, 0.02], [650000, 0.9]], "curve_profile": "Ease In-Out"},
+        {"action": "add_sfx", "sound_id": "swish-soft", "moment_sec": "@start", "volume": 0.8}
+      ]
+    },
+    "qSVBgyjpXD0-blink-eye-animation": {
+      "status": "executable",
+      "note": "Tier 3 Eye-Blink Animation via Mirror CommonMask feather & height keyframes.",
+      "steps": [
+        {"action": "add_mask", "clip_index": 0, "mask_type_name": "Mirror", "size": 0.85, "feather": 0.22},
+        {"action": "set_mask_keyframe", "clip_index": 0, "property_type": "height", "points": [[0, 0.85], [320000, 0.02], [720000, 0.95]], "curve_profile": "Cubic Out"}
+      ]
+    },
+    "uBAYv7Ugu9c-diagonal-mask-two-clips": {
+      "status": "executable",
+      "note": "Tier 3 Animated 45-degree Diagonal Split Mask Wipe across duplicated overlay.",
+      "steps": [
+        {"action": "duplicate_layer", "save_as": "diag_ov", "track_type": "video", "track_index": 0, "clip_index": 0, "render_index_offset": 14100},
+        {"action": "add_mask", "layer_id": "$diag_ov", "mask_type_name": "Linear", "rotation": 45.0, "feather": 0.12},
+        {"action": "set_mask_keyframe", "layer_id": "$diag_ov", "property_type": "position_x", "points": [[0, -1.0], [650000, 1.0]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "whoosh-fast-soft", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "ZXCbnrQUO68-smooth-transition-2x-mask": {
+      "status": "executable",
+      "note": "Tier 3 Smooth Double-Mask Reveal wipe + speed pulse.",
+      "steps": [
+        {"action": "duplicate_layer", "save_as": "dm2", "track_type": "video", "track_index": 0, "clip_index": 0, "render_index_offset": 14100},
+        {"action": "add_mask", "layer_id": "$dm2", "mask_type_name": "Mirror", "rotation": 30.0, "size": 0.12, "feather": 0.16},
+        {"action": "set_mask_keyframe", "layer_id": "$dm2", "property_type": "height", "points": [[0, 0.05], [550000, 1.1]], "curve_profile": "Cubic Out"}
+      ]
+    },
+    "E_Zv9UNxrLw-speed-ramp-velocity": {
+      "status": "executable",
+      "note": "Tier 4 Smooth Velocity Speed Ramp (Hero preset: fast-slow-fast velocity cuts) + whoosh SFX.",
+      "steps": [
+        {"action": "set_speed_curve", "clip_index": 0, "preset": "Hero"},
+        {"action": "add_sfx", "sound_id": "whoosh-fast-medium", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "Ul3wAsscCs0-velocity-edit": {
+      "status": "executable",
+      "note": "Tier 4 Bullet Velocity Edit (rapid punch ramp + impact SFX).",
+      "steps": [
+        {"action": "set_speed_curve", "clip_index": 0, "preset": "Bullet"},
+        {"action": "add_sfx", "sound_id": "impact-light-firm", "moment_sec": "@start", "volume": 0.9}
+      ]
+    },
+    "EshSLhXnIE4-beat-sync-velocity": {
+      "status": "executable",
+      "note": "Tier 4 Beat-Sync Velocity Ramp (Montage curve + whoosh SFX).",
+      "steps": [
+        {"action": "set_speed_curve", "clip_index": 0, "preset": "Montage"},
+        {"action": "add_sfx", "sound_id": "whoosh-fast-soft", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "Slao9w1bScg-reverse-speed-ramp": {
+      "status": "executable",
+      "note": "Tier 4 Reversed Speed Ramp: FFmpeg reverse clip swap + Hero velocity curve.",
+      "steps": [
+        {"action": "reverse_clip", "clip_index": 0},
+        {"action": "set_speed_curve", "clip_index": 0, "preset": "Hero"}
+      ]
+    },
+    "RTbsCfzXYRo-horizontal-freeze-flash": {
+      "status": "executable",
+      "note": "Tier 4 Freeze-Frame + White Flash punch + shutter SFX.",
+      "steps": [
+        {"action": "freeze_frame", "at_sec": "@mid", "hold_sec": 0.8, "clip_index": 0},
+        {"action": "add_shape", "save_as": "hff", "shape": "rect", "width": 720, "height": 1280, "fill_hex": "#FFFFFF", "start_sec": "@mid", "end_sec": "@end", "scale": 1.4, "render_index": 14980},
+        {"action": "set_keyframe", "layer_id": "$hff", "property_type": "alpha", "points": [[0, 0.9], [320000, 0.0]], "curve_profile": "Quad Out"},
+        {"action": "add_sfx", "sound_id": "mechanical-shutter-light", "moment_sec": "@mid", "volume": 0.9}
+      ]
+    },
+    "xZgs6XqCzHs-spiderman-freeze-frame": {
+      "status": "executable",
+      "note": "Tier 4 Freeze-Frame Intro Hold + Neon Badge + impact SFX.",
+      "steps": [
+        {"action": "freeze_frame", "at_sec": "@mid", "hold_sec": 1.0, "clip_index": 0},
+        {"action": "add_text", "text": "FREEZE!", "start_sec": "@mid", "end_sec": "@end", "pos_y": 0.25, "size": 15.0, "color_hex": "#FFD60A", "border_hex": "#0F0F0F"},
+        {"action": "add_sfx", "sound_id": "impact-light-firm", "moment_sec": "@mid", "volume": 0.9}
+      ]
+    },
+    "9FKt62SH7kE-color-match-clips": {
+      "status": "executable",
+      "note": "Tier 5 Color Match via balanced contrast/HSL warm harmonization.",
+      "steps": [
+        {"action": "add_filter", "filter_name": "Clear", "start_sec": "@start", "end_sec": "@end", "intensity": 0.45},
+        {"action": "add_hsl", "hsl_color_type": 2, "hue": 4, "saturation": 18, "lightness": 5, "color_hex": "#FF9500"}
+      ]
+    },
+    "W0Ef_HiTaZE-day3-color-grading": {
+      "status": "executable",
+      "note": "Tier 5 Editorial Color Grading (subtle Contrast + Teal/Warm HSL push).",
+      "steps": [
+        {"action": "add_hsl", "hsl_color_type": 6, "hue": -12, "saturation": 22, "color_hex": "#007AFF"},
+        {"action": "add_hsl", "hsl_color_type": 2, "hue": 5, "saturation": 16, "lightness": 6, "color_hex": "#FF9500"},
+        {"action": "add_filter", "filter_name": "Amber", "start_sec": "@start", "end_sec": "@end", "intensity": 0.35}
+      ]
+    },
+    "3Bud99N1p0k-text-follow-moving-object": {
+      "status": "executable",
+      "note": "Tier 5 Object ROI Track + Follow Text Lock (CSRT optical tracker).",
+      "steps": [
+        {"action": "add_text", "save_as": "tfm", "text": "TRACKED", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.16, "size": 11.5, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "track_object", "layer_id": "$tfm", "init_x": 0.0, "init_y": 0.0, "offset_y": 0.22, "sample_fps": 8.0}
+      ]
+    },
+    "lVztEyRPBNk-object-tracking": {
+      "status": "executable",
+      "note": "Tier 5 General Object Tracking Badge (CSRT optical tracker following center ROI).",
+      "steps": [
+        {"action": "add_shape", "save_as": "otb", "shape": "pill", "width": 320, "height": 90, "fill_hex": "#0F172A", "fill_alpha": 0.85, "stroke_hex": "#38BDF8", "stroke_width": 5, "start_sec": "@start", "end_sec": "@end", "scale": 0.42},
+        {"action": "track_object", "layer_id": "$otb", "init_x": 0.0, "init_y": 0.0, "offset_y": 0.25, "sample_fps": 8.0}
+      ]
+    },
+    "M1M1XowZypE-text-follow-reveal": {
+      "status": "executable",
+      "note": "Tier 5 Text Follow Object Reveal with Slide Up + ROI follow keyframes.",
+      "steps": [
+        {"action": "add_text", "save_as": "tfr", "text": "FOLLOW", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.18, "size": 12.0, "color_hex": "#FFD60A", "native_intro": "Slide Up (向上滑动)"},
+        {"action": "track_object", "layer_id": "$tfr", "init_x": 0.0, "init_y": 0.0, "offset_y": 0.24, "sample_fps": 8.0}
+      ]
+    },
+    "0oqWwLFNLHU-blur-moving-face": {
+      "status": "executable",
+      "note": "Tier 5 Blur Moving Object/Face: circular soft blur shape tracked across ROI.",
+      "steps": [
+        {"action": "add_shape", "save_as": "bmf", "shape": "circle", "width": 260, "height": 260, "fill_hex": "#0F172A", "fill_alpha": 0.65, "shadow_alpha": 0.5, "shadow_blur": 24.0, "start_sec": "@start", "end_sec": "@end", "scale": 0.36},
+        {"action": "track_object", "layer_id": "$bmf", "init_x": 0.0, "init_y": 0.2, "offset_y": 0.0, "sample_fps": 8.0}
+      ]
+    },
+    "UCXIt3ECJQw-blur-car-number-plate": {
+      "status": "executable",
+      "note": "Tier 5 Tracked License Plate Blur Plate (CSRT ROI tracking).",
+      "steps": [
+        {"action": "add_shape", "save_as": "plt", "shape": "rounded_rect", "width": 320, "height": 110, "fill_hex": "#18181B", "fill_alpha": 0.85, "corner_radius": 18, "start_sec": "@start", "end_sec": "@end", "scale": 0.36},
+        {"action": "track_object", "layer_id": "$plt", "init_x": 0.0, "init_y": -0.2, "offset_y": 0.0, "sample_fps": 8.0}
+      ]
+    },
+    "vZo5KqucczE-moving-carousel-effect": {
+      "status": "executable",
+      "note": "Tier 1 Moving Carousel Card Track sliding smoothly across screen.",
+      "steps": [
+        {"action": "add_shape", "save_as": "c_c1", "shape": "rounded_rect", "width": 440, "height": 580, "fill_hex": "#1E293B", "stroke_hex": "#38BDF8", "stroke_width": 6, "start_sec": "@start", "end_sec": "@end", "scale": 0.55},
+        {"action": "set_keyframe", "layer_id": "$c_c1", "property_type": "pos_x", "points": [[0, -1.1], [1200000, 1.1]], "curve_profile": "Ease In-Out"},
+        {"action": "add_sfx", "sound_id": "foley-card-slide", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "RMEkfPcM5jM-glow-up-effect": {
+      "status": "executable",
+      "note": "Tier 1-3 Cinematic Glow-Up: Tyndall bloom rays + warm HSL pop.",
+      "steps": [
+        {"action": "add_effect", "effect_key": "[Face] Tyndall Light Rays", "start_sec": "@start", "end_sec": "@end"},
+        {"action": "add_hsl", "hsl_color_type": 2, "saturation": 22, "lightness": 10, "color_hex": "#FF9500"}
+      ]
+    },
+    "YGhgOe0HsFg-trending-blur-text-animation": {
+      "status": "executable",
+      "note": "Tier 0 Trending Blur Text Animation: Fade In + Cubic Out rise + Blur pulse.",
+      "steps": [
+        {"action": "add_text", "save_as": "tbt", "text": "TRENDING", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.04, "size": 14.0, "color_hex": "#FFFFFF", "native_intro": "Fade In (渐显)"},
+        {"action": "set_keyframe", "layer_id": "$tbt", "property_type": "scale", "points": [[0, 1.25], [350000, 1.0]], "curve_profile": "Cubic Out"},
+        {"action": "add_effect", "effect_key": "Blur", "start_sec": "@start", "end_sec": "@t+0.4"}
+      ]
+    }
+  },
+  "anmol_captions": {
+    "colour-shutter-captions": {
+      "status": "ready",
+      "note": "Animated vertical color-shutter caption block with bold contrast pop + shutter SFX.",
+      "steps": [
+        {"action": "add_shape", "save_as": "cs_bg", "shape": "rounded_rect", "width": 660, "height": 120, "fill_hex": "#FFD60A", "corner_radius": 18, "start_sec": "@start", "end_sec": "@end", "pos_y": -0.46, "scale": 0.72},
+        {"action": "add_text", "save_as": "cs_t", "text": "COLOR SHUTTER", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.46, "size": 10.5, "color_hex": "#0F0F0F", "render_index": 14920},
+        {"action": "create_compound", "layer_ids": ["$cs_bg", "$cs_t"], "name": "Colour Shutter Caption"},
+        {"action": "set_keyframe", "layer_id": "$prev", "property_type": "scale_y", "points": [[0, 0.08], [240000, 1.0]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "mechanical-shutter-light", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "documentary-highlight-captions": {
+      "status": "ready",
+      "note": "Yellow highlighter wipe bar animated across dark editorial caption text.",
+      "steps": [
+        {"action": "add_text", "save_as": "dh_t", "text": "KEY FACT", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.46, "size": 10.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "add_shape", "save_as": "dh_b", "shape": "rect", "width": 520, "height": 90, "fill_hex": "#FFD60A", "fill_alpha": 0.82, "start_sec": "@start", "end_sec": "@end", "pos_y": -0.46, "scale": 0.65, "render_index": 14850},
+        {"action": "set_blend_mode", "layer_id": "$dh_b", "blend_mode": "Multiply"},
+        {"action": "add_mask", "layer_id": "$dh_b", "mask_type_name": "Linear", "rotation": 90.0, "feather": 0.04},
+        {"action": "set_mask_keyframe", "layer_id": "$dh_b", "property_type": "position_x", "points": [[0, -1.0], [500000, 0.0]], "curve_profile": "Cubic Out"}
+      ]
+    },
+    "highlighter-wipe-captions": {
+      "status": "ready",
+      "note": "Left-to-right marker highlighter wipe behind caption block.",
+      "steps": [
+        {"action": "add_shape", "save_as": "hw_b", "shape": "rounded_rect", "width": 560, "height": 92, "fill_hex": "#38BDF8", "fill_alpha": 0.72, "start_sec": "@start", "end_sec": "@end", "pos_y": -0.48, "scale": 0.68},
+        {"action": "add_mask", "layer_id": "$hw_b", "mask_type_name": "Linear", "rotation": 90.0, "feather": 0.06},
+        {"action": "set_mask_keyframe", "layer_id": "$hw_b", "property_type": "position_x", "points": [[0, -1.0], [450000, 0.0]], "curve_profile": "Cubic Out"},
+        {"action": "add_text", "text": "HIGHLIGHTED", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.48, "size": 9.8, "color_hex": "#FFFFFF", "render_index": 14920}
+      ]
+    },
+    "layered-outline-captions": {
+      "status": "ready",
+      "note": "Two-layer caption stack with solid core + duplicated outline echo.",
+      "steps": [
+        {"action": "add_text", "save_as": "loc_1", "text": "OUTLINE CAPTION", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.48, "size": 10.5, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "duplicate_layer", "layer_id": "$loc_1", "pos_y": -0.46, "alpha": 0.55, "render_index_offset": -10},
+        {"action": "add_sfx", "sound_id": "pop-small-in", "moment_sec": "@start", "volume": 0.8}
+      ]
+    },
+    "multicolour-split-captions": {
+      "status": "ready",
+      "note": "Dual-color stacked caption compound split cleanly with feathered Linear mask.",
+      "steps": [
+        {"action": "add_text", "save_as": "mcs_1", "text": "TWO TONE", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.46, "size": 12.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "add_text", "save_as": "mcs_2", "text": "TWO TONE", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.46, "size": 12.0, "color_hex": "#38BDF8", "border_hex": "#0F0F0F", "render_index": 14930},
+        {"action": "create_compound", "save_as": "mcs_c2", "layer_ids": ["$mcs_2"], "name": "Accent Split Band"},
+        {"action": "add_mask", "layer_id": "$mcs_c2", "mask_type_name": "Linear", "rotation": 32.0, "feather": 0.25}
+      ]
+    },
+    "neon-glow-captions": {
+      "status": "ready",
+      "note": "Chroma green-plate compound glow caption with soft blur duplicate + boom impact SFX.",
+      "steps": [
+        {"action": "add_text", "save_as": "ngc_t", "text": "NEON GLOW", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.46, "size": 12.5, "color_hex": "#38BDF8", "glow_color_hex": "#38BDF8"},
+        {"action": "duplicate_layer", "layer_id": "$ngc_t", "alpha": 0.42, "render_index_offset": -20},
+        {"action": "set_keyframe", "layer_id": "$ngc_t", "property_type": "scale", "points": [[0, 1.35], [260000, 1.0]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "impact-light-firm", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "pop-in-shadow-captions": {
+      "status": "ready",
+      "note": "Pop-Up caption with depth shadow layer + pop SFX.",
+      "steps": [
+        {"action": "add_text", "save_as": "pis_t", "text": "POP SHADOW", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.48, "size": 11.0, "color_hex": "#FFFFFF", "border_hex": "#FFFFFF", "border_width": 18.0, "shadow_alpha": 0.85, "native_intro": "Pop Out (弹出)"},
+        {"action": "duplicate_layer", "layer_id": "$pis_t", "pos_y": -0.495, "alpha": 0.45, "render_index_offset": -15},
+        {"action": "add_sfx", "sound_id": "pop-medium-in", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "srt-counter-captions": {
+      "status": "ready",
+      "note": "Stepped rapid number-counter caption sequence + count-up SFX.",
+      "steps": [
+        {"action": "add_text", "text": "01", "start_sec": "@start", "end_sec": "@t+0.4", "pos_y": -0.46, "size": 13.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "add_text", "text": "02", "start_sec": "@t+0.4", "end_sec": "@t+0.8", "pos_y": -0.46, "size": 13.0, "color_hex": "#FFD60A", "border_hex": "#0F0F0F"},
+        {"action": "add_text", "text": "03", "start_sec": "@t+0.8", "end_sec": "@end", "pos_y": -0.46, "size": 13.5, "color_hex": "#38BDF8", "border_hex": "#0F0F0F"},
+        {"action": "add_sfx", "sound_id": "data-countup-medium", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "word-by-word-slide-captions": {
+      "status": "ready",
+      "note": "Staggered word-by-word slide-in caption sentence with Quad Out + short swish SFX.",
+      "steps": [
+        {"action": "add_text", "save_as": "w1", "text": "WORD", "start_sec": "@start", "end_sec": "@end", "pos_x": -0.35, "pos_y": -0.46, "size": 9.8, "color_hex": "#FFFFFF", "native_intro": "Fade In (渐显)"},
+        {"action": "set_keyframe", "layer_id": "$w1", "property_type": "pos_y", "points": [[0, -0.62], [240000, -0.46]], "curve_profile": "Quad Out"},
+        {"action": "add_text", "save_as": "w2", "text": "BY", "start_sec": "@t+0.12", "end_sec": "@end", "pos_x": 0.0, "pos_y": -0.46, "size": 9.8, "color_hex": "#FFD60A", "native_intro": "Fade In (渐显)"},
+        {"action": "set_keyframe", "layer_id": "$w2", "property_type": "pos_y", "points": [[0, -0.62], [240000, -0.46]], "curve_profile": "Quad Out"},
+        {"action": "add_text", "save_as": "w3", "text": "WORD", "start_sec": "@t+0.24", "end_sec": "@end", "pos_x": 0.35, "pos_y": -0.46, "size": 9.8, "color_hex": "#FFFFFF", "native_intro": "Fade In (渐显)"},
+        {"action": "set_keyframe", "layer_id": "$w3", "property_type": "pos_y", "points": [[0, -0.62], [240000, -0.46]], "curve_profile": "Quad Out"},
+        {"action": "add_sfx", "sound_id": "swish-soft", "moment_sec": "@start", "volume": 0.8}
+      ]
+    }
+  }
+}

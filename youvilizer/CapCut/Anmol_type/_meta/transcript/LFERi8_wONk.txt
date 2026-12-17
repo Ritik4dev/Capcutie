@@ -1,0 +1,22 @@
+# LFERi8_wONk
+Create Premium Text Effects Inside Capcut
+
+[0:00] Tons of people continuously [music] asking me how am I able to create this kind of text effect inside CapCut. So,
+[0:05] let me show you exactly how I do this. So, first of all, what you need to do,
+[0:09] go to the text and when you go to the text, here you will see the default text, [music]
+[0:13] right? So, what you need to do, click on this plus option and here you will see the text, write the text. Then, what you
+[0:19] need to do, you can select the font whatever you want and right now we need to change the color. So, I'm just
+[0:24] [music] pasting the color code here. This is my color code and right now here you will be able to see it. [music] And
+[0:29] right now we need to make it shiny from the border. So, what you need to do, go
+[0:33] to the shadow and change the color to white. Okay, so here you will be able to see this shadow in white color, right?
+[0:39] So, what you need to do, reduce the blurriness and change the angle to like something 150 or 130 will be perfect.
+[0:47] [music] Change the angle to 140 and set the value of distance to three, right? [music] And right now here you can see
+[0:53] the white borders. So, simply what you need to do next, [music] simply duplicate the text, make it compound
+[0:59] clip. And what you need to do, go to the video, go to the mask, click on the add
+[1:03] mask and adjust the mask something like this. Then, double click on your compound clip and change this color to
+[1:10] white, so it will be looking something like this. &gt;&gt; [music] &gt;&gt; And go again to the mask and adjust
+[1:15] according to you, something like this. Because we need to give it like little gradient, so yeah, it will be looking
+[1:21] something like this. So, this is how you can make this kind of text effect. Lot of people were asking me in the comments
+[1:27] and the DMs [music] that how are you able to create these kind of text effects? So, here is how you can create
+[1:32] it inside the CapCut and it's simple, super simple. So, if you want to watch more tutorials like this one, then
+[1:38] comment with the word tutorials.

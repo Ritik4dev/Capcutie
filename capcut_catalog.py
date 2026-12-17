@@ -831,6 +831,33 @@ def resolve_mask(name: str) -> cc.MaskType:
     return resolve_enum_member(cc.MaskType, name, table=_MASK_EN)
 
 
+_MIX_MODE_EN: dict[str, str] = {
+    "正片叠底": "Multiply",
+    "颜色减淡": "Color Dodge",
+    "颜色加深": "Color Burn",
+    "线性加深": "Linear Burn",
+    "柔光": "Soft Light",
+    "强光": "Hard Light",
+    "滤色": "Screen",
+    "叠加": "Overlay",
+    "变亮": "Lighten",
+    "变暗": "Darken",
+}
+
+
+def resolve_mix_mode(name: str) -> cc.MixModeType:
+    """Resolve English or Chinese blend mode names to pycapcut MixModeType."""
+    return resolve_enum_member(cc.MixModeType, name, table=_MIX_MODE_EN)
+
+
+def resolve_video_intro(name: str) -> cc.IntroType:
+    return resolve_enum_member(cc.IntroType, name)
+
+
+def resolve_video_outro(name: str) -> cc.OutroType:
+    return resolve_enum_member(cc.OutroType, name)
+
+
 def resolve_transition(name: str) -> cc.TransitionType:
     return resolve_enum_member(cc.TransitionType, name, table=_TRANSITION_EN)
 

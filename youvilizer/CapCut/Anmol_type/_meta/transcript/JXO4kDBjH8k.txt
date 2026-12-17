@@ -1,0 +1,17 @@
+# JXO4kDBjH8k
+Learn Top 12 Effect inside Capcut in just 25Mins
+
+[0:00] So, guys, if you don't know how to place text behind the subject, then definitely I'm going to show you how to do this.
+[0:04] So, what you need to do is simply open your CapCut and drag and drop the layer in the timeline. Then go to the text and
+[0:10] drop the text in the timeline and increase its size. And you can type any text here and simply select any fonts
+[0:15] like this. Then go to the timeline and duplicate the first layer by holding alt and cursor in your keyboard. Then go to
+[0:20] the remove background and select auto removal. And as you can see here, our text got behind the person because I
+[0:25] just removed the background of the first layer. Then simply click on the text layer and increase the size a little
+[0:30] bit. Then again the text layer by holding alt and cursor in your keyboard. Then go a little ahead in the timeline
+[0:35] and click to the first text layer and trim it like this. And then click on the second text layer and delete right text
+[0:41] like this by clicking Q in your keyboard. Then simply go backward in the timeline and add a key frame here. Then
+[0:46] go ahead in the timeline and add a second key frame here. Then go backward in the timeline and increase the scale
+[0:51] of the text like this. And here you can see your text behind person look like this. And to make it perfect, [music]
+[0:56] just click on the first tag and right click on the second key frame. Click on the show all preset and add here cubic
+[1:02] out. Then go to the animation and select here fade out. So, your text look like this. Like I'm just customizing
+[1:07] according to me. And here is your text behind person effect is ready.

@@ -1942,6 +1942,51 @@ class BrandMemoryStore:
 # Engine 3: SFX Bookmarks & Pinned Caption/Transition Defaults
 # ---------------------------------------------------------------------------
 
+class EffectStyleMemoryStore:
+    """One explicit reusable FX default per creator-selected asset class."""
+
+    CATEGORIES = ("general", "caption", "popup", "sticker", "icon")
+
+    def __init__(self, base_dir: Path | None = None) -> None:
+        self.base_dir = Path(base_dir) if base_dir is not None else _default_user_presets_dir()
+        self.path = self.base_dir / "effect_style_memory.json"
+
+    def _load(self) -> dict[str, Any]:
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
+        except Exception:
+            data = {}
+        styles = data.get("styles") if isinstance(data, dict) else {}
+        return {"schema_version": 1, "styles": dict(styles) if isinstance(styles, dict) else {}}
+
+    def load(self) -> dict[str, Any]:
+        return self._load()
+
+    def get_default(self, category: str) -> dict[str, Any] | None:
+        key = str(category or "").strip().lower()
+        value = self._load()["styles"].get(key)
+        return dict(value) if isinstance(value, dict) else None
+
+    def set_default(self, category: str, style: dict[str, Any]) -> None:
+        key = str(category or "").strip().lower()
+        if key not in self.CATEGORIES:
+            raise ValueError(f"Unsupported effect style category: {category!r}")
+        payload = dict(style)
+        if not payload.get("fx"):
+            raise ValueError("An effect recipe is required for a remembered style.")
+        data = self._load()
+        data["styles"][key] = payload
+        _atomic_write_json(self.path, data)
+
+    def remove_default(self, category: str) -> bool:
+        key = str(category or "").strip().lower()
+        data = self._load()
+        removed = data["styles"].pop(key, None) is not None
+        if removed:
+            _atomic_write_json(self.path, data)
+        return removed
+
+
 class SFXBookmarkStore:
     """Manage bookmarked SFX IDs and pinned caption/transition auto-apply defaults."""
 
@@ -2515,3 +2560,45 @@ class ZoomCurvePresetStore:
         custom[clean_name] = entry
         _atomic_write_json(self.path, custom)
         return entry
+
+
+class StyleKitStore:
+    """Composable versioned StyleKit exporter/importer unifying BrandMemory + EffectStyleMemory."""
+
+    def __init__(self, base_dir: Path | None = None) -> None:
+        self.base_dir: Path = Path(base_dir) if base_dir is not None else _default_user_presets_dir()
+        self.kits_dir: Path = self.base_dir / "style_kits"
+        self.kits_dir.mkdir(parents=True, exist_ok=True)
+
+    def export_kit(
+        self,
+        name: str,
+        *,
+        brand_store: BrandMemoryStore | None = None,
+        fx_store: "EffectStyleMemoryStore | None" = None,
+        extra: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        clean = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(name or "default")).strip("_") or "default"
+        bs = brand_store or BrandMemoryStore(self.base_dir)
+        fs = fx_store or EffectStyleMemoryStore(self.base_dir)
+        fx_payload = fs.load() if hasattr(fs, "load") else fs._load()
+        kit = {
+            "schema": 1,
+            "name": str(name or clean),
+            "brand_memory": bs.load(),
+            "effect_defaults": fx_payload,
+            "extra": dict(extra or {}),
+        }
+        out_p = self.kits_dir / f"{clean}.stylekit.json"
+        _atomic_write_json(out_p, kit)
+        return {"path": str(out_p), "kit": kit}
+
+    def list_kits(self) -> list[str]:
+        return sorted(p.stem.replace(".stylekit", "") for p in self.kits_dir.glob("*.stylekit.json"))
+
+    def load_kit(self, name: str) -> dict[str, Any]:
+        clean = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(name or "")).strip("_")
+        p = self.kits_dir / f"{clean}.stylekit.json"
+        if not p.exists():
+            raise FileNotFoundError(f"StyleKit not found: {p}")
+        return dict(json.loads(p.read_text(encoding="utf-8")))

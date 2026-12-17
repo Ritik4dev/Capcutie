@@ -26,8 +26,26 @@ CURVE_PROFILES: dict[str, tuple[str, float, float]] = {
     "Snap Out (Smooth Settle)": ("FreeCurveOut", 0.05, 0.55),
     "Slow Start (Whip In)": ("FreeCurveIn", 0.55, 0.05),
     "Whip (Steep Snappy)": ("FreeCurveInOut", 0.60, 0.60),
+    "Cubic Out": ("FreeCurveOut", 0.05, 0.72),
+    "Quad Out": ("FreeCurveOut", 0.08, 0.52),
+    "Circular Ease": ("FreeCurveInOut", 0.78, 0.78),
     "Linear": ("Line", 0.0, 0.0),
 }
+
+
+def build_rebound_overshoot_points(
+    t0_us: int,
+    t1_us: int,
+    start_val: float,
+    end_val: float,
+    overshoot_frac: float = 0.09,
+) -> list[tuple[int, float]]:
+    """Build 3-key CapCut Rebound overshoot keyframe points cleanly."""
+    span = max(30_000, int(t1_us) - int(t0_us))
+    t_peak = int(t0_us + round(span * 0.76))
+    delta = float(end_val) - float(start_val)
+    peak_val = float(end_val) + delta * float(overshoot_frac)
+    return [(int(t0_us), float(start_val)), (t_peak, round(peak_val, 4)), (int(t1_us), float(end_val))]
 
 
 @dataclass(frozen=True)
@@ -330,6 +348,7 @@ def build_capcut_zoom_keyframes(
     camera_pull_peak_pct: float = 128.0,
     camera_pull_sec: float = 2.2,
     director_mode: str = "smart",
+    sudden_peak_ratio: float | None = None,
 ) -> list[ZoomKeyframe]:
     """Generate expressive, face/caption/graphic-aware CapCut keyframes with speed curves & pan sweeps."""
     raw: list[ZoomKeyframe] = []
@@ -383,7 +402,10 @@ def build_capcut_zoom_keyframes(
             m_fx, m_fy = getattr(lead_m, "focus_x", None), getattr(lead_m, "focus_y", None)
             p_ex, p_ey = getattr(lead_m, "pan_end_x", None), getattr(lead_m, "pan_end_y", None)
             has_pan_sweep = (p_ex is not None or p_ey is not None) and dur_r >= 0.45
-            ramp = max(0.05, min(ramp_sec, dur_r / 2.4))
+            eff_ramp = max(0.05, min(ramp_sec, dur_r / 2.4))
+            if sudden_peak_ratio is not None:
+                eff_ramp = max(0.08, min(dur_r * 0.65, dur_r * max(0.08, min(0.85, float(sudden_peak_ratio)))))
+            ramp = eff_ramp
             level = amount_pct
 
             if has_pan_sweep:
@@ -508,3 +530,117 @@ def build_capcut_curved_kf_list(
         "property_type": property_type,
         "keyframe_list": kf_list,
     }
+
+
+# ---------------------------------------------------------------------------
+# Phase DK-4: Camera Keyframe Simplifier & Cross-Cut Momentum Smoother
+# ---------------------------------------------------------------------------
+
+
+def _perpendicular_error(pt: ZoomKeyframe, a: ZoomKeyframe, b: ZoomKeyframe) -> float:
+    """Measure normalized transform deviation of pt from chord a->b across scale & XY pan."""
+    dt = float(b.time_sec) - float(a.time_sec)
+    if dt <= 1e-6:
+        return 0.0
+    u = (float(pt.time_sec) - float(a.time_sec)) / dt
+    lerp_sx = float(a.scale_x) + u * (float(b.scale_x) - float(a.scale_x))
+    lerp_sy = float(a.scale_y) + u * (float(b.scale_y) - float(a.scale_y))
+    lerp_px = float(a.pos_x) + u * (float(b.pos_x) - float(a.pos_x))
+    lerp_py = float(a.pos_y) + u * (float(b.pos_y) - float(a.pos_y))
+    return (
+        abs(float(pt.scale_x) - lerp_sx)
+        + abs(float(pt.scale_y) - lerp_sy)
+        + 1.5 * abs(float(pt.pos_x) - lerp_px)
+        + 1.5 * abs(float(pt.pos_y) - lerp_py)
+    )
+
+
+def simplify_camera_path_keyframes(
+    samples: list[ZoomKeyframe],
+    *,
+    max_keys: int = 8,
+    min_error: float = 0.015,
+) -> list[ZoomKeyframe]:
+    """Compress dense per-frame camera samples down to <= max_keys Bezier anchor keys while keeping peaks."""
+    if not samples:
+        return []
+    ordered = sorted(samples, key=lambda k: float(k.time_sec))
+    cap = max(2, int(max_keys))
+    if len(ordered) <= cap:
+        return ordered
+
+    kept: list[ZoomKeyframe] = list(ordered)
+    while len(kept) > cap:
+        best_idx = -1
+        best_err = float("inf")
+        for idx in range(1, len(kept) - 1):
+            # Never prune explicit action boundaries if we still have non-event points to drop
+            is_event = kept[idx].event_kind is not None
+            err = _perpendicular_error(kept[idx], kept[idx - 1], kept[idx + 1]) + (0.25 if is_event else 0.0)
+            if err < best_err:
+                best_err = err
+                best_idx = idx
+        if best_idx <= 0:
+            break
+        if best_err > float(min_error) and len(kept) <= cap:
+            break
+        kept.pop(best_idx)
+
+    # Upgrade surviving interior segments to Ease In-Out when simplified from dense linear samples
+    out: list[ZoomKeyframe] = []
+    for i, kf in enumerate(kept):
+        prof = kf.curve_profile if kf.curve_profile != "Linear" or i in (0, len(kept) - 1) else "Ease In-Out"
+        out.append(
+            ZoomKeyframe(
+                time_sec=round(float(kf.time_sec), 3),
+                scale_x=round(float(kf.scale_x), 4),
+                scale_y=round(float(kf.scale_y), 4),
+                pos_x=round(float(kf.pos_x), 4),
+                pos_y=round(float(kf.pos_y), 4),
+                curve_profile=prof,
+                event_kind=kf.event_kind,
+            )
+        )
+    return out
+
+
+def smooth_cross_cut_momentum(
+    keyframes: list[ZoomKeyframe],
+    cut_times_sec: Iterable[float],
+    *,
+    boundary_guard_sec: float = 0.08,
+) -> list[ZoomKeyframe]:
+    """Avoid jarring scale/pan jumps straddling hard cuts by damping keyframes near cut boundaries."""
+    if not keyframes:
+        return []
+    cuts = sorted(float(t) for t in cut_times_sec if float(t) > 0.05)
+    if not cuts:
+        return list(keyframes)
+
+    ordered = sorted(keyframes, key=lambda k: float(k.time_sec))
+    guard = max(0.02, float(boundary_guard_sec))
+    smoothed: list[ZoomKeyframe] = []
+    for idx, kf in enumerate(ordered):
+        t = float(kf.time_sec)
+        near_cut = any(abs(t - c) <= guard for c in cuts)
+        if near_cut and 0 < idx < len(ordered) - 1:
+            prev_k = ordered[idx - 1]
+            next_k = ordered[idx + 1]
+            w_sx = round(0.25 * prev_k.scale_x + 0.5 * kf.scale_x + 0.25 * next_k.scale_x, 4)
+            w_sy = round(0.25 * prev_k.scale_y + 0.5 * kf.scale_y + 0.25 * next_k.scale_y, 4)
+            w_px = round(0.25 * prev_k.pos_x + 0.5 * kf.pos_x + 0.25 * next_k.pos_x, 4)
+            w_py = round(0.25 * prev_k.pos_y + 0.5 * kf.pos_y + 0.25 * next_k.pos_y, 4)
+            smoothed.append(
+                ZoomKeyframe(
+                    time_sec=kf.time_sec,
+                    scale_x=w_sx,
+                    scale_y=w_sy,
+                    pos_x=w_px,
+                    pos_y=w_py,
+                    curve_profile="Snap Out (Smooth Settle)",
+                    event_kind=kf.event_kind,
+                )
+            )
+        else:
+            smoothed.append(kf)
+    return smoothed

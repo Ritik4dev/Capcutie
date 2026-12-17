@@ -1230,6 +1230,9 @@ def download_reference_video(url: str, out_dir: Path | None = None, *, timeout_s
             "noplaylist": True,
             "socket_timeout": min(30, timeout_sec),
         }
+        cookie_file = ROOT / "cookies.txt"
+        if cookie_file.is_file():
+            ydl_opts["cookiefile"] = str(cookie_file)
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(u, download=True)
             fpath = Path(ydl.prepare_filename(info))

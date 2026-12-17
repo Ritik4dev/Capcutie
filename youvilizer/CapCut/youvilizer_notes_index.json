@@ -1,0 +1,3289 @@
+{
+  "tutorials": [
+    {
+      "id": "-Etv9nrQHTg-text-zoom-transition",
+      "title": "Cinematic Text Zoom Transition (\"NEW YORK\")",
+      "sfx_cues": [],
+      "font_hints": [
+        "bebas",
+        "elegant",
+        "montserrat",
+        "rubik",
+        "system"
+      ],
+      "tools_used": [
+        "keyframe",
+        "text"
+      ]
+    },
+    {
+      "id": "-SViNZkMFTY-memory-photo-wall",
+      "title": "Memory Photo Wall (\"2025 memories\")",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "freeze",
+        "mask",
+        "overlay",
+        "reverse",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "0oqWwLFNLHU-blur-moving-face",
+      "title": "Blur a MOVING face (keyframed patch, no mosaic sticker)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "blend",
+        "cutout",
+        "effects",
+        "filters",
+        "keyframe",
+        "overlay"
+      ]
+    },
+    {
+      "id": "1JQ23I9DZGY-cinematic-film-effect",
+      "title": "Cinematic Film Effect (make clips look like a movie)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "effects",
+        "filters",
+        "text"
+      ]
+    },
+    {
+      "id": "2Ik4BDSVth0-cutout-transition",
+      "title": "Trending Cutout Transition",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "cutout",
+        "filters",
+        "overlay",
+        "speed"
+      ]
+    },
+    {
+      "id": "2jWSEk0maLs-capcut-flash-effect",
+      "title": "Mastering the CapCut Flash Effect",
+      "sfx_cues": [
+        "ding",
+        "hit",
+        "impact",
+        "swoosh",
+        "whoosh"
+      ],
+      "font_hints": [
+        "impact"
+      ],
+      "tools_used": [
+        "chroma",
+        "cutout",
+        "effects",
+        "mask",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "32jaC1kG9Fk-rotating-photo-transition",
+      "title": "Cinematic Rotating Photo Transition (keyframes + mask)",
+      "sfx_cues": [
+        "riser"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "blend",
+        "filters",
+        "graphs",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "3a-HWP3hO4M-hand-drawn-animation",
+      "title": "Hand-Drawn Animation (Draw tool + wipe)",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "overlay",
+        "reverse",
+        "speed",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "3Bud99N1p0k-text-follow-moving-object",
+      "title": "Text That Follows a Moving Object (\"CHAMPIONS\")",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [
+        "rubik",
+        "system"
+      ],
+      "tools_used": [
+        "text"
+      ]
+    },
+    {
+      "id": "3v8U099yEuA-text-behind-object-ducati",
+      "title": "Text Behind the Object — \"DUCATI\" (30 s version)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [
+        "elegant",
+        "system"
+      ],
+      "tools_used": [
+        "adjust",
+        "chroma",
+        "effects",
+        "filters",
+        "overlay",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "3Zf_6TABGYY-girlfriend-photo-montage",
+      "title": "Girlfriend Photo Montage (smooth cinematic slideshow)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "filters",
+        "graphs",
+        "keyframe",
+        "keyframes",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "49SAbpBp7jU-two-ways-overlay",
+      "title": "2 Ways to Use Overlay (beginner)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "filters",
+        "overlay",
+        "speed",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "4F1eo6wlDvM-ep02-upload-video",
+      "title": "Ep 02 — How to upload / import a video in CapCut (beginner)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "effects",
+        "filters",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "5MTWgLnYDFs-7-steps-of-editing",
+      "title": "7 Steps of Video Editing (CapCut 2026 workflow)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "effects",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "6YO6QT1oiY4-unique-transition-edit",
+      "title": "Unique Transition — duplicate, rotate, fade (Adjustment track)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "filters",
+        "keyframe",
+        "overlay"
+      ]
+    },
+    {
+      "id": "75o6BKkSWKc-kinetic-typography-overlay",
+      "title": "Kinetic Typography with Overlay + Opacity",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "keyframe",
+        "overlay"
+      ]
+    },
+    {
+      "id": "79iHTVGwcQY-smooth-text-animation",
+      "title": "Smooth Text Animation (\"jumping\" text presets)",
+      "sfx_cues": [
+        "ding",
+        "typing"
+      ],
+      "font_hints": [
+        "archivo",
+        "bebas",
+        "calsans",
+        "gotham",
+        "montserrat",
+        "playfair",
+        "poppins",
+        "quicksand",
+        "rubik"
+      ],
+      "tools_used": [
+        "animation",
+        "effects",
+        "text"
+      ]
+    },
+    {
+      "id": "7hbk1lr9yRE-blur-face-custom-removal",
+      "title": "Blur a Face — no mosaic stickers",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "blend",
+        "chroma",
+        "effects",
+        "filters",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "7WxtQtjF_WQ-top-3-viral-effects",
+      "title": "Top 3 Viral CapCut Effects (Unfold, God Rays, Frantic Shots)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "graphs"
+      ]
+    },
+    {
+      "id": "8cTUjpXSNaM-ep03-cut-and-trim",
+      "title": "Ep 03 — How to cut & trim video in CapCut (beginner)",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects"
+      ]
+    },
+    {
+      "id": "8G0yybvtJuk-text-behind-object",
+      "title": "Text Behind an Object (Coca-Cola can) + typography animation",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "cutout",
+        "effects",
+        "keyframe",
+        "mask",
+        "overlay",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "9DCf-bjZWYk-unique-animation-1-minute",
+      "title": "Unique Animation in 1 Minute (text animation presets)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "text"
+      ]
+    },
+    {
+      "id": "9FKt62SH7kE-color-match-clips",
+      "title": "Color-Match Your Clips (Adjust → Color match)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "effects",
+        "graphs",
+        "hsl",
+        "speed"
+      ]
+    },
+    {
+      "id": "9FUzdeB6eBM-text-reveal-effect",
+      "title": "Text Reveal Effect (cinematic text entrance)",
+      "sfx_cues": [
+        "ding",
+        "hit",
+        "typing"
+      ],
+      "font_hints": [
+        "system"
+      ],
+      "tools_used": [
+        "animation",
+        "effects",
+        "mask",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "9lwBV_bSPoQ-stunning-text-animation",
+      "title": "Stunning Text Animation (text effect presets)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    },
+    {
+      "id": "_5EHaIcjcBE-cinematic-rotating-effect",
+      "title": "Cinematic Rotating Effect (smooth 3D photo rotation)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "filters",
+        "graphs",
+        "keyframe",
+        "keyframes"
+      ]
+    },
+    {
+      "id": "_EO2ehbDuEg-cinematic-slide-transition",
+      "title": "Cinematic Slide Transition (diagonal whip + blur)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "effects",
+        "filters",
+        "keyframe",
+        "mask",
+        "speed"
+      ]
+    },
+    {
+      "id": "_Ffr5n1Ptfk-memory-photo-effect",
+      "title": "Memory Photo Effect (emotional photo reel)",
+      "sfx_cues": [
+        "typing"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "chroma",
+        "cutout",
+        "keyframe",
+        "mask",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "_QixoXCpwJY-photo-carousel-frames",
+      "title": "Viral Carousel Effect (frames moved off-screen and back)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "graphs",
+        "keyframe"
+      ]
+    },
+    {
+      "id": "aFLr9pGOrl0-trending-effect-2026",
+      "title": "Trending CapCut Effect 2026 (cutout + chroma key + colour match)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "chroma",
+        "cutout",
+        "effects",
+        "filters",
+        "graphs",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay"
+      ]
+    },
+    {
+      "id": "Ah7lKs-n0xQ-two-clip-smooth-transition",
+      "title": "Smooth Transition From Just Two Clips (rotated mask)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "keyframe",
+        "mask",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "ArgaLS8725g-black-flash-fade-out",
+      "title": "Black Flash Effect (Fade Out animation + beat sync)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation"
+      ]
+    },
+    {
+      "id": "Ax3BRJZlBdA-sliding-transition-no-effect",
+      "title": "Smooth Sliding Transition — no pro effect needed",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay"
+      ]
+    },
+    {
+      "id": "b_l0ndG7F1M-cinematic-text-animation",
+      "title": "Cinematic Text Animation over a portrait",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "BFsvh16lpMI-charley-charley-trend",
+      "title": "Charley Charley Trending Song Edit",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "text"
+      ]
+    },
+    {
+      "id": "BP2AxmLbjD4-text-behind-person-neon",
+      "title": "Text Behind Person — neon street portrait (\"WAKE UP\")",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "chroma",
+        "cutout",
+        "effects",
+        "filters",
+        "keyframe",
+        "mask",
+        "overlay",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "bRRjaVNdZzI-editors-trick-wide-angle-shake",
+      "title": "The Trick 99% of Editors Miss (Wide Angle + Shake + Black Flash)",
+      "sfx_cues": [
+        "ding",
+        "hit",
+        "impact",
+        "whoosh"
+      ],
+      "font_hints": [
+        "impact"
+      ],
+      "tools_used": [
+        "effects",
+        "graphs",
+        "keyframe",
+        "keyframes",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "brtVTHUg5n0-circle-motion-edit",
+      "title": "Viral Circle Motion Edit",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "chroma",
+        "cutout",
+        "graphs",
+        "keyframe",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "BzXgwMH3NC4-popping-candy-animation",
+      "title": "Popping Candy Animation Effect",
+      "sfx_cues": [
+        "ding",
+        "impact"
+      ],
+      "font_hints": [
+        "impact"
+      ],
+      "tools_used": [
+        "animation",
+        "effects",
+        "overlay",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "ciGapoXdtcQ-smooth-car-cutouts",
+      "title": "The ONLY way to get smooth car cutouts",
+      "sfx_cues": [
+        "ding",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "chroma",
+        "cutout",
+        "filters",
+        "graphs",
+        "keyframe",
+        "keyframes",
+        "overlay"
+      ]
+    },
+    {
+      "id": "cRdFfaZdiPI-memory-film-effect",
+      "title": "Memory Film Effect (Film 4 filter + grain overlays)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "blend",
+        "cutout",
+        "filters",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "Ct-COfuTsJs-opacity-tricks",
+      "title": "Opacity Tricks You Need to Know",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "blend",
+        "curves",
+        "filters",
+        "keyframe",
+        "keyframes",
+        "overlay",
+        "speed",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "dLw-E6VDU7Y-white-flash-out-animation",
+      "title": "White Flash Effect (animation-out method + beat markers)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "mask",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "e0kF3bSKWPk-white-flash-effect",
+      "title": "Trending White Flash Effect",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "filters",
+        "speed"
+      ]
+    },
+    {
+      "id": "E6gz2yz5VG8-lyrics-text-animation",
+      "title": "How to Make Lyrics Text (viral lyric animation)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "blend",
+        "overlay",
+        "speed",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "E6wGiM9WXP8-slide-transition-trick",
+      "title": "Better Than the Basic Slide Transition",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "filters",
+        "keyframe",
+        "mask"
+      ]
+    },
+    {
+      "id": "E_Zv9UNxrLw-speed-ramp-velocity",
+      "title": "Speed Ramp (velocity) — Curve mode + beat markers",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "speed"
+      ]
+    },
+    {
+      "id": "ek8QXW5bWvE-trending-photo-edit-animation",
+      "title": "Trending Photo Edit Animation (couple photo + text + unfurl)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [
+        "elegant"
+      ],
+      "tools_used": [
+        "animation",
+        "chroma",
+        "cutout",
+        "effects",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "EshSLhXnIE4-beat-sync-velocity",
+      "title": "Beat Sync & Velocity Editing",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "effects",
+        "hsl",
+        "speed"
+      ]
+    },
+    {
+      "id": "fa1WF0B_4lk-smooth-transition-teaser",
+      "title": "\"Smooth like butter\" — transition teaser (no steps in this clip)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "hsl",
+        "mask",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "fAKGgDMo3Ps-3d-movie-carousel",
+      "title": "3D Movie Carousel (keyframes & layers)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "filters",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "FfEs0Pnx6Is-color-grading-palette",
+      "title": "Color Grading — steal a palette from Google",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "hsl"
+      ]
+    },
+    {
+      "id": "fgTUKFNnWUk-ep04-add-text",
+      "title": "Ep 04 — How to add text in CapCut (beginner)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [
+        "system"
+      ],
+      "tools_used": [
+        "animation",
+        "effects",
+        "text"
+      ]
+    },
+    {
+      "id": "fS5ec11OR-0-strobe-match-cut",
+      "title": "Strobe Match Cut (Iron Man → Doctor Doom)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "blend",
+        "effects",
+        "filters",
+        "overlay",
+        "speed",
+        "splice"
+      ]
+    },
+    {
+      "id": "FVmWesn4sf4-three-keyframe-tricks",
+      "title": "3 Keyframe Tricks You NEED (zoom in, zoom out, colour pop)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "filters",
+        "graphs",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    },
+    {
+      "id": "g4WPK68j5o0-text-behind-subject-10s",
+      "title": "Text BEHIND your Subject — arc text + sticker (10 s version)",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "cutout",
+        "effects",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "gEwvbHXUFVU-cinematic-in-1-minute",
+      "title": "Make Any Normal Video Cinematic in 1 Minute",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [
+        "bebas",
+        "elegant",
+        "system"
+      ],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "hGBatHfJFjA-logo-reveal",
+      "title": "Cinematic Logo Reveal (mask sweep on a building sign)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "HVQpmkMrNgo-smooth-number-animation",
+      "title": "Smooth Number Animation (counter + 0.2 s clips)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "text"
+      ]
+    },
+    {
+      "id": "I1No4FTTzpA-slowmo-cutout-transition",
+      "title": "Smooth Slow Motion + Cinematic Cutout Transition",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "cutout",
+        "effects",
+        "filters",
+        "freeze",
+        "mask",
+        "overlay",
+        "reverse",
+        "speed"
+      ]
+    },
+    {
+      "id": "I8MK8yOChFk-player-effect-edit",
+      "title": "Player Effect Photo Edit (smooth photo transition)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "graphs",
+        "keyframe",
+        "keyframes",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "IjcZmgLfJns-blink-eye-effect-mask",
+      "title": "Blink Eye Effect with Mask (photo)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "freeze",
+        "keyframe",
+        "mask",
+        "overlay",
+        "reverse",
+        "text"
+      ]
+    },
+    {
+      "id": "iPjhEfa5rXY-mask-editing-basics",
+      "title": "CapCut Mask Editing — how to do it",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "freeze",
+        "keyframe",
+        "mask",
+        "overlay",
+        "reverse",
+        "text"
+      ]
+    },
+    {
+      "id": "ISe2pLbWleA-colour-beat-sync",
+      "title": "Colour Beat Sync Effect",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "effects",
+        "filters",
+        "overlay"
+      ]
+    },
+    {
+      "id": "iuJ2L015PQ8-unique-cutout-transition",
+      "title": "Unique Cutout Transition",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "cutout",
+        "mask",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "iwYSxm-9Be0-text-behind-person",
+      "title": "Text BEHIND a person (layer order + cutout)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "cutout",
+        "freeze",
+        "keyframe",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "IXkaYdlKx7g-smooth-trending-style-video",
+      "title": "Smooth Trending-Style Video (mask + overlay + splice)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "J10j5K73IV0-green-screen-portal",
+      "title": "Green Screen Portal Transition (screen → real location)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "chroma",
+        "overlay"
+      ]
+    },
+    {
+      "id": "j2qCb8b2L2k-slowmo-neon-edit",
+      "title": "Slow Motion Neon Edit (0.1x + Neon Fire)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "effects",
+        "overlay",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "Jg53M__aHlE-album-page-flip",
+      "title": "Album Page Flip Effect",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "filters",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "jmYcCBAgaEs-aesthetic-paper-theme-intro",
+      "title": "Aesthetic Paper Theme Intro (\"Memories of 2025\")",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "cutout",
+        "effects",
+        "freeze",
+        "mask",
+        "overlay",
+        "reverse",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "JrXypj2QSeo-smooth-car-cutout-transition",
+      "title": "Smooth Car Cutout Transition",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "cutout",
+        "effects",
+        "filters",
+        "graphs",
+        "keyframe",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "js4IWYPnJjw-cinematic-rotating-photo-intro",
+      "title": "Cinematic Rotating Photo Intro",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "keyframe",
+        "keyframes",
+        "overlay"
+      ]
+    },
+    {
+      "id": "kcbQpN47vpM-airplane-opening-animation",
+      "title": "Smooth Airplane Opening Animation",
+      "sfx_cues": [
+        "ding",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "effects",
+        "filters",
+        "keyframe",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "KHGzZXC0vWo-keyframes-part1",
+      "title": "Keyframes — PART 1 (master guide)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay",
+        "speed"
+      ]
+    },
+    {
+      "id": "kidNS6jc8X0-ep01-interface-explained",
+      "title": "Ep 01 — CapCut interface explained (beginner)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "effects",
+        "filters",
+        "overlay",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "Kr1EYnG6nvY-hand-drawn-draw-animation-2",
+      "title": "Hand-Drawn Animation — Draw tool, wipe reveal (\"LOVE\")",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "reverse",
+        "text"
+      ]
+    },
+    {
+      "id": "ky1Kvi1LDBI-rolling-text-animation",
+      "title": "Rolling Text / Counter Animation (\"2026\" odometer)",
+      "sfx_cues": [],
+      "font_hints": [
+        "elegant",
+        "rubik",
+        "system"
+      ],
+      "tools_used": [
+        "animation",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "Lg6MClhJGzo-karwa-chauth-reel-check",
+      "title": "\"Don't post your Karwa Chauth reel without this\" (pre-export checklist)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "text"
+      ]
+    },
+    {
+      "id": "lGwpVH1_alw-keyframe-editing",
+      "title": "CapCut Keyframe Editing (Hindi walkthrough)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "graphs",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay",
+        "speed"
+      ]
+    },
+    {
+      "id": "LsQd8ZVzbhw-wheel-match-cut-transition",
+      "title": "The Iconic Wheel Match Cut",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "mask",
+        "overlay",
+        "speed"
+      ]
+    },
+    {
+      "id": "lVztEyRPBNk-object-tracking",
+      "title": "Object Tracking — track any moving object",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [
+        "druk",
+        "elegant",
+        "gotham",
+        "system"
+      ],
+      "tools_used": [
+        "effects",
+        "keyframe",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "M1M1XowZypE-text-follow-reveal",
+      "title": "Text Follow Reveal Effect (\"TEXT FOLLOW REVEAL EFFECT\")",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "keyframe",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "M3LEgHKr_hA-few-simple-tricks",
+      "title": "\"Looks Complicated, Is Just a Few Tricks\"",
+      "sfx_cues": [
+        "ding",
+        "impact"
+      ],
+      "font_hints": [
+        "impact"
+      ],
+      "tools_used": [
+        "effects",
+        "freeze",
+        "mask",
+        "overlay",
+        "reverse",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "mffUbMeBN4E-sticky-notes-photo-edit",
+      "title": "Sticky Notes Photo Animation",
+      "sfx_cues": [
+        "swoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "filters",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "MLgTqCSArX8-viral-text-intro",
+      "title": "Viral Text Intro Effect",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [
+        "druk",
+        "elegant",
+        "montserrat",
+        "rubik",
+        "system"
+      ],
+      "tools_used": [
+        "animation",
+        "text"
+      ]
+    },
+    {
+      "id": "mpwmG5rO-Zw-memory-photo-wall-stock",
+      "title": "Memory Photo Wall (built from stock clips)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "effects",
+        "filters",
+        "overlay",
+        "speed",
+        "splice"
+      ]
+    },
+    {
+      "id": "msulxuXuliI-ai-kids-video",
+      "title": "AI Kids Video (not a CapCut UI tutorial)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "text"
+      ]
+    },
+    {
+      "id": "nk1N2T60y2Q-cinematic-text-animation-fonts",
+      "title": "Cinematic Text Animation — templates, fonts, styles",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [
+        "elegant",
+        "rubik",
+        "system"
+      ],
+      "tools_used": [
+        "animation",
+        "effects",
+        "text"
+      ]
+    },
+    {
+      "id": "nNwBvFrVxDI-mirror-mask-text-animation",
+      "title": "Mirror Mask Text Animation (\"YOUR NAME\" slit reveal)",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [
+        "elegant",
+        "system"
+      ],
+      "tools_used": [
+        "animation",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "NpLftKWcvoE-splice-keyframe-overlay",
+      "title": "Smooth Transition with Splice + Keyframe + Overlay",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "blend",
+        "keyframe",
+        "overlay",
+        "speed",
+        "splice"
+      ]
+    },
+    {
+      "id": "nTPS86NnKz0-reverse-editing-effect",
+      "title": "Trending Reverse Editing Effect",
+      "sfx_cues": [
+        "ding",
+        "riser"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "freeze",
+        "mask",
+        "reverse",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "OnD9zXGuwlQ-zoom-out-cut-transition",
+      "title": "Zoom Out Cut Transition",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "filters",
+        "graphs",
+        "keyframe",
+        "overlay",
+        "reverse",
+        "splice"
+      ]
+    },
+    {
+      "id": "PkeGo7zG7oE-remove-background",
+      "title": "How to Remove Background in CapCut",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "chroma",
+        "cutout",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "PKK5Y7p7pG0-overlay-cutout-effect",
+      "title": "Overlay Cutout Effect",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "cutout",
+        "effects",
+        "filters",
+        "freeze",
+        "mask",
+        "overlay",
+        "reverse",
+        "speed",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "psEBoCticOA-double-cutout-effect",
+      "title": "Double Cutout Effect (Overlay + Mask + Remove Background)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "cutout",
+        "keyframe",
+        "mask",
+        "overlay"
+      ]
+    },
+    {
+      "id": "q13ocVqfimw-image-reflection-effect",
+      "title": "Cinematic Image Reflection (mirror + wave + flash)",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "chroma",
+        "effects",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "Q3nP5eWesr0-trending-moon-transition",
+      "title": "Trending Moon Transition (red moon → portrait reveal)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "blend",
+        "filters",
+        "keyframe",
+        "keyframes",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "QaoRbZWzrTk-keyframes-part2",
+      "title": "Keyframes — PART 2 (easing graphs, the real skill)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "curves",
+        "graphs",
+        "keyframe",
+        "keyframes",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "QgPyvr8io18-movie-carousel-effect",
+      "title": "Movie Carousel Effect (photos swinging on a black stage)",
+      "sfx_cues": [
+        "hit",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "keyframe",
+        "mask",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "QNqeh8uPnKw-timeline-animation",
+      "title": "Timeline Animation (year-roll text, AI-generated list)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "qSVBgyjpXD0-blink-eye-animation",
+      "title": "Blink Eye Animation (mask keyframes)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "freeze",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay",
+        "reverse",
+        "text"
+      ]
+    },
+    {
+      "id": "qulflNtdIyI-text-like-animation",
+      "title": "Text \"Like\" Animation on video (lyric-style pop-in)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "overlay",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "QyeBWUWEcqg-lyrics-behind-person",
+      "title": "Lyrics Behind Person (\"BETTER ON TRO…\" style)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "cutout",
+        "keyframe",
+        "keyframes",
+        "overlay",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "R5QpmWk5c3U-mask-tool-creative",
+      "title": "Creative Mask Tool — diagonal split + keyframed reveal",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "filters",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay"
+      ]
+    },
+    {
+      "id": "R5rScPmbhG8-mask-tool-creative-tricks",
+      "title": "How to Use the Mask Tool — creative tricks",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "freeze",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "reverse",
+        "text"
+      ]
+    },
+    {
+      "id": "r6-Nidkgti0-typing-cursor-text-animation",
+      "title": "Text Animation Tutorial — typing cursor presets",
+      "sfx_cues": [
+        "ding",
+        "typing"
+      ],
+      "font_hints": [
+        "bebas",
+        "montserrat"
+      ],
+      "tools_used": [
+        "animation",
+        "text"
+      ]
+    },
+    {
+      "id": "R8yvAGHWatc-wave-text-effect",
+      "title": "Wave Text Effect (no complex masking)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [
+        "elegant",
+        "system"
+      ],
+      "tools_used": [
+        "adjust",
+        "chroma",
+        "cutout",
+        "mask",
+        "overlay",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "RMEkfPcM5jM-glow-up-effect",
+      "title": "Glow Up Effect (colour pop + cutout + grade)",
+      "sfx_cues": [
+        "ding",
+        "hit",
+        "pop"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "chroma",
+        "cutout",
+        "filters",
+        "overlay",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "RmUj6B7hxMs-casa-tupka-trend-edit",
+      "title": "Casa Tupka Viral Edit (Splice blend modes)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "blend",
+        "overlay",
+        "speed",
+        "splice"
+      ]
+    },
+    {
+      "id": "RTbsCfzXYRo-horizontal-freeze-flash",
+      "title": "Horizontal Freeze Frame Flash Effect",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "effects",
+        "freeze",
+        "keyframe",
+        "overlay",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "RXYJcoKTY0w-face-blur-without-mosaic",
+      "title": "Hide a Face Without a Mosaic Sticker",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "chroma",
+        "cutout",
+        "effects",
+        "filters",
+        "keyframe",
+        "overlay"
+      ]
+    },
+    {
+      "id": "rYHTzRWyRTE-text-behind-subject-full",
+      "title": "Text BEHIND your Subject — full walkthrough",
+      "sfx_cues": [
+        "ding",
+        "typing"
+      ],
+      "font_hints": [
+        "rubik",
+        "system"
+      ],
+      "tools_used": [
+        "mask",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "sB-nZFoRloo-memories-of-2026",
+      "title": "Turn 2026 Memories Into One Emotional Video",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "text"
+      ]
+    },
+    {
+      "id": "Slao9w1bScg-reverse-speed-ramp",
+      "title": "Smooth Reverse Speed Ramp",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "curves",
+        "reverse",
+        "speed"
+      ]
+    },
+    {
+      "id": "TcZ5tKtEhbk-seamless-ghost-transition",
+      "title": "Seamless Ghost Transition (fade in/out + remove BG)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "blend",
+        "keyframe",
+        "overlay",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "tDVyUFOvyAE-cinematic-06x-vibes",
+      "title": "Turn Ordinary Clips Cinematic (everything at 0.6x)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "effects",
+        "filters",
+        "overlay",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "uBAYv7Ugu9c-diagonal-mask-two-clips",
+      "title": "Master CapCut Like a Pro — duplicate + 50° mask on two flat clips",
+      "sfx_cues": [
+        "ding",
+        "impact"
+      ],
+      "font_hints": [
+        "impact"
+      ],
+      "tools_used": [
+        "adjust",
+        "filters",
+        "graphs",
+        "hsl",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay"
+      ]
+    },
+    {
+      "id": "uBy8JIUat20-ultimate-smooth-transition",
+      "title": "\"The ultimate smooth transition\" (duplicate + 1 frame + mask)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "blend",
+        "effects",
+        "mask",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "UCXIt3ECJQw-blur-car-number-plate",
+      "title": "Blur a Car Number Plate (0.6 s segments + custom removal)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "cutout",
+        "effects",
+        "keyframe",
+        "overlay",
+        "speed"
+      ]
+    },
+    {
+      "id": "UgZstB-_w5Y-overlay-and-mask-tricks",
+      "title": "Overlay + Mask Tricks (reveal a second clip inside a shape)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "blend",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay",
+        "speed"
+      ]
+    },
+    {
+      "id": "Ul3wAsscCs0-velocity-edit",
+      "title": "Velocity Edit (speed ramp + velocity effects)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "speed"
+      ]
+    },
+    {
+      "id": "UMu7hWhaAIw-vip-cinematic-text-intro",
+      "title": "VIP Cinematic Text Intro (\"SCENE\")",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [
+        "poppins",
+        "rubik"
+      ],
+      "tools_used": [
+        "animation",
+        "effects",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "v-tiqY0mayc-three-capcut-hacks",
+      "title": "3 CapCut Hacks You Need (Link & Unlink)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "effects",
+        "text"
+      ]
+    },
+    {
+      "id": "VW5JXGwrLFc-text-animation-feel",
+      "title": "Text Animation That Makes People Feel",
+      "sfx_cues": [
+        "ding",
+        "typing"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "filters",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "Vx-YdyBwY-M-how-to-add-music",
+      "title": "How to add music in CapCut (Audio panel, volume, fades)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "hit",
+        "shutter",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "effects",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "vZo5KqucczE-moving-carousel-effect",
+      "title": "Moving Carousel Effect",
+      "sfx_cues": [
+        "click",
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "keyframe",
+        "mask",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "W0Ef_HiTaZE-day3-color-grading",
+      "title": "Day 3 — Color Correction vs Color Grading",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "effects",
+        "filters",
+        "hsl"
+      ]
+    },
+    {
+      "id": "w2t18SyYs4I-trending-clip-promo",
+      "title": "CapCut trending clip — channel promo (no tutorial content)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    },
+    {
+      "id": "wB_SsmDL0Tc-birthday-photo-edit-status",
+      "title": "Girlfriend Birthday Photo Edit Status",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "wcPpZiUwvUg-car-wheel-transition",
+      "title": "Smooth Car Wheel Transition (match on the wheel)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "blend",
+        "speed",
+        "splice"
+      ]
+    },
+    {
+      "id": "WuDZjNWSIHk-seamless-splice-transition",
+      "title": "Seamless Transition with Splice (flower push)",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "blend",
+        "overlay",
+        "splice"
+      ]
+    },
+    {
+      "id": "xCcMW5ahUuM-text-behind-layer-basics",
+      "title": "Text Behind a Person — the easy layered method",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "cutout",
+        "keyframe",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "XuO8ng-2wJ8-view-matching-assets-sfx",
+      "title": "View Matching Assets — find SFX for transitions fast",
+      "sfx_cues": [
+        "ding",
+        "shutter",
+        "swoosh",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "effects",
+        "filters",
+        "text"
+      ]
+    },
+    {
+      "id": "xZgs6XqCzHs-spiderman-freeze-frame",
+      "title": "Spider-Man Freeze Frame Motion Effect",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [
+        "comic"
+      ],
+      "tools_used": [
+        "animation",
+        "effects",
+        "freeze",
+        "keyframe",
+        "keyframes",
+        "overlay",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "y0M-DfYDFi4-smooth-text-animation-easy",
+      "title": "Smooth Text Animation in CapCut (easy)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [
+        "bebas",
+        "druk",
+        "montserrat",
+        "playfair",
+        "quicksand",
+        "rubik",
+        "system"
+      ],
+      "tools_used": [
+        "animation",
+        "text"
+      ]
+    },
+    {
+      "id": "YfYdoatRlWQ-photo-tunnel-effect",
+      "title": "3D Photo Tunnel Effect",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "effects",
+        "filters",
+        "keyframe",
+        "overlay"
+      ]
+    },
+    {
+      "id": "YGhgOe0HsFg-trending-blur-text-animation",
+      "title": "Trending Text Animation — BLUR (AI font import)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [
+        "elegant",
+        "system"
+      ],
+      "tools_used": [
+        "animation",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "YLcw6cIuUrA-diwali-text-animation",
+      "title": "Trending Diwali Text Animation",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [
+        "bebas"
+      ],
+      "tools_used": [
+        "animation",
+        "curves",
+        "graphs",
+        "keyframe",
+        "keyframes",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "yqjYDmU8dQw-mini-vlog-tutorial",
+      "title": "Mini Vlog Tutorial (2.0x + beats + SFX)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "effects",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "YqPC-gFqzm4-viral-leaf-transition",
+      "title": "Viral Leaf Transition — CapCut (mobile)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "chroma",
+        "cutout",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "Z6dmy0PWf8Y-bike-cutout-tutorial",
+      "title": "Bike Cutout Transition (Remove BG + overlay + splice)",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "chroma",
+        "cutout",
+        "filters",
+        "freeze",
+        "mask",
+        "overlay",
+        "reverse",
+        "splice"
+      ]
+    },
+    {
+      "id": "z8ApOvqx9bE-holiday-bounce-text",
+      "title": "Smooth Text Animation — \"HOLIDAY\" bounce-in",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [
+        "bebas",
+        "gotham",
+        "montserrat",
+        "poppins"
+      ],
+      "tools_used": [
+        "animation",
+        "text"
+      ]
+    },
+    {
+      "id": "zaVurhFAipE-aura-rotating-photo-intro",
+      "title": "Cinematic Rotating Photo Intro (\"AURA\" diagonal split)",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "filters",
+        "keyframe",
+        "mask",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "zfQrCNeYPUE-smooth-cutout-transition",
+      "title": "Smooth Cutout Transition (minivlog version)",
+      "sfx_cues": [
+        "ding",
+        "impact",
+        "swoosh",
+        "whoosh"
+      ],
+      "font_hints": [
+        "impact"
+      ],
+      "tools_used": [
+        "cutout",
+        "overlay",
+        "splice",
+        "text"
+      ]
+    },
+    {
+      "id": "ZXCbnrQUO68-smooth-transition-2x-mask",
+      "title": "Smooth Transition Tutorial — 2.0x + rotating mask",
+      "sfx_cues": [
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "freeze",
+        "keyframe",
+        "mask",
+        "overlay",
+        "reverse",
+        "speed",
+        "splice"
+      ]
+    }
+  ],
+  "anmol_effects": [
+    {
+      "id": "01-stacked-typography-lockup",
+      "title": "Effect 01 — Stacked Typography Lockup (studio shadow + blur glow)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "compound",
+        "effects",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "02-text-behind-person",
+      "title": "Effect 02 — Text Behind Person (clean cutout method)",
+      "sfx_cues": [
+        "click",
+        "hit",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "compound",
+        "cutout",
+        "effects",
+        "hsl",
+        "keyframe",
+        "overlay",
+        "text"
+      ]
+    },
+    {
+      "id": "03-text-match-cut",
+      "title": "Effect 03 — Text Match Cut (type carried across the cut)",
+      "sfx_cues": [
+        "click",
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "compound",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    },
+    {
+      "id": "04-slide-up-blur-text",
+      "title": "Effect 04 — Slide-Up / Slide-Down Blur Text",
+      "sfx_cues": [
+        "click",
+        "hit",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "compound",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    },
+    {
+      "id": "05-stretch-text-squeeze",
+      "title": "Effect 05 — Stretch Text (squeeze-in)",
+      "sfx_cues": [
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "effects",
+        "keyframe",
+        "text"
+      ]
+    },
+    {
+      "id": "06-flicker-text",
+      "title": "Effect 06 — Flicker Text (strobe opacity)",
+      "sfx_cues": [
+        "click"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "compound",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "07-crazy-text-movement-loop",
+      "title": "Effect 07 — Crazy Text Movement (loop animation)",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "blend",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    },
+    {
+      "id": "08-colour-isolation-hsl",
+      "title": "Effect 08 — Colour Isolation (one colour survives)",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "effects",
+        "hsl"
+      ]
+    },
+    {
+      "id": "09-light-sweep-curves-mask",
+      "title": "Effect 09 — Light Sweep (curves + mirror mask)",
+      "sfx_cues": [
+        "click",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "compound",
+        "curves",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "overlay"
+      ]
+    },
+    {
+      "id": "10-spotlight-mask-text",
+      "title": "Effect 10 — Spotlight Mask on Text",
+      "sfx_cues": [
+        "click"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "compound",
+        "graphs",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "11-documentary-match-cut",
+      "title": "Effect 11 — Documentary Text Match Cut (highlight sweep over screenshots)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "blend",
+        "chroma",
+        "compound",
+        "effects",
+        "keyframe",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "12-counting-effect",
+      "title": "Effect 12 — Counting Effect (digit scroll + timeline scroll)",
+      "sfx_cues": [
+        "click",
+        "riser",
+        "typing"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "compound",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "13-timer-ring-countdown",
+      "title": "Effect 13 — Timer Ring Countdown (with SRT-generated numbers)",
+      "sfx_cues": [
+        "click",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "compound",
+        "reverse",
+        "text"
+      ]
+    },
+    {
+      "id": "14-cinematic-title-intro",
+      "title": "Effect 14 — Cinematic Title Intro (3D text + film-strip mask)",
+      "sfx_cues": [
+        "click",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "compound",
+        "effects",
+        "keyframe",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "15-object-inside-text",
+      "title": "Effect 15 — Object Inside Text (PNG through the letters)",
+      "sfx_cues": [
+        "click",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "chroma",
+        "compound",
+        "cutout",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    },
+    {
+      "id": "16-fake-drop-shadow-png",
+      "title": "Effect 16 — Fake Drop Shadow for a PNG / Logo",
+      "sfx_cues": [
+        "click",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "compound",
+        "curves",
+        "cutout",
+        "effects",
+        "keyframe",
+        "text"
+      ]
+    },
+    {
+      "id": "17-morphing-shape",
+      "title": "Effect 17 — Morphing Shape (circle → rectangle → profile card)",
+      "sfx_cues": [
+        "click"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "cutout",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    },
+    {
+      "id": "18-fake-glass-card",
+      "title": "Effect 18 — Fake Glass / Glossy Card (frosted panel over footage)",
+      "sfx_cues": [
+        "click",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "compound",
+        "effects",
+        "keyframe",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "19-png-slide-voiceover-frame",
+      "title": "Effect 19 — Talking-Point PNG Frame (voice-over + cut-out subject)",
+      "sfx_cues": [
+        "click",
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "blend",
+        "compound",
+        "curves",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "20-layered-outline-text-reveal",
+      "title": "Effect 20 — Layered Outline Text with Film-Strip Reveal (\"Devon Jado\" style)",
+      "sfx_cues": [
+        "click",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "compound",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "21-sliding-card-frame",
+      "title": "Effect 21 — Sliding Card Frame (whole layout slides in as one object)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "chroma",
+        "compound",
+        "curves",
+        "cutout",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    },
+    {
+      "id": "22-png-match-cut",
+      "title": "Effect 22 — PNG Match Cut (object morphs into the next object)",
+      "sfx_cues": [
+        "click",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "compound",
+        "cutout",
+        "keyframe",
+        "keyframes",
+        "speed"
+      ]
+    },
+    {
+      "id": "23-srt-number-counter",
+      "title": "Effect 23 — SRT-Generated Number Counter (0 → 500)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "compound",
+        "cutout",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "24-glassy-card-sheen",
+      "title": "Effect 24 — Glassy Card with Moving Sheen (masked stroke, not a filter)",
+      "sfx_cues": [
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "compound",
+        "effects",
+        "keyframe",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "25-three-step-motion-graphic",
+      "title": "Effect 25 — Three-Step Number Graphic (pills + numbers, staggered bounce)",
+      "sfx_cues": [
+        "click",
+        "hit",
+        "pop"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "text"
+      ]
+    },
+    {
+      "id": "26-floating-object",
+      "title": "Effect 26 — Floating Object (two methods)",
+      "sfx_cues": [
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "effects",
+        "keyframe",
+        "keyframes",
+        "speed"
+      ]
+    },
+    {
+      "id": "27-gradient-multi-colour-text",
+      "title": "Effect 27 — Multi-Colour Text (2 and 3 colour split masks)",
+      "sfx_cues": [
+        "click",
+        "ding"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "compound",
+        "mask",
+        "reverse",
+        "text"
+      ]
+    },
+    {
+      "id": "28-cinematic-chroma-title",
+      "title": "Effect 28 — Cinematic Title Through Chroma Key (green-screen text)",
+      "sfx_cues": [
+        "boom",
+        "ding",
+        "riser"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "chroma",
+        "compound",
+        "cutout",
+        "hsl",
+        "keyframe",
+        "keyframes",
+        "reverse",
+        "text"
+      ]
+    },
+    {
+      "id": "29-moving-border-frame",
+      "title": "Effect 29 — Smooth Moving Border (light travelling around a frame)",
+      "sfx_cues": [
+        "hit",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "compound",
+        "curves",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "reverse"
+      ]
+    },
+    {
+      "id": "30-staggered-word-slide",
+      "title": "Effect 30 — Staggered Word Slide (5 text layers, one sentence)",
+      "sfx_cues": [
+        "click"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    },
+    {
+      "id": "31-blink-glitch-text",
+      "title": "Effect 31 — Blink / Glitch Text (frame-level cuts)",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "text"
+      ]
+    },
+    {
+      "id": "32-shine-sweep-text",
+      "title": "Effect 32 — Shine Sweep Across Text (film-strip mask)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "shine"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "blend",
+        "compound",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "33-brain-modes-motion-graphic",
+      "title": "Effect 33 — \"Brain Modes\" Motion Graphic (text-as-background + single-line mask)",
+      "sfx_cues": [
+        "click"
+      ],
+      "font_hints": [
+        "system"
+      ],
+      "tools_used": [
+        "adjust",
+        "chroma",
+        "compound",
+        "curves",
+        "cutout",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "34-png-shine-sweep",
+      "title": "Effect 34 — Shine Sweep Across a PNG / Logo",
+      "sfx_cues": [
+        "click",
+        "hit",
+        "shine",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "compound",
+        "curves",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "35-outline-shine-rotate",
+      "title": "Effect 35 — Rotating Shine Around a PNG Outline",
+      "sfx_cues": [
+        "click",
+        "hit",
+        "shine"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "curves",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "speed"
+      ]
+    },
+    {
+      "id": "36-moving-gradient-background",
+      "title": "Effect 36 — Moving Gradient Background (from oversized text)",
+      "sfx_cues": [
+        "click"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "blend",
+        "compound",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "37-crazy-frame-layout-motion-blur",
+      "title": "Effect 37 — \"Crazy Frame\" Premium Layout (shapes + motion blur)",
+      "sfx_cues": [
+        "click",
+        "hit",
+        "riser",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "compound",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    },
+    {
+      "id": "38-intentional-zoom-hook",
+      "title": "Effect 38 — Intentional Zoom Hook (guides + eased keyframes + matched SFX)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "keyframe",
+        "keyframes",
+        "speed"
+      ]
+    },
+    {
+      "id": "39-shadow-outline-gradient-text",
+      "title": "Effect 39 — Premium Text: White Shadow Outline + Gradient Fill",
+      "sfx_cues": [
+        "click",
+        "hit",
+        "impact",
+        "riser",
+        "whoosh"
+      ],
+      "font_hints": [
+        "impact"
+      ],
+      "tools_used": [
+        "adjust",
+        "blend",
+        "compound",
+        "effects",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "40-designer-box-hook-frame",
+      "title": "Effect 40 — Designer \"Box\" Hook Frame (textures + plant + rimmed words)",
+      "sfx_cues": [
+        "boom",
+        "click",
+        "hit",
+        "pop",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "compound",
+        "cutout",
+        "effects",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "41-full-frame-circle-hook",
+      "title": "Effect 41 — Full-Frame Circle Hook (ringed circles, rotating PNGs, text on the face)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "hit",
+        "impact",
+        "riser",
+        "whoosh"
+      ],
+      "font_hints": [
+        "impact"
+      ],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "blend",
+        "compound",
+        "cutout",
+        "effects",
+        "keyframe",
+        "mask",
+        "overlay",
+        "reverse",
+        "text"
+      ]
+    },
+    {
+      "id": "42-circle-to-logo-morph-hook",
+      "title": "Effect 42 — Circle-to-Logo Morph Hook (profile card collapsing into a brand)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "hit",
+        "impact",
+        "swoosh"
+      ],
+      "font_hints": [
+        "impact"
+      ],
+      "tools_used": [
+        "animation",
+        "compound",
+        "cutout",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "43-blur-instead-of-glow",
+      "title": "Effect 43 — Blur Copy Instead of Glow (when Glow will not load)",
+      "sfx_cues": [
+        "click",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "compound",
+        "effects",
+        "text"
+      ]
+    },
+    {
+      "id": "44-360-character-spin",
+      "title": "Effect 44 — 360° Character Spin (frame-by-frame PNG stack)",
+      "sfx_cues": [
+        "ding",
+        "hit",
+        "pop",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "adjust",
+        "blend",
+        "effects",
+        "hsl",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "speed",
+        "text"
+      ]
+    }
+  ],
+  "anmol_captions": [
+    {
+      "id": "colour-shutter-captions",
+      "title": "Caption Preset — Colour Shutter Captions",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "hit",
+        "shutter"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "keyframe",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "documentary-highlight-captions",
+      "title": "Caption Preset — Documentary Highlight Captions",
+      "sfx_cues": [],
+      "font_hints": [],
+      "tools_used": [
+        "blend",
+        "chroma",
+        "compound",
+        "effects",
+        "keyframe",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "highlighter-wipe-captions",
+      "title": "Caption Preset — Highlighter Wipe (split-mask sweep over white bar)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "hit"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "compound",
+        "keyframe",
+        "keyframes",
+        "mask",
+        "speed",
+        "text"
+      ]
+    },
+    {
+      "id": "layered-outline-captions",
+      "title": "Caption Preset — Layered Outline Captions (\"Dejato\" style)",
+      "sfx_cues": [
+        "hit",
+        "impact",
+        "whoosh"
+      ],
+      "font_hints": [
+        "impact"
+      ],
+      "tools_used": [
+        "compound",
+        "keyframe",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "multicolour-split-captions",
+      "title": "Caption Preset — Multi-Colour Split Captions (2–3 tones in one word)",
+      "sfx_cues": [
+        "typing",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "compound",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "neon-glow-captions",
+      "title": "Caption Preset — Neon Glow Captions (black plate + chroma key)",
+      "sfx_cues": [
+        "boom",
+        "ding",
+        "impact",
+        "riser"
+      ],
+      "font_hints": [
+        "impact"
+      ],
+      "tools_used": [
+        "adjust",
+        "animation",
+        "chroma",
+        "compound",
+        "cutout",
+        "hsl",
+        "keyframe",
+        "reverse",
+        "text"
+      ]
+    },
+    {
+      "id": "pop-in-shadow-captions",
+      "title": "Caption Preset — Pop-In Shadow Captions (white rim + black depth)",
+      "sfx_cues": [
+        "click",
+        "ding",
+        "hit",
+        "pop",
+        "whoosh"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "compound",
+        "cutout",
+        "mask",
+        "text"
+      ]
+    },
+    {
+      "id": "srt-counter-captions",
+      "title": "Caption Preset — SRT-Driven Counter Captions (0 → 500 in 2 s)",
+      "sfx_cues": [
+        "thud",
+        "typing"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "compound",
+        "keyframe",
+        "speed"
+      ]
+    },
+    {
+      "id": "word-by-word-slide-captions",
+      "title": "Caption Preset — Word-by-Word Slide Captions (aligned 5-layer sentence)",
+      "sfx_cues": [
+        "click"
+      ],
+      "font_hints": [],
+      "tools_used": [
+        "animation",
+        "keyframe",
+        "keyframes",
+        "text"
+      ]
+    }
+  ]
+}

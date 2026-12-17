@@ -1,0 +1,217 @@
+# 4-JVYjTx5Bk
+Created 3 MOST Viral Animations inside Capcut in Just 25mins! (Detailed tutorial)
+
+[0:01] So, I've been watching motion graphic tutorials on YouTube. And after scrolling tons of tutorials, I noticed everyone talks about how to do
+[0:09] animations, cool visuals, features, text styles, animation tricks. But when we actually start editing, our mind goes blank. No ideas, no structure, no
+[0:20] tutorials, just procrastination. So, if you are stuck with this situation, then stoping yourself. [music] Instead, if you really wanted to learn editing
+[0:28] properly, you don't need tons of tutorials. You just need execution. Execution in the [music] sense you need
+[0:34] ideas to create something. Ideas on how to design a frame, ideas on how to animate it so good. And obviously, no
+[0:41] one talks about this on YouTube. And in this video, I'm going to show you a full tutorial on three top tier frame
+[0:47] animations. How I got the idea and how you can design the frame as well. So, if you don't know me, my name is Unmool.
+[0:54] Yeah, Unmold type. So let's dive in and keep watching. If you really wanted to learn something, then keep watching
+[1:00] otherwise. [screaming] So let's get into it. So guys, let me show you how you can make this Alex Moji frame inside. Simply
+[1:12] drop the voice over. And guys, I'm going to use this voice over in the video. Uh like this. So we just need to go to the
+[1:18] video and we need to decrease the opacity of the video because we just need the voice over like this. [music]
+[1:25] Alex Hormosi a name you can't ignore &gt;&gt; like this we need [music] around this so then second thing is simply drag and
+[1:33] drop the [music] PNG and increase the size of the PNG something like this and go to these three parallel lines go to
+[1:39] the guidelines and rulers add the horizontal and vertical guidelines right and plug the both guidelines then fix
+[1:47] the Alexa arm in the center and something like this and let me show you our output is going to look healthy or
+[1:54] mousy this lip &gt;&gt; Alex Horoszi a name you can't ignore. &gt;&gt; So we are going to make this simply
+[2:00] click on the your first PNG [music] and add key frame on the transform then go backward in the timeline and then move
+[2:08] the PNG [music] like this. So it will move like this. Alex Hormosi &gt;&gt; for example this right [music]
+[2:15] and right click on the key frame and click on the show all preset and choose cubic out
+[2:21] &gt;&gt; Alex Hormosi &gt;&gt; right and as you can see here &gt;&gt; we need to just stress the key frame
+[2:27] &gt;&gt; Alex Hormosi &gt;&gt; something like &gt;&gt; Alex Horosi &gt;&gt; and the second thing we need to do is I
+[2:32] have added this one PNG as you can see this individual PNG of Alex Hormozi you need to simply set it up and increase
+[2:41] the size and we need to align them. And guys, for the asset, I will share you the link in the description. You can
+[2:50] just click on this and it will redirect you [music] to Google Drive and just download the assets. It's completely
+[2:56] aligned right now. And we need to do the same with this individual PNG. So, [music] I'm going to add key frame,
+[3:03] right? And I'm going to change the position like this. It's [music] perfect. Then right click on the key
+[3:09] frame and show all preset and add cubic &gt;&gt; Alex hormones. &gt;&gt; Then what you need to do is simply click
+[3:14] on the first PNG and go over here. Go to the blend option and add a key frame
+[3:21] here. Adjust it something like this. We are going to reduce the opacity a little bit. Something like this. So we can
+[3:27] highlight the main character which is AlexaR Mosi. Something like this. So the key frame has been added automatically.
+[3:34] These two key frames are the key frames of blending option means opacity like let me show you. As you can see the
+[3:43] opacity is reducing right. And then what you need to do is simply duplicate the individual PNG of Alex harmonosi and
+[3:53] click on the first one layer and right click and create compound clip and then go to the adjust go to the curves choose
+[4:00] the red curves and drag it to something like this and adjust the x position something like this. Copy this or uh a
+[4:08] thin. Adjust it to a thin and then it seems good as you can see here. &gt;&gt; Alex Hormosi
+[4:14] &gt;&gt; as you can see here. And right now we are going to add little glow in this PNG
+[4:19] of Alexi. So simply duplicate the individual PNG of Alex Hormosi again and then make it a compound clip by right
+[4:27] clicking on the layer and create compound clip. Then go to the effect panel and here you can search for blur
+[4:33] effect. Here is your blur effect and simply drag and drop the blur effect to this compound clip and increase the blur
+[4:40] and place this layer under the something like this. So, and you can see the glow right and we can also increase the size
+[4:47] to give it more glow and right now it's looking good. &gt;&gt; Alex Hormos. &gt;&gt; Right now it's perfect. Our animation is
+[4:53] completed. Right now we just need to add the text here and we need to add the balancing graphic for [music] the text
+[5:00] here. Right. So just go to the text and drag the text in the timeline. And then type here Alex. And I'm just typing the
+[5:08] Alex text here. Something like this. And duplicate the text. And you can duplicate the text by simply holding Alt
+[5:16] and moving cursor in your keyboard. Right? Something like this. So the spelling is perfect right now. And just
+[5:23] select both the clips [music] and select both and select both the text layers. Go to that font and choose this font style.
+[5:32] Right. I did like to choose this one font and click on the harmony text and go to
+[5:42] the opacity and reduce the opacity a little bit to highlight the alex text. Here we are going to animate it. But
+[5:50] before that I just wanted to draw a line or arrow. Simply type slash in your text something like this and go to the curve
+[5:57] setting to make a line rounded something like this. You can adjust it accordingly like this. And then go to the glow. Let
+[6:06] me give it a little rope. And also change the color choose the red color and simply right click on the text layer
+[6:13] and make it compound clip because we are going to animate the line. Then click on the mask. Click on the add mask. Go to
+[6:19] split and adjust it like this. Something like this. And add the key frame. Keep in mind the timeline must be here. Add
+[6:28] the key frame on mask. Then go backward in the timeline and move the split line. Something like this. And right click on
+[6:35] the key frame. Click on the show all preset. Choose here quad normal. Right. Right now it's looking perfect. And then
+[6:42] what you need to do simply place this line under the LX PNG. Simply something like this. So it will be looking sour or
+[6:50] mossy. &gt;&gt; So [music] as you can see here our line is showing up too early. So to fix this
+[6:56] simply add a key frame on blending option and go backward in the timeline. And as you can see here we can reduce
+[7:03] opacity something like this. And let me adjust the key frame. And as you can see here our opacity is starting increasing from
+[7:12] this key frame. So it's looking fine right now. And then we need to adjust the text. I'm going to first animate the
+[7:19] text. So add the key frame on the transform. Something like this. I'm going to select the harmony text.
+[7:25] [music] And I'm going to add the key frame. Then go backward in the timeline. And just place the text to here. As you
+[7:32] can see here, here [music] something like this. And right click on the key frame, click on the show preset,
+[7:38] &gt;&gt; Alex Horos, &gt;&gt; and choose your cubic horos. &gt;&gt; And it's looking perfect right now. And simply click on the harosi text. And I
+[7:45] just save the flicker animation. So I'm going to click on the favorite and choose here the animation of flicker
+[7:53] &gt;&gt; Alex. &gt;&gt; So it's it's looking something like this. You can see [music] &gt;&gt; Alex Horoszi. &gt;&gt; I'm going to add the plane fade in and
+[8:03] enable here. &gt;&gt; Alex Hormo. Alex Hormosi. &gt;&gt; Something like that. &gt;&gt; Alex Hormosi. &gt;&gt; And the graphic thing I'm just going to
+[8:09] add here is go to the text and add the text. And we are going to add the
+[8:14] introduction in this text. Just go to the Google and type Alex Armozi and copy the introduction of the Alexa Armoi like
+[8:21] something like this. And select your text and paste it something like this. Something like this. And I wanted to
+[8:28] choose any font. You can choose this font for the introduction, right? Or you can use this one font. It's perfect
+[8:36] looking. And I'm going to adjust it accordingly. And I just wanted to add this one. And then go to the animation
+[8:42] or you can use type two if &gt;&gt; Alex Horosi. &gt;&gt; Yeah, it's looking perfect. Now let's go
+[8:47] smooth &gt;&gt; to make it [music] perfect just go to the transform basics and go to the opacity and reduce the opacity.
+[8:55] Something like this. And right now it's looking perfect. And to make it more perfect. And to make it more perfect,
+[9:02] you just need to go to the effect and search for blur again and drop the blur effect in the timeline and adjust it
+[9:09] something like this. and just adjust [music] and you can adjust the blur setting something like this and add a
+[9:16] key frame here and go ahead in the timeline and reduce the blur and you can adjust it accordingly and you can choose
+[9:24] Alex &gt;&gt; right now it's looking perfect &gt;&gt; Alex Horoszi Alex Horoszi &gt;&gt; and we just going to add key frame in
+[9:31] this text so go to the transform and add the key frame here and yeah it's looking perfect right now
+[9:39] &gt;&gt; Alex Horoszi right now something like this. So uh right now it's looking fine. Your first frame is ready.
+[9:48] Alex Hormozi Alex &gt;&gt; your first frame is ready. Something [music] like this. &gt;&gt; Alex Hormosi. &gt;&gt; And this I edited in Cap Cut. So yeah,
+[9:59] and it's really easy. &gt;&gt; Alex Hormosi, &gt;&gt; right? And to make it more professional, we just need to duplicate the text and
+[10:08] type the shell text here and increase the font size. Then make it compound clip and adjust it something like this.
+[10:17] Then double click on the compound clip. Go to the text and change the color to red. And you can change the glow here,
+[10:25] right? Something like this. &gt;&gt; Alex Horosi. &gt;&gt; And it's looking great right now. And let me show you it in full screen. Alex
+[10:34] Hormoszi, a name you can't ignore. &gt;&gt; This is our first frame edited in Cap Cut. [music] &gt;&gt; So guys, in this frame, I will show you
+[10:44] how you can make this kind of Devon Jado text animation inside Cap Cut. First, I just want to play it so you can see it.
+[10:51] &gt;&gt; Please do sales. Don't worry, I got you. One shitty idea into five viral hooks, part four. Let's say the topic of a
+[10:59] video is starting off a sales call. &gt;&gt; These kind of texts, right? So let me show you. Just go to the cap cut [music]
+[11:05] and I already made this kind of really cute text effect inside cap cut. So I'll show you how you can also made this. So
+[11:12] simply go to the text, drop the text in the timeline something like this and just type the text and I'm just making
+[11:20] it uppercase and you just need to go to the font choose this one font. I will share the link of this font in the
+[11:27] description which is tactic sense. You can use it. Simply click on this and you can see the font here and duplicate the
+[11:33] layer and write here second text and make it uppercase and I'm just adjusting it and change the color of this text to
+[11:46] blue and duplicate this text by holding alt and cursor in your keyboard. Something like this. Then click on the
+[11:51] first text layer and change the color to white and adjust the position like this. something like this. And as you can see
+[12:01] here, our white text is visible now. And now to make it more perfect, simply click on the first text and go to the
+[12:08] control. Click on the glow. Choose this one glow and choose the color to blue and adjust it accordingly. Something
+[12:14] like this. Then go ahead and then click on the show shadow and adjust the controls like me. I'm adjusting it.
+[12:22] First of all, we are going to adjust the distance of the shadow and we are going to adjust the blur. That's it. It's look
+[12:28] fine right now. And after that duplicate this second text layer like this and change the color to white. Then right
+[12:34] click on the text and create compound clip. Then again go to the video and click here add mask. Then here you can
+[12:40] choose flim strip. Then adjust it something like this. So it's looking great right now. It is perfect. As you
+[12:47] can see here it is perfect right now. And let me add the key frame. Add the key frame on the mask. And I'm going to
+[12:52] place the key frame at starting. Then go ahead and move the mask to here and right click on the key frame and click
+[13:00] on the show all preset. Then click on the cubic case or you can choose ease. If you are really curious and let me
+[13:06] adjust the key frame something like this. If you are really curious to learn video editing something like to learn
+[13:12] here and you can see the color is a little dark blue and and I just wanted to make it little lighter. So we are
+[13:20] going to select this text and we are going to adjust it something like this. And right now it's looking perfect and
+[13:26] our video editing text is ready. Then what we need to do is simply we need to click on this text and go to the shadow.
+[13:33] Go to the shadow and and add the shadow and adjust the distance something like this. I am just going to change the
+[13:40] angle left side. Right now it is perfect. And as you can see here our de Jato text. If you are
+[13:48] really curious to learn or if you want to make it little shiny or glowish to make it little glowish simply double
+[13:55] click on the compound clip. Add here glow view. Yeah it's perfect. So it's looking good right now. If you are
+[14:02] really curious if you are really curious we need to add the question mark. So again drag and drop the text in the
+[14:08] timeline. Change the text and choose your font which is this. And we [music] can adjust it accordingly like here.
+[14:16] And what you need to do simply change the color something like this. Then duplicate this question mark make it
+[14:23] compound clip and double click on the compound clip and change the color to white. Then again go to the video choose
+[14:28] the mask here and let me adjust it accordingly. Something like this. We can adjust the color here.
+[14:36] And to make it more perfect just add the shadow like this. If you and it's right now as you can see
+[14:44] here. If you are really curious to learn video editing, just select all the text and click on the create compound clip.
+[14:50] And here you can animate it something like this. Go to the video, add key frame on the transform
+[14:56] and and you can animate something like this. If you are really if you are something like this and I just want to animate
+[15:05] this question mark. So double click on the compound clip then click on the question mark text. Then go to the
+[15:10] animation and [music] just choose any animation. I'm going to use flicker. So as you can see here if you are really
+[15:17] curious our deja text is ready inside capcat and also check the devato text. It's almost same. &gt;&gt; Please do sales. Don't worry I got you.
+[15:27] &gt;&gt; It's almost same. So here is your video. If you are really curious to learn video editing. So here is how you can make
+[15:33] deto text style animation inside cap cut. So let's dive on the next frame animation. So guys in this part I will show you how
+[15:43] you can make this kind of frame moving effect inside capert like this. So let me show you how you can do this
+[15:51] inside [music] capert and I will show you from a scratch. So guys first of all go to the text drop the text in the
+[15:56] timeline because we need to make the background. So we are going to make the background. You can you can type any
+[16:01] text here [clears throat] for example like this. You can choose any color and let me make it a little bigger something
+[16:07] like that. And I'm going to just place it over the screen. Something like this. And I'm [music] and I'm going to make it
+[16:14] compound clip. Then what you need to do is simply import your PNG. This is our PNG. So first of all, I need to remove
+[16:21] the background of this PNG. So go to the remove background and click on the chroma key. Click on the color picker.
+[16:28] I'm just going to adjust it and go to the basic and the second thing I just need to place a
+[16:36] text here. Go to the text again and drop the text in the timeline. Something like this and typing the text here and I just
+[16:45] want to choose a green color from this any PNG so we can easily match the theme. So we can easily match the theme.
+[16:51] Then go to the font and you can select any font here. Something like this. I'm just selecting this one. The name of
+[16:57] this font um let me show you this is papers new. Then [clears throat] simply reduce the opacity. Then place the text
+[17:04] inside the PNG and let me [music] adjust it. I'm reducing the character space. Um, it's looking perfect right now.
+[17:13] Perfect. Something like that. And after that, we are going to add more text layer. And we are going to change the
+[17:18] text. This one. And I'm going to change the color. And I'm going to reduce the character space. Yeah, it's looking cool
+[17:26] right now. And I'm just adding it for balancing the text. And I'm going to duplicate this text
+[17:34] layer again. And I'm going to place it here. So it's really looking like balance, right? And I just want to add
+[17:41] one more text here. I'm just going to duplicate this text, money text. And I'm just going to type any text here.
+[17:47] Something like slash. I'm going to increase the size of the text. It's perfect. And I'm going to
+[17:56] So it it is looking balanced and aligned, right? It's looking perfect. And right now we need to animate this
+[18:03] frame first. So guys, the motive of building this frame is to show you how I made sliding frame animation. So I'm
+[18:10] going to animate it. Just go to the transform and add the key frame and go backward in the timeline. I'm going to
+[18:17] rotate it a little bit and move it something like this. So it will look great. And right click on the key frame.
+[18:23] Click on the show preset. Then go to the cubic out. Something like this. Coming late a little bit. So we can adjust the
+[18:31] key frame. Now it's looking perfect, right? And also if you want to animate text definitely you can also do that. It
+[18:37] will be looking something like this. And after that I'm going to make the shadow for this money bundle. What you need to
+[18:43] do is simply duplicate the and right click on the first layer and make it compound clip. Then go to the adjust go
+[18:48] to the curve and drag the curve down. Then go to the basic again and go to the
+[18:52] video and then go to the effect and here you can search for blur effect and first of all add motion blur here motion blur.
+[18:59] Simply drag and drop the effect in the player and you can adjust the motion blur from here. Something like this. So
+[19:05] we are going to decrease it a little bit and I'm going to change the position of shadow. The value of the horizontal is
+[19:12] 44. You can copy this and then I'm going to select this one blur. Then I'm going to drag and drop over the shadow. And
+[19:19] right now it's looking much better. And I'm going to decrease the opacity of the shadow. And right now it's looking fine.
+[19:26] Something like this. And right now it's time to slide our frame. So I'm going to select all these layers. Right click on
+[19:32] any layer. Click on the create compound clip. Perfect. Right now I just wanted to add the text. To drag and drop the
+[19:38] default text in the timeline. I'm going to make it line. So I'm just adding the shell. And I'm going to adjust the
+[19:44] color. You can copy this code. 64 64 64 In order to make it curve we need to
+[19:50] select curve right so something like this and we are going going to move the frame something like this and we are
+[19:57] going to you can choose this font this is great and this is looking good right now right so I'm just going to select it
+[20:03] so just go and drag the text over here I'm going to increase it and also I just
+[20:09] wanted to add another text here plus my key and we are going to add this font again and we are going to reduce and I'm
+[20:16] just going to adjust it accordingly and I'm just going to reduce the opacity so it's looking perfect and let's make the
+[20:22] frame slide animation here right so first of all and I just want to check where the money bundle PNG is stopping
+[20:30] and I just want to check where the money bundle PNG is stopping so we are going to stretch these text over here so we
+[20:37] are going to add end animation point so we are going to add the key frame at the
+[20:42] last here on both of the text and [music] as well in layer and our frame slide animation is going to stop here.
+[20:48] So let's go back in the timeline and let's change the position um something like this. We are going to attach this
+[20:55] boundary with our ruler something like this. It's perfect and our animation will look something like this. So we are
+[21:03] going to and we are going to adjust the graph. So right click on the key frame and click on the show all preset and
+[21:09] then choose here is and do same with the text as well. Right. It's looking very well. So smooth
+[21:17] and ultra professional. We are going to add the animation with line. So click on the animation. Add the type one
+[21:24] animation here. This is perfect. This animation is perfect. Want to add other animation in the text. Something like this. It's it's
+[21:32] also perfect. It's looking perfect right now. And for the key, I'm going to add the key over here. Something like here.
+[21:39] Let me show you. First of all, we need to remove the background. So go to the remove background. Click on the chroma
+[21:45] key. Click on the color picker and choose the white color. And then go to the adjust and reduce the saturation.
+[21:51] Then go to the video and adjust it accordingly. So something like this. Let's increase the size a little bit.
+[21:57] Yeah, it's perfect. It's looking perfect right now. So we are going to add the animation when our frame is just
+[22:03] starting moving. Something like this here. And then add the key frame here. And I'm going to add the key frame
+[22:09] after. And let's go a little ahead. Add a key frame here. And again you can jump on the back key frame simply clicking in
+[22:16] this arrow last key frame simply by and guys if you think how I am doing this zoom in and zoom out you can do this
+[22:24] with it by using this tool and I'm just adjusting it accordingly. So it will be look something like this and I just want
+[22:30] to increase it a bit here and go ahead and add the key frame again. Let's make it perfect and straight. So it will be
+[22:38] looking something like this. Right click on the key frame show all preset. I'm just going to choose cubic out here. And
+[22:44] I'm just going to choose cubic out here. Something like this. And I'm just going to stretch the key frame. Something like
+[22:51] this. It's looking perfect. So guys, as you can see here, let me adjust the background a little bit. It's looking so
+[22:58] cool, guys. Just I want to add the shadow in this key. So I'm just duplicating the key layer by holding alt
+[23:04] and cursor in my keyboard and click on the first layer. Make it compound clip. Then go to the adjust. go to the curve
+[23:11] and and drag the curve down and then go to the effect again and go to the motion
+[23:16] blur. And I'm going to adjust the horizontal to make it and I'm going to add the blur effect again. Drag and drop
+[23:24] and I'm going to adjust it. And I'm going to adjust it accordingly. Something like this. And click on our
+[23:29] layer and go to the video. Go to the opacity. And I'm just going to manage the opacity. Something like this.
+[23:36] And that's [music] it. Your final animation is looking something like this. And it's really cool. It's really
+[23:42] cool, man. It's really cool. This is our space slide up animation. You can do this even in [music] cap cut.
+[23:50] And let me show you. And let me show you when you add multiple slide up animation in your edits, then how it going to
+[23:56] look. So guys, when you added multiple frame slide up animation, your animation looks something like this. So guys, this is my official page unwall
+[24:25] type. You can follow this and this is me also. You can check this one. Edit &gt;&gt; is everything. They chase it endlessly.
+[24:32] But here's the truth. Few ever speak. [music] Money is just a piece of paper. &gt;&gt; In this edit, I actually uses match cut
+[24:39] to match the frame, which is my new trick to match the frame. And you can also make this by sliding frame that I
+[24:46] just taught you. And you can also make it like this. So guys, your last one frame is also completed. So guys, at the
+[24:52] end of this video, I just wanted to say you have learned three major things that I mostly use in my videos.
+[25:00] So if you found this tutorial valuable then you can subscribe the channel and also you can like the video and I have
+[25:06] two thing right now for you. First is membership. You can buy the membership where I'm going to upload my tutorials
+[25:12] and the second thing is I just launched my premium assets pack named crush with premium stuff. So if you want you can
+[25:18] buy the pack because I have included my personal assets into it. So thanks for watching this video and I will catch you
+[25:24] on the next video. Bye for now. This is a mole type.

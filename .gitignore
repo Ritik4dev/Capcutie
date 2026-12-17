@@ -18,9 +18,26 @@ input/*.avi
 input/*.wav
 input/*.mp3
 
-# Logs, OS & secrets
+# Logs, OS, shortcuts & secrets (keep confidential info local)
 *.log
+*.lnk
 .env
-.env.local
+.env.*
+cookies*.txt
+*.pem
+*.key
+*_secrets*
+decame/
+input/
 .DS_Store
 Thumbs.db
+
+# Tutorial scrape raw videos & frame dumps (keeps markdown guides/scripts tracked)
+youvilizer/**/_raw/
+youvilizer/**/_frames/
+youvilizer/**/__pycache__/
+youvilizer/**/.freebuff/
+youvilizer/.freebuff/
+.freebuff/
+assets/aqua_pro_animations/**/reference_media/*.mp4
+

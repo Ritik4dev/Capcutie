@@ -1,0 +1,98 @@
+# H6nWHe0D36I
+7 CapCut Effects That Will Instantly Make You Edit Like a Pro!
+
+[0:00] Cap Cut is the most viral and best editing software for beginners. Actually, it's simple, easy to use, but
+[0:06] way more powerful than you think. Cap Cut has a lot of pre-made effects, animations, and more. You can elevate a
+[0:12] video in just one click. But here's the big question. Can Cap Cut create professional level edits? Yes. In this video, I'll reveal
+[0:20] prolevel editing secrets in Cap Cut that will take your skills to the next level. Let's jump in and start mastering Cap
+[0:26] Cut like a pro. All right, let's start with our first effect, color isolation. This effect makes one color stand out
+[0:32] while turning everything else black and white, giving your video a super cinematic look. You've probably seen this in Mr. Beast's videos and other
+[0:39] eye-catching edits. Now, let's create it in Cap Cut. First, import your clip and add it to the timeline. Then, go to the
+[0:46] adjustment section and find the HSL tab. You'll see different color sliders here. Pick the color you want to highlight.
+[0:52] Let's say blue. You'll find cyan and blue sliders. So adjust both to make the blue pop. Increase their saturation.
+[0:59] Then lower the saturation of all other colors to the minimum. And just like that, you've got an awesome
+[1:04] professionallook color isolation effect in just a few simple steps. Our second effect is the light sweep effect. This
+[1:10] effect makes even boring objects look clean and professional. First, I add my clip to the timeline and make a
+[1:15] duplicate by pressing Ctrl + C and Ctrl +V. Then I go to the adjustment section of the duplicated clip and click on the
+[1:21] curve tab. You'll see a white graph at the top. Adjust the graph like this. After tweaking, the object turns bright
+[1:27] white, which looks awesome. Now go to the video section and click on the mask tab. Select the mirror option. Rotate it
+[1:34] to - 455°. Adjust the size to around 60 and feather it to 15. Feel free to play
+[1:40] around with what works for your shot. Now, let's animate it. Go to the start of the clip, add a mask key frame, and
+[1:45] drag the mirror mask to the top left corner. Then, move forward about a second and drag the mask to the bottom
+[1:51] right corner. If it feels a little boring, don't worry. I adjust the key frame graph for smoother motion. If
+[1:55] you're not sure how key frames work, I already made a full key frame breakdown video you can check out. After that, I
+[2:00] compound both clips together and add a glow effect to spice things up. I also throw in a few overlays in the
+[2:06] background for extra sharp vibes. It's all about creativity here. And boom, here's the final touch. The third effect is the spotlight
+[2:14] mask effect. It might look like a professional animation, but it's actually super easy to create. First, I
+[2:20] add a text layer to the timeline and type in my text. I customize the font and color. I'm using blue for this one.
+[2:25] Then I right click the clip and select create compound clip. Next, I go to the mask tab under the video section and
+[2:31] choose the circle mask option. I adjust the mask size to be a bit smaller and set the feather to around 15 for a
+[2:37] smooth edge. Now it's time to animate it. I add key frames to the mask's position at different points in the
+[2:42] clip, moving it across the text to create that spotlight motion. One key frame before the end, I add another key
+[2:48] frame for size. And at the final frame, I increase the size of the mask to give it that smooth finishing touch. To make
+[2:54] it even cooler, I right click on the clip, select show key frame animation, and adjust the position X and position Y
+[3:00] graphs by applying the cubic out preset. This makes the movement smoother and more dynamic. I also add a glow effect
+[3:06] for a more eye-catching look. And that's it. You've got a clean, smooth spotlight animation. Effect number four is the
+[3:13] text match cut. This one is commonly used by documentary editors and it's great for highlighting important words
+[3:18] on screen. First, we need some documentary style screenshots about your topic. So, search your topic with Wikipedia on Google. For example, I
+[3:26] searched Cap Cut Wikipedia and I took a few screenshots showing the word Cap Cut in different text styles. Then, import
+[3:32] those images into your Cap Cut timeline. Scale them up and position the highlighted word in the center of the
+[3:39] screen. Next, add a text layer. Press the space bar a few times to create a blank rectangle. Scroll down. Enable the
+[3:45] background option and pick the second style. Choose a color for the highlight. I'm going with yellow. Now lower the
+[3:52] opacity just a bit so you can line it up with the word underneath and then center it. Adjust the screenshot so it fits
+[3:58] perfectly behind the text. Then move five frames forward using the right arrow key and cut the clip there. Add
+[4:04] your next image, scale it, and center it just like before. Repeat this for each image you have.
+[4:11] [Music] After that, bring the rectangle's opacity back to 100 and set its blend mode to multiply. If it feels too plain,
+[4:29] let's animate it. Go to the mask tab of the text layer and choose the split mask. Rotate it 90° and place it on the
+[4:36] left side of the text. Add a key frame there. Then go to the end of the clip
+[4:40] and move the mask to the right side of the text for a smooth reveal. Next, let's add sound. Go to the audio
+[4:45] section, open the sound effects tab, and search for tick. Add that ticking sound at each split point between the clips to
+[4:51] boost the rhythm. To finish it off, let's add a few effects. Add vignette, then hazy to blur the background slightly, and
+[5:01] chromatic quirk for a digital vibe. And finally, add wide angle for a cinematic look. After that, select all the clips,
+[5:09] make a compound clip, and finally add motion blur, setting it around 50. Wait a few seconds to process, and you're
+[5:17] done. You've just made a clean prolevel match cut effect. The fifth effect is the counting effect. Popular animation
+[5:24] often seen in After Effects edits. I'll show you two types of this effect. The first one is a customdigit scroll. Start
+[5:30] by creating a separate text layer for each digit in your number. For example, if you're using a three-digit number,
+[5:36] make three text layers. In each text layer, type the digits 0 to 9, pressing enter after each one so they appear on
+[5:43] separate lines. At the beginning of each layer, add a transform key frame and place zero at the center of the screen.
+[5:50] Then move a few frames forward and position your final digit at the center. Repeat this for each layer. Add
+[5:57] a transform key frame at the start. Center the zero. Go a few frames forward and center the last
+[6:08] digit. You can stagger the second key frame positions to create different scroll speeds for each digit. Once all
+[6:15] layers are animated, choose a clean font to improve the visual style. Then select all text layers and create a compound
+[6:23] clip. Head over to the mask tab. Add a rectangle mask to reveal just the digit area and set the feather to around
+[6:31] 30 for a smooth transition. Finally, apply motion blur, setting it to 30 for a sleek and professional scroll
+[6:38] animation. The second version is the timeline scroll effect, ideal for counting years, months, or even custom words. Start by creating a text layer
+[6:47] and listing your values vertically like months from January to December with each word on a new line. Choose a simple
+[6:55] font for clarity. At the beginning of the clip, add a transform key frame and place the first word in the center of
+[7:01] the screen. Then move about 2 seconds forward and bring the last word to the center. Once you've lined it up,
+[7:08] rightclick the layer and select show variable speed animation. Then adjust the y-axis graph to create a smooth
+[7:15] scroll. After that, right click again and create a compound clip. Go to the mask tab. Apply a rectangle mask to
+[7:21] isolate the visible text area and set the feather to around 20 for a soft edge. Finally, add motion blur to smooth
+[7:27] out the motion. And that's it. You've now created a clean animated counting effect right inside Cap Cut. The sixth
+[7:34] effect is the timer ring. A clean and professional way to display countdowns. Start by adding a text layer to your
+[7:40] timeline and type the letter O. Scale it up and change the font to something thinner and more rounded. I'm using the
+[7:47] Red Hat font. Adjust the size and place it in the center of the screen. Then change its color to
+[7:54] gray. Now duplicate the layer by pressing Ctrl C and Ctrl +V. On the duplicated layer, change the color to
+[8:02] something brighter. I'm choosing blue. Next, go to the animation section. Click on the out tab and choose the clockw
+[8:10] animation. Select both clips and extend them to match the duration of your countdown. I'm creating a 10-second
+[8:16] countdown. So, I'll extend both clips to the 10-second mark. Go back to the animation settings and increase the
+[8:23] animation length to the maximum. You'll see a smooth wipe effect, but it's moving in the wrong direction. To fix that, rightclick the
+[8:31] top layer. Create a compound clip and hit the reverse button. Now, it rotates the way we want.
+[8:38] Time to add the counting numbers. But instead of wasting time creating multiple text layers and manually typing
+[8:44] every number, here's a simple trick. Go to Chat GPT and ask it to create an SRT file for a 10-second countdown. Copy the
+[8:51] result, paste it into Notepad, and save it with an SRT extension. Then go to the caption tab in Cap Cut, and import your
+[8:58] saved SRT file. Finally, apply a digital style font to match the timer theme. And that's it. You've created a smooth and
+[9:07] stylish timer ring with automated countdown numbers. The seventh and final effect is the cinematic intro. Start by adding a text layer and
+[9:16] typing in your title or name. Choose a font that gives a professional vibe. I'm using the Red Hat font
+[9:22] here. You can customize the look further by adding color strokes and shadows, but in this case, I'm heading straight to
+[9:28] the effects tab. Apply the cinematic 3D effect. Once that's done, right click on the clip and create a compound clip.
+[9:35] Next, go to the mask tab and add a film strip mask. Rotate it to -5° and adjust
+[9:40] the mask size so it's not too wide or too narrow. Then, increase the feather to around 70 for a soft transition. Now,
+[9:48] add a mask key frame at the beginning and place the mask at the top left corner. Then, at the end, move the mask
+[9:54] to the bottom right corner. Switch to the basic tab and add a transform key frame at the beginning of
+[10:03] the clip. Scale it down to 80%. At the end of the clip, set the scale back to
+[10:08] 100% to create a subtle zoomin animation. Right click the clip again and make compound clip. Finally, apply a
+[10:16] glow effect. Set the glow to 15 and increase the size to the maximum. That's it. It works just as smoothly.
+[10:24] So, in the last 10 minutes, we explored seven amazing effects that can take your edits to a whole new level. Each one
+[10:30] adds a unique professional touch to your videos. Stay tuned with us because I'm here to help you become a true pro
+[10:36] editor using Cap Cut. Thanks for watching and see you in the next one. [Music]

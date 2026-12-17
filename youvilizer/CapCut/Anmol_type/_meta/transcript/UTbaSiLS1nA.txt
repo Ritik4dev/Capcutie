@@ -1,0 +1,12 @@
+# UTbaSiLS1nA
+Shine outline in capcut pc
+
+[0:00] This is how you can make border shine effect in cap cut PC and it is very simple. So let's jump on the cap cut.
+[0:05] Simply import your PNG and I'm just removing the background and after removing the background, duplicate the layer and select the first layer. Go to
+[0:11] adjust and drag the luma curve like this. Then go to video mask. Simply add mask. Go to the flame strip. Adjust it
+[0:17] according to the outline size like this. And add key frame at the first and go 3 to 4 second ahead and rotate it. After
+[0:23] rotating you can see here the key frame has been added automatically and simply click on the key frame show all preset.
+[0:29] Select linear. Here you can see the moving outlines in your PNG. And to make it shiny, click on the first layer
+[0:34] again. Jump on the key frame and increase the feather little bit. Copy this value. Go backward and first key
+[0:40] frame and paste this value here. And here you can see your cool outline shine is ready. So if you don't want to miss
+[0:45] this kind of tutorial then follow this page or subscribe this

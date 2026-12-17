@@ -1,0 +1,13 @@
+# ofbpsatr0Mc
+Create Counting Effect in Capcut
+
+[0:00] Most editors don't even know how to create this counting effect inside Caput. That's why I will tell you the
+[0:05] fastest and easiest way to do it. First, go and drop the text in the timeline and start writing the text one by one like a
+[0:11] Don't try to do this BS. Instead, go to the chat GPT [music] and paste this prompt. And right now, you can
+[0:17] customize these counting numbers accordingly. And then Chad GPT will give you the download link. Simply download it. Go to the cap cut, go to the text,
+[0:24] click on the local captions and drop that counting SRT file. and then drop the SRT file in the timeline and choose
+[0:30] the font and the color accordingly. And right now you can see our effect is slow. [music] So to fix it, simply
+[0:36] select all the text and make it compound clip and then go to the speed and then adjust the speed accordingly. And here
+[0:43] you go. And to make it more easy for you, I have created a folder in which I
+[0:47] included all the text number counting ready to use SRT files. So if you want that comment the word SRT and I will
+[0:53] send it to

@@ -1,0 +1,15 @@
+# DBtPJS0asY0
+Make Gradient BackGround in capcut Pc
+
+[0:00] Most people don't know how to make this kind of moving gradient background in CapCut PC. &gt;&gt; [music]
+[0:04] &gt;&gt; So, let me tell you how can you make this kind of a stuff in CapCut PC.
+[0:07] Simply go to the text, drop the text in the timeline, make it little longer. You can write any text here because we are
+[0:13] going to increase it over the screen. And after increasing the size over the screen, simply duplicate the layer, go
+[0:18] to the color section, choose the color, and make it compound clip. And go to video, select here add mask, [music]
+[0:23] select here circle, and set it here. And increase the feather little bit. And you can adjust it according to you. And
+[0:28] simply duplicate the layer, go to video, mask, move the mask here. And here you can see our gradient is almost ready.
+[0:33] [music] And we just need to animate it. So, click over the layer, go to video, go to mask, and here add keyframe. Go
+[0:38] backward in the timeline, move it like this. And here you can see keyframe is added automatically. Then click on the
+[0:43] keyframe, select easy in. And similarly, we need to do with second layer. Click it, go to the video, go to the mask, add
+[0:49] keyframe here, go little backward on the timeline, and move it like this. Then jump over [music] the keyframe, easy in.
+[0:55] And simply here you can see your moving gradient background is ready. And follow and subscribe for more tutorials.

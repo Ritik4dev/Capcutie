@@ -1,0 +1,30 @@
+# bDLg4FnoDjE
+Learn How to make Crazy Frames Edits
+
+[0:00] Let me ask you a question. Which one of these two frames are created by a new editor?
+[0:04] &gt;&gt; to generate $500 a day. &gt;&gt; If you are choosing this one, then you are right. Because in this frame, it's
+[0:09] just a PNG and a counting effect. But in this one, this is created by a pro editor. Because it feels like a premium
+[0:15] edit. So, let me tell you how you can turn this flat frame into a premium level editing. Let us dive into it. So,
+[0:21] first of all, we need to create a square shape. So, just go to the sticker, go to
+[0:26] the shapes. Select here a square shape and drop it to the timeline. Then increase the length and adjust the corners like this.
+[0:34] Then adjust the color and adjust the shape like this. Then drop the next shape layer and adjust it
+[0:41] like this. Then go to the fill and change the color to white. Then what you need to do, go to the stroke and set the
+[0:46] value of width to one. And I'm just reducing the opacity of fill a little bit. Then duplicate the shape layer and
+[0:54] rotate it something like this. And you can adjust it accordingly. I'm just reducing the opacity. Then what you need
+[0:59] to do, simply drag and drop the money PNG in the timeline and adjust it accordingly, something like this. So,
+[1:04] right now it's time to animate our PNGs. So, go to the transform and add a keyframe over the PNG and as well as on
+[1:10] the shape. And go backward in the timeline and reduce the scale and choose the preset curve quad out. And it's
+[1:16] looking something like this. And right now I'm just adjusting the lines. Then what you need to do, simply duplicate
+[1:21] the shape layer. And I'm just going to decrease the size of this rectangle line because we need to put here money text,
+[1:27] something like this. And what you need to do, go to the local caption and I have already imported here money text
+[1:32] SRT file. So, simply drag and drop it into the timeline. And I'm just changing the font. And let me adjust the text.
+[1:38] And select the all text and create compound clip. And let me adjust the positioning of the text. And it's
+[1:43] looking like this. What if you could generate 500 &gt;&gt; Right now, what you need to do, simply
+[1:47] duplicate this money PNG and adjust it over here. And then again duplicate the money PNG and position it
+[1:57] at the right bottom corner. And right now, what we need to do simply add the key frame on the transform in these two
+[2:02] mini PNGs. Something like this. Then go backward in the timeline and change the position to animate it.
+[2:10] And select the key frame graph for it out. And it's looking so cool. And I'm just placing these two PNGs under the
+[2:16] shapes because we need to add motion blur effect into it. And right now, just drop the motion blur effect.
+[2:22] And you can copy these values. Then drop rotation blur effect. And you can also copy the value of this
+[2:28] effect. What if you could generate $500 a day from just one And here you go. And comment me the word tutorial if you want
+[2:34] more tutorial like this. Thank you.

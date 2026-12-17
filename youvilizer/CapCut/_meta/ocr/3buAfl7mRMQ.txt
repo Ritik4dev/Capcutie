@@ -1,0 +1,13 @@
+3buAfl7mRMQ | Car number plates cut effects | 32s
+ 0.0  0.5x | Muteclip | Alclipper | Cover | audio | Stickers | Split | Animations Duplicate | Delete
+ 3.6  lip
+ 7.2  3.9S | Speed | Crop | Duplicate Replace | Overlay | Adjust
+ 8.4  +Addending | Addoverlay | Volume | Splice | Ani
+10.8  WB39H1917 | 3.9s0.5x
+15.6  GUC | Addend | Autoremoval | Custom | Chromakey | Change BG | removal
+18.0  Customremoval | Quickbrush | Brush | Quickerase | Erase | Stroke | Size | Reset
+19.2  KB39H 1917 | Applying customremoval...x
+20.4  Blur | Cancel | Blur | Halo Blur | RadialBlur2 | GalaxyBlur | Blur | ChromeBlur | SquareBlur | DynamicBlur
+21.6  Radial Blur2
+24.0  Videoeffects | Bodyeffects | Style | Aleffects
+25.2  0.5xBlur

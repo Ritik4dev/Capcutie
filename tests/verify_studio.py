@@ -26,8 +26,10 @@ from PIL import Image
 import pycapcut as cc
 
 import capcut_catalog as cat
+import capcut_automator as auto_eng
 import capcut_draft_ops as ops
 import capcut_studio_dock as dock_mod
+import capcut_tutorials as tutorials
 import naifu_zoom_port as nzp
 import sfx_planner as sfxp
 import visual_widgets as vw
@@ -96,6 +98,31 @@ def test_core_engines(tmp: Path) -> None:
     kf = nzp.build_capcut_curved_kf_list("KFTypeScaleX", [(0, 1.0), (250_000, 1.15), (750_000, 1.0)], "Ease In-Out")
     assert kf["property_type"] == "KFTypeScaleX" and len(kf["keyframe_list"]) == 3
     assert len(cat.list_all_free_scene_effects()) > 100
+    tutorial_catalog = tutorials.list_tutorials()
+    tutorial_ids = {item["id"] for item in tutorial_catalog}
+    assert {"punch-in-emphasis", "soft-grain-film", "circle-spotlight"} <= tutorial_ids
+    youvilizer_guides = [item for item in tutorial_catalog if item["id"].startswith("youvilizer:")]
+    assert len(youvilizer_guides) >= 141
+    assert len({item["id"] for item in youvilizer_guides}) == len(youvilizer_guides)
+    yv_mask_id = "youvilizer:iPjhEfa5rXY-mask-editing-basics"
+    assert tutorials.get_tutorial(yv_mask_id)["status"] == "partial"
+    yv_slow_id = "youvilizer:tDVyUFOvyAE-cinematic-06x-vibes"
+    yv_fast_id = "youvilizer:yqjYDmU8dQw-mini-vlog-tutorial"
+    assert tutorials.get_tutorial(yv_slow_id)["status"] == "partial"
+    assert tutorials.get_tutorial(yv_fast_id)["status"] == "partial"
+    assert tutorials.build_tutorial_recipe(yv_slow_id, start_sec=0.0, duration_sec=2.0)[0]["speed"] == 0.6
+    assert tutorials.build_tutorial_recipe(yv_fast_id, start_sec=0.0, duration_sec=2.0)[0]["speed"] == 2.0
+    yv_reference_id = "youvilizer:nTPS86NnKz0-reverse-editing-effect"
+    assert tutorials.get_tutorial(yv_reference_id)["status"] == "reference-only"
+    try:
+        tutorials.build_tutorial_recipe(yv_reference_id, start_sec=0.0, duration_sec=2.0)
+    except ValueError as exc:
+        assert "reference-only" in str(exc)
+    else:
+        raise AssertionError("A reference-only Youvilizer tutorial unexpectedly got an apply recipe.")
+    punch = tutorials.build_tutorial_recipe("punch-in-emphasis", start_sec=1.0, duration_sec=5.0)
+    assert punch[0]["action"] == "zoom"
+    assert 1.0 <= punch[0]["moments"][0]["start"] < punch[0]["moments"][0]["end"] <= 6.0
     print("[PASS] sfx_planner + naifu_zoom_port + capcut_catalog")
 
 
@@ -123,6 +150,120 @@ def test_draft_mirror_and_card_fx(tmp: Path) -> None:
     # CapCut 9.9 mirror draft + editable 3D photo/text tracks + undo/redo
     draft = tmp / "TestDraft"
     _make_temp_draft(draft, vid)
+
+    # Tutorial previews render from the source draft without mutating its CapCut JSON.
+    tutorial_draft = tmp / "TutorialDraft"
+    _make_temp_draft(tutorial_draft, vid)
+    tutorial_recipe = tutorials.build_tutorial_recipe("soft-grain-film", start_sec=0.25, duration_sec=1.8)
+    tutorial_json = tutorial_draft / "draft_content.json"
+    before_preview = tutorial_json.read_bytes()
+    tutorial_preview, tutorial_audio, tutorial_note = tutorials.preview_automation_recipe(
+        tutorial_draft,
+        tutorial_recipe,
+        start_sec=0.25,
+        duration_sec=1.8,
+    )
+    assert tutorial_preview.exists() and tutorial_audio.exists()
+    assert "Approximate" in tutorial_note
+    assert tutorial_json.read_bytes() == before_preview
+
+    tutorial_result = auto_eng.execute_automation_recipe(tutorial_draft, tutorial_recipe)
+    assert tutorial_result["ok"] and tutorial_result["completed_steps"] == 1
+    tutorial_data = json.loads(tutorial_json.read_text(encoding="utf-8"))
+    assert any(track.get("name", "").startswith("studio_filters") for track in tutorial_data["tracks"])
+
+    zoom_draft = tmp / "ZoomTutorialDraft"
+    _make_temp_draft(zoom_draft, vid)
+    zoom_recipe = tutorials.build_tutorial_recipe("punch-in-emphasis", start_sec=0.25, duration_sec=1.8)
+    zoom_json = zoom_draft / "draft_content.json"
+    before_zoom_preview = zoom_json.read_bytes()
+    zoom_preview, _, _ = tutorials.preview_automation_recipe(
+        zoom_draft,
+        zoom_recipe,
+        start_sec=0.25,
+        duration_sec=1.8,
+    )
+    assert zoom_preview.exists() and zoom_json.read_bytes() == before_zoom_preview
+    zoom_result = auto_eng.execute_automation_recipe(zoom_draft, zoom_recipe)
+    assert zoom_result["ok"]
+    zoom_data = json.loads(zoom_json.read_text(encoding="utf-8"))
+    assert zoom_data["tracks"][0]["segments"][0].get("common_keyframes")
+
+    mask_draft = tmp / "MaskTutorialDraft"
+    _make_temp_draft(mask_draft, vid)
+    mask_recipe = tutorials.build_tutorial_recipe("circle-spotlight", start_sec=0.25, duration_sec=1.8)
+    mask_json = mask_draft / "draft_content.json"
+    before_mask_preview = mask_json.read_bytes()
+    mask_preview, _, _ = tutorials.preview_automation_recipe(
+        mask_draft,
+        mask_recipe,
+        start_sec=0.25,
+        duration_sec=1.8,
+    )
+    assert mask_preview.exists() and mask_json.read_bytes() == before_mask_preview
+    mask_result = auto_eng.execute_automation_recipe(mask_draft, mask_recipe)
+    assert mask_result["ok"]
+    mask_data = json.loads(mask_json.read_text(encoding="utf-8"))
+    assert mask_data["tracks"][0]["segments"][0].get("extra_material_refs")
+
+    yv_mask_draft = tmp / "YouvilizerMaskTutorialDraft"
+    _make_temp_draft(yv_mask_draft, vid)
+    yv_mask_recipe = tutorials.build_tutorial_recipe(
+        "youvilizer:iPjhEfa5rXY-mask-editing-basics",
+        start_sec=0.25,
+        duration_sec=1.8,
+    )
+    yv_mask_json = yv_mask_draft / "draft_content.json"
+    before_yv_mask_preview = yv_mask_json.read_bytes()
+    yv_mask_preview, _, yv_mask_note = tutorials.preview_automation_recipe(
+        yv_mask_draft,
+        yv_mask_recipe,
+        start_sec=0.25,
+        duration_sec=1.8,
+    )
+    assert yv_mask_preview.exists() and "Partial tutorial execution" in yv_mask_note
+    assert yv_mask_json.read_bytes() == before_yv_mask_preview
+    yv_mask_result = auto_eng.execute_automation_recipe(yv_mask_draft, yv_mask_recipe)
+    assert yv_mask_result["ok"] and yv_mask_result["completed_steps"] == 1
+    yv_mask_data = json.loads(yv_mask_json.read_text(encoding="utf-8"))
+    assert yv_mask_data["tracks"][0]["segments"][0].get("extra_material_refs")
+
+    for guide_id, expected_speed in (
+        ("youvilizer:tDVyUFOvyAE-cinematic-06x-vibes", 0.6),
+        ("youvilizer:yqjYDmU8dQw-mini-vlog-tutorial", 2.0),
+    ):
+        speed_draft = tmp / ("YouvilizerSpeed" + str(expected_speed))
+        _make_temp_draft(speed_draft, vid)
+        speed_recipe = tutorials.build_tutorial_recipe(guide_id, start_sec=0.25, duration_sec=1.8)
+        speed_json = speed_draft / "draft_content.json"
+        before_speed_preview = speed_json.read_bytes()
+        speed_preview, _, speed_note = tutorials.preview_automation_recipe(
+            speed_draft,
+            speed_recipe,
+            start_sec=0.25,
+            duration_sec=1.8,
+        )
+        assert speed_preview.exists() and "Partial tutorial execution" in speed_note
+        assert speed_json.read_bytes() == before_speed_preview
+        speed_result = auto_eng.execute_automation_recipe(speed_draft, speed_recipe)
+        assert speed_result["ok"] and speed_result["completed_steps"] == 1
+        speed_data = json.loads(speed_json.read_text(encoding="utf-8"))
+        assert speed_data["tracks"][0]["segments"][0]["speed"] == expected_speed
+
+    before_unsupported_preview = tutorial_json.read_bytes()
+    try:
+        tutorials.preview_automation_recipe(
+            tutorial_draft,
+            [{"action": "apply_captions"}],
+            start_sec=0.25,
+            duration_sec=1.8,
+        )
+    except ValueError as exc:
+        assert "No draft changes were made" in str(exc)
+    else:
+        raise AssertionError("Unsupported tutorial action unexpectedly produced a proxy preview.")
+    assert tutorial_json.read_bytes() == before_unsupported_preview
+
     plan_3d = {"fx": "orbit", "start": 0.4, "end": 2.8, "cards": photos, "delivery": "capcut_layers", "behind_person": True}
     ops.apply_claude_effects_to_draft(draft, [plan_3d], output_width=360, editable_layers=True)
 
@@ -177,10 +318,21 @@ def test_gui_and_preset_parity(tmp: Path) -> None:
     gathered_keys = set(win._gather_preset_config().keys())
     starter_keys = set(ops.STARTER_PRESETS["Talking Head Viral"].keys())
     assert gathered_keys == starter_keys, f"Preset key drift: {gathered_keys ^ starter_keys}"
+    assert win.tutorial_combo.count() >= 45
+    win.tutorial_runnable_only_chk.setChecked(False)
+    assert win.tutorial_combo.count() == len(tutorials.list_tutorials())
+    win.tutorial_runnable_only_chk.setChecked(True)
+    assert not win.tutorial_apply_btn.isEnabled()
+
+    assert not win.fx_fast_apply.isChecked()
+    assert win.cap_font_pair_combo.count() == 12
+    assert win.cap_edit_kit_combo.count() >= 10
+    win._apply_selected_font_pair()
 
     win.fx_combo.setCurrentIndex(win.fx_combo.findData("orbit"))
     assert not win.fx_card_panel.isHidden()
     win.fx_photo_deck.set_cards(photos)
+    win.fx_card_ratio_combo.setCurrentIndex(1)  # 1:1 custom ratio must NOT force baked
     item = win._build_fx_item_from_ui()
     assert len(item["cards"]) == 2 and item["delivery"] == "capcut_layers"
     win.fx_combo.setCurrentIndex(win.fx_combo.findData("spotlight"))

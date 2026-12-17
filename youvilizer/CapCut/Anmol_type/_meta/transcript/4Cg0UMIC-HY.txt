@@ -1,0 +1,118 @@
+# 4Cg0UMIC-HY
+Created 3 Crazy Animation using Capcut with in just 13min! ( Full Tutorial )
+
+[0:00] Probably you have seen all these crazy animations. &gt;&gt; [music] &gt;&gt; And I know you like all these,
+[0:07] especially this one glassy effect animation. Now, you might be doubting and thinking, "Does it even possible to
+[0:12] create all these crazy animations using CapCut?" Then the answer is yes. All these animations you are looking at are
+[0:19] created using CapCut. And in this video, I will walk you through all the thing that takes to create these amazing
+[0:25] animations and tell you the full process step by step. So, watch this video carefully because after learning this
+[0:31] last one animation, your reaction will be like this. &gt;&gt; [music] &gt;&gt; My name is Anmol Anuragi and in this
+[0:39] channel, I share the best editing tips and trick and tutorials that I have learned from working with hundreds of
+[0:45] clients within last 2 years. Now, if you are new in this channel, then I don't need to tell you what you need to do.
+[0:50] Just subscribe. Also, like the video. So, let's dive in the first animation without wasting more time. So, first
+[0:55] animation is one of my most viral video secret, a smooth match cut effect animation. Probably you have seen these kind of a
+[1:03] smooth transitions inside my videos. And this cool effect that you are watching right now called match cut. And today
+[1:09] I'm going to show you how you can create amazing match cut effect inside CapCut. So, just go over your CapCut and drag
+[1:15] and drop your PNG. If you don't have access to these PNGs, then just go over the description and click to the first
+[1:21] link. And after downloading all the PNGs, just drag and drop this one PNG at the timeline. And then go to the remove
+[1:27] background and click on the auto removal. And I'm just resizing it right now. And then drag and drop second PNG.
+[1:33] And again, I am just resizing it. After that, select both of these PNGs and I'm going to place them over here. And what
+[1:40] we are going to do right now, we are going to add a key frame in the first
+[1:43] PNG and in the second PNG. And then go ahead and select both of these PNGs and move them like over here. And here you
+[1:51] can see our PNGs are moving like this. So, what we need to do right now, just right click on it, click on full reset.
+[1:58] And whenever it comes to creating a match cut, then we have to use one of these four key frames. Ease, quad ease,
+[2:04] cubic ease, or circular ease. So, right now I'm going to use cubic ease. It's kind of slow at the starting and then it
+[2:11] gets faster. Same I'm going to do same with the second PNG. And right now what you need to do just
+[2:17] right click on your PNG and make it compound clip. And do same with the second PNG. There is not any changes
+[2:22] right now. So, what we are going to do right now, we need to add a cut in these
+[2:26] compound clips where the speed of the PNGs are increasing. Right over here. I'm going to I'm going to click on
+[2:32] delete right, then select on the second PNG and click delete left. And just drag and drop it over here. And now
+[2:39] here you can see our a smooth match cut. First here you can see our simple coffee PNG, then it's converting into Starbucks
+[2:47] instantly because the key frames of these compound clips are almost the same. So, this is how we can create
+[2:53] smooth match cut. Right? Now what we are going to do just go over the sticker and we are going to add some cool background
+[3:00] here. So, I just added the background here and you can see right now it's looking way better. So, this is how you
+[3:06] can create simple and effective match cut. And I don't know why a lot of people don't use this amazing match cut
+[3:11] which really looks cool and gives animation a very amazing look. So, your first animation is completed where I
+[3:17] decoded one of my editing secret for which is why people like my edits so much. Start using match cut animations.
+[3:24] So, let's dive into the second one where I will be showing you exactly how you can create this amazing text animation.
+[3:29] So, first thing what you need to do is just go over the sticker and drag and drop a simple background cuz first we
+[3:35] are going to add some gradient into it. Just go over the color and go over the gradient. And now I'm going to turn it
+[3:41] black and click over the second and I'm going to turn it completely black and then I'm going to click over the first
+[3:47] and I'm going to go over the rotation and and rotate it to 40 degrees something. -33° and now just choose your color. For
+[3:56] example, I'm going to choose this very color here right now or maybe this one. This is better. And now we need our
+[4:03] numbers. So in order to create that number counting effect, we have to use cloud in order to generate SRT files.
+[4:10] And if you are someone who is thinking that you can add text one by one by cutting like this, then don't try to do
+[4:16] that way because it's going to waste so much time. So the smart way is to just go over the cloud and type this prompt.
+[4:24] Generate an SRT file from $0 to $500 with a gap of 0.1 second. So after downloading, what you need to do, just
+[4:32] drag and drop it directly to the timeline again. But here you can see there are a lot of text there. It's
+[4:38] crossing over 4 minutes. So what we are going to do right now, first what you need to do, just select one caption,
+[4:44] place it where you want to place and I'm going to adjust it and I'm going to change the font. I'm going to select
+[4:51] this one font for it. Right now what you need to do, just select all these text and right click on it and create
+[4:58] compound clip. And after that, just go over the speed section and you can increase the speed of it, so it will get
+[5:04] shorter and it will start moving faster. I'm going to make it better. So just go over the sticker and drag and drop the
+[5:12] shape. Just make it round like that and adjust it. And I'm going to turn the stroke, change
+[5:18] the color of a stroke to white and reduce the weight like this. So it will be looking like this.
+[5:26] I'm going to increase the size of this shape and place it over here. And right now I'm going to download a money PNG.
+[5:34] Like this one. This is better. Right click on it and I'm going to save it and just drag and drop it directly over the
+[5:41] timeline. And now just go over the remove background and hit auto removal and I'm going to adjust it over here and
+[5:47] again go to the sticker and drag and drop the shape and I'm going to delete it and now just resize it over here.
+[5:56] Turn it the color to white and turn on the radius so it will be looking like this. We can make it better right now.
+[6:04] Just go over it and turn it. So right now I just wanted to add the glow effect into this text. Just
+[6:13] search the glow effect but right now here you can see the glow to effect is not available. So what we can do right
+[6:20] now, just search for blur. And now what you need to do, select all these PNGs and text and make it compound
+[6:29] clip and just left this background, right? You don't need to include this background into this compound clip. And
+[6:36] now just duplicate the first compound clip and go over the effect section and drag and drop the blur into the first
+[6:42] compound clip. Now here you can see the glow and you can adjust it according to you and you can adjust the opacity of it
+[6:49] so it will be looking lowish. And now what you need to do, just select both of these compound clip and create one
+[6:55] single compound clip and go over the transform and go back and animate them like this. Right click on it, click on
+[7:02] show all preset and select cubic out for smoother animation. So it will be looking like this, right? And if you
+[7:08] want to make it a smoother then you can adjust these key frames so it will make it a smoother. This is how you can
+[7:13] create this number counting effect inside CapCut. So now second one is also completed and this is the time to dive
+[7:19] in the last one which is glassy effect animation. So in order to do that, first of all what you need to do, just go over
+[7:25] the sticker and drag and drop this background shape and adjust it like this. And now just go over the color and
+[7:32] click over the gradient. And now what we are going to do, click over the first point and make it completely black and
+[7:38] just click over the second point and I'm going to select this one color. And if you want this same color, then here you
+[7:44] can see the color code, which is 21BF82, right? And I'm going to make it little darker. And again, I'm going to go over
+[7:53] here, and I'm going to make it little darker. And right now, what do you need to do? Just go over the rotation and
+[7:59] rotate it like this. I'm going to adjust it like this. So, now what we are going to do, just drag
+[8:06] and drop the another shape layer and adjust it like this. And round the corners of the shape. And now, what you
+[8:14] need to do, in the first image, you need to keep the fill. So, I'm going to reduce the opacity of fill at first. So,
+[8:21] this is the opacity, and I'm going to duplicate it by holding alt and cursor. In the second layer of shape, you need
+[8:28] to turn off the fill, and you need to turn on the stroke. And I'm going to and
+[8:32] keep it to one, right? So, it will be looking like this. So, right now, what you need to do? Just click over the
+[8:37] stroke shape layer and create compound And now, go to the mask, click on the add mask, and select here film strip.
+[8:44] And now, you need to adjust it like this. After adjusting, just turn on the feather. Just add a little feather, so
+[8:51] it will be looking way better, like this. So, it's looking better. And now, what you need to do? Just duplicate this
+[8:56] one shape layer, and right now, turn it completely white. And again, right click on it and create compound clip. And I
+[9:03] just wanted to increase the opacity of it. So, this is completely white. And again, go to the mask and select your
+[9:09] mask, click on the film strip. And now, you need to adjust it like this. And we need to invert this mask. I'm
+[9:17] just reversing the mask, so it will be looking like this. And just go over the opacity and reduce the opacity of it,
+[9:23] and click on the first one. And turn it little black. And reduce the opacity of it as well.
+[9:31] So, this is kind of looking like glassy effect right now. And to To it more better, what you can do right now is
+[9:38] just go over this color and let's check how it's looking. So right now it's looking better, but it's not completely
+[9:44] perfect. Right now it's looking better, but it's not completely perfect. So what we are going to do, we are going to turn
+[9:50] it so it might be looking good. So right now it's looking better. So it's looking like glassy effect. And now we need to
+[9:56] animate the stroke as well. So just go over the mask again and add a key frame to the mask at first and go over here
+[10:04] and add a rotation little bit like this. So it will be looking like this. It's looking cool effect. And what you
+[10:13] need to do right now, we need to place a text over here. And select a good font like this one.
+[10:23] I'm going to make it like this and reduce the line space between them. Or I'm going to select some better font
+[10:31] right now like this one. This one is also good. We can use it right now. So I'm going to adjust it like this. Add a
+[10:38] keyframe into the transform and go backward and adjust it over here. Right click on it and click on show all preset
+[10:46] and choose cubic out. And I'm going to adjust it over here so it will be looking smoother. And now what you need
+[10:52] to do, just go over the animation and here you need to choose like blur fade in. This one is better. Here you need to
+[10:58] choose the blur fade in. And right now just create compound clip of it and go to the video, go to the mask and add
+[11:05] mask and adjust it like this like over here and add a little bit feather so it will be looking like this. And now what
+[11:12] you need to do, just select all these layers and right click on it and click create compound clip and make sure that
+[11:18] your background must be separate from all these layers. And now what you need to do, just again go over the transform
+[11:25] and go backward and I'm going to drag here. Go to the animation and choose fade in. And it's not looking as smooth
+[11:32] as right now. So right click on it and click on solid preset. And we want to make it more smoother
+[11:39] right now. So, I'm going to adjust the key frames. And it's looking smoother. Again, duplicate it. And go to the
+[11:46] effects. And again, drag and drop blur into the first one. And we are going to adjust it. And again, click over here and we
+[11:55] are going to adjust the opacity as well. And I'm going to keep it like this. So, it's looking much better right now.
+[12:05] So, this is how you can create this premium and one thing I just wanted to do inside this one is that that if you
+[12:11] want to animate this one as well, then you can do this. Right? I just wanted to animate it.
+[12:20] For example, like this. I just wanted to keep it moving. So, you can make it look like this.
+[12:29] So, this is our final glassy effect output, which is looking amazing. So, finally, you learned all these three
+[12:35] crazy animations. And now the next step that you need to take is practice all these animations on your own. Just play
+[12:41] this video again and see everything how I created and how I did it. And once you're done creating all these
+[12:47] animations, then tag me on Instagram and I will rate your edits there. Thanks. My name is Anmol Tyagi. Bye-bye. Enjoy.

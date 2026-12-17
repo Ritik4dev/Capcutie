@@ -143,6 +143,8 @@ def track_subject_anchors(
     segments: list[dict[str, Any]],
     *,
     sample_fps: float = 6.0,
+    time_window: tuple[float, float] | None = None,
+    time_windows: list[tuple[float, float]] | None = None,
 ) -> list[SubjectAnchorSample]:
     """Sample speaker head, eyes, mouth, and hand-gesture coordinates along active timeline."""
     cap = cv2.VideoCapture(str(media_path))
@@ -188,8 +190,39 @@ def track_subject_anchors(
     last_good = (0.0, 0.42, 0.0, 0.0, 0.15, 0.25, -0.35, 0.0, -0.15)
 
     try:
-        t_tl = 0.0
-        while t_tl <= total_tl + 1e-4:
+        requested_windows = list(time_windows or ([time_window] if time_window else [(0.0, total_tl)]))
+        clipped_windows = sorted(
+            (max(0.0, float(start)), min(total_tl, float(end)))
+            for start, end in requested_windows
+            if float(end) > float(start)
+        )
+        windows: list[tuple[float, float]] = []
+        for start, end in clipped_windows:
+            if end <= start:
+                continue
+            if windows and start <= windows[-1][1] + dt:
+                windows[-1] = (windows[-1][0], max(windows[-1][1], end))
+            else:
+                windows.append((start, end))
+        if not windows:
+            return []
+        window_end = windows[-1][1]
+        t_tl = math.ceil(windows[0][0] / dt) * dt
+        while t_tl <= window_end + 1e-4:
+            in_window = False
+            for next_start, next_end in windows:
+                if t_tl < next_start:
+                    t_tl = math.ceil(next_start / dt) * dt
+                    prev_small_gray = None
+                    break
+                if next_start <= t_tl <= next_end + 1e-4:
+                    in_window = True
+                    break
+            else:
+                break
+            if not in_window:
+                continue
+
             t_src = t_tl
             for s0, s1, tl0, spd in intervals:
                 tl1 = tl0 + (s1 - s0) / spd
@@ -695,3 +728,127 @@ def render_subject_cutout_overlay(
             raise RuntimeError(f"FFmpeg cutout encode failed:\n{err}")
 
     return out_mov_path, round(total_tl_dur, 3)
+
+
+def track_object_roi(
+    video_path: Path,
+    segments: list[dict[str, Any]],
+    *,
+    start_sec: float = 0.0,
+    end_sec: float | None = None,
+    init_norm_xy: tuple[float, float] = (0.0, 0.0),
+    box_half_norm: float = 0.14,
+    sample_fps: float = 8.0,
+) -> list[tuple[float, float, float]]:
+    """Track an arbitrary non-person object ROI across [start_sec, end_sec] in CapCut normalized coords."""
+    import frame_server as fserv
+
+    src = Path(video_path)
+    if not src.exists():
+        raise FileNotFoundError(f"Video not found for ROI tracking: {src}")
+
+    srv = fserv.FrameServer(src, max_cache_frames=60)
+    try:
+        tl_total = max(0.3, float(srv.duration_sec))
+        if segments:
+            last_tr = segments[-1].get("target_timerange") or {}
+            tl_total = max(tl_total, (int(last_tr.get("start", 0)) + int(last_tr.get("duration", 0))) / 1_000_000.0)
+        s0 = max(0.0, float(start_sec))
+        e0 = min(tl_total, float(end_sec if end_sec is not None else min(tl_total, s0 + 4.0)))
+        if e0 <= s0 + 0.08:
+            return [(s0, float(init_norm_xy[0]), float(init_norm_xy[1]))]
+
+        def _tl_to_src(t_tl: float) -> float:
+            for seg in segments or []:
+                tr = seg.get("target_timerange") or {}
+                sr = seg.get("source_timerange") or tr
+                tl0 = int(tr.get("start", 0)) / 1_000_000.0
+                tdur = int(tr.get("duration", 0)) / 1_000_000.0
+                if tl0 <= t_tl <= tl0 + tdur + 1e-4:
+                    sdur = int(sr.get("duration", 0)) / 1_000_000.0
+                    ss = int(sr.get("start", 0)) / 1_000_000.0
+                    spd = (sdur / tdur) if tdur > 0 else 1.0
+                    return max(0.0, ss + (t_tl - tl0) * spd)
+            return t_tl
+
+        f0_rgb, _ = srv.get_frame(_tl_to_src(s0))
+        fh, fw = f0_rgb.shape[:2]
+        cx_px = ((float(init_norm_xy[0]) + 1.0) * 0.5) * fw
+        cy_px = ((1.0 - float(init_norm_xy[1])) * 0.5) * fh
+        bw = max(24, int(round(fw * float(box_half_norm) * 2.0)))
+        bh = max(24, int(round(fh * float(box_half_norm) * 2.0)))
+        bx = max(0, min(fw - bw, int(round(cx_px - bw * 0.5))))
+        by = max(0, min(fh - bh, int(round(cy_px - bh * 0.5))))
+        bbox = (bx, by, bw, bh)
+
+        bgr0 = cv2.cvtColor(f0_rgb, cv2.COLOR_RGB2BGR)
+        tracker = cv2.TrackerCSRT_create() if hasattr(cv2, "TrackerCSRT_create") else None
+        ok_init = False
+        if tracker is not None:
+            try:
+                tracker.init(bgr0, bbox)
+                ok_init = True
+            except Exception:
+                tracker = None
+                ok_init = False
+        tmpl = bgr0[by : by + bh, bx : bx + bw].copy()
+
+        dt = 1.0 / max(2.0, min(15.0, float(sample_fps)))
+        n_steps = max(2, int(round((e0 - s0) / dt)) + 1)
+        raw_pts: list[tuple[float, float, float]] = []
+        for k in range(n_steps):
+            tk = min(e0, s0 + k * dt)
+            rgb_k, _ = srv.get_frame(_tl_to_src(tk))
+            bgr_k = cv2.cvtColor(rgb_k, cv2.COLOR_RGB2BGR)
+            cur_box = bbox
+            if tracker is not None and ok_init and k > 0:
+                ok_u, ubox = tracker.update(bgr_k)
+                if ok_u:
+                    cur_box = tuple(int(round(v)) for v in ubox)  # type: ignore[assignment]
+            elif k > 0 and tmpl.size > 0:
+                res = cv2.matchTemplate(bgr_k, tmpl, cv2.TM_CCOEFF_NORMED)
+                _, _mx, _, max_loc = cv2.minMaxLoc(res)
+                cur_box = (max_loc[0], max_loc[1], bw, bh)
+            rcx = (cur_box[0] + cur_box[2] * 0.5) / max(1.0, float(fw))
+            rcy = (cur_box[1] + cur_box[3] * 0.5) / max(1.0, float(fh))
+            nx = max(-0.98, min(0.98, rcx * 2.0 - 1.0))
+            ny = max(-0.98, min(0.98, 1.0 - rcy * 2.0))
+            raw_pts.append((round(tk, 3), round(nx, 4), round(ny, 4)))
+
+        # Light 3-tap temporal smoothing
+        out: list[tuple[float, float, float]] = []
+        for i, (tk, nx, ny) in enumerate(raw_pts):
+            w_pts = raw_pts[max(0, i - 1) : min(len(raw_pts), i + 2)]
+            sx = sum(p[1] for p in w_pts) / len(w_pts)
+            sy = sum(p[2] for p in w_pts) / len(w_pts)
+            out.append((tk, round(sx, 4), round(sy, 4)))
+        return out
+    finally:
+        srv.close()
+
+
+def build_roi_follow_kfs(
+    points: list[tuple[float, float, float]],
+    seg_start_sec: float,
+    dur_us: int,
+    *,
+    offset_x: float = 0.0,
+    offset_y: float = 0.0,
+) -> list[dict[str, Any]]:
+    """Convert tracked (t_sec, norm_x, norm_y) ROI samples into curved CapCut PosX/PosY keyframes."""
+    if not points:
+        return []
+    px_pts: list[tuple[int, float]] = []
+    py_pts: list[tuple[int, float]] = []
+    for tk, nx, ny in points:
+        off_us = max(0, min(dur_us, int(round((float(tk) - float(seg_start_sec)) * 1_000_000))))
+        if px_pts and off_us <= px_pts[-1][0]:
+            continue
+        px_pts.append((off_us, round(max(-0.98, min(0.98, float(nx) + float(offset_x))), 4)))
+        py_pts.append((off_us, round(max(-0.98, min(0.98, float(ny) + float(offset_y))), 4)))
+    if len(px_pts) < 2:
+        return []
+    return [
+        build_capcut_curved_kf_list("KFTypePositionX", px_pts, "Ease In-Out"),
+        build_capcut_curved_kf_list("KFTypePositionY", py_pts, "Ease In-Out"),
+    ]

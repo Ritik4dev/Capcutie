@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import time
 import uuid
+import zipfile
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -56,6 +57,8 @@ from body_tracker import (
     track_subject_anchors,
 )
 from sfx_planner import DEFAULT_SFX_MAP, SFXKitIndex, TONE_PROFILES, db_to_linear, plan_sfx_cues
+from effect_motion import fan_build_curve, temporal_progress
+from effect_native_routes import resolve_native_approximate_fx_route
 
 ROOT = Path(__file__).resolve().parent
 VENV_PY = ROOT / ".venv" / "Scripts" / "python.exe"
@@ -71,6 +74,7 @@ CAPCUT_DRAFTS_DIR = (
     / "Projects"
     / "com.lveditor.draft"
 )
+COFFEE_LOCAL_DRAFTS_DIR = ROOT / "projects"
 CAPCUT_EXE = Path(os.environ.get("LOCALAPPDATA", "")) / "CapCut" / "Apps" / "CapCut.exe"
 
 
@@ -353,8 +357,10 @@ def run_with_safe_capcut_reload(
     edit_fn,
     *,
     auto_reload: bool = True,
+    progress_cb: Any = None,
 ):
     """Run an edit safely: never overwrite a live editor timeline; bounce to Home, edit, and reopen."""
+    total_started = time.perf_counter()
     cap_running = is_capcut_running()
     was_locked = (draft_dir / ".locked").exists() and cap_running
     ui_status = "none"
@@ -368,7 +374,12 @@ def run_with_safe_capcut_reload(
 
     should_bounce = was_locked or (cap_running and ui_status == "edit" and auto_reload)
     if should_bounce:
+        reload_started = time.perf_counter()
+        if progress_cb:
+            progress_cb("Timing: returning CapCut to Home before the safe draft edit...")
         ok = switch_capcut_to_home(draft_dir)
+        if progress_cb:
+            progress_cb(f"Timing: CapCut Home switch {time.perf_counter() - reload_started:.2f}s")
         if was_locked and (not ok or is_draft_locked(draft_dir)):
             raise RuntimeError(
                 f"Draft '{draft_dir.name}' is currently open/locked in CapCut and could not return to Home. "
@@ -387,7 +398,14 @@ def run_with_safe_capcut_reload(
         except Exception:
             on_home = False
         if was_locked or should_bounce or on_home:
+            reopen_started = time.perf_counter()
+            if progress_cb:
+                progress_cb("Timing: reopening the updated CapCut draft...")
             open_draft_in_capcut(draft_dir.name, draft_dir=draft_dir)
+            if progress_cb:
+                progress_cb(f"Timing: CapCut reopen {time.perf_counter() - reopen_started:.2f}s")
+    if progress_cb:
+        progress_cb(f"Timing: safe edit + reload total {time.perf_counter() - total_started:.2f}s")
     return result
 
 
@@ -435,31 +453,40 @@ def _get_primary_timeline_json(draft_dir: Path) -> Path:
 
 
 def list_capcut_drafts(drafts_root: Path = CAPCUT_DRAFTS_DIR) -> list[DraftInfo]:
-    """List valid CapCut drafts sorted most recently modified first."""
-    if not drafts_root.exists():
-        return []
+    """List valid CapCut & standalone Coffee drafts sorted most recently modified first."""
+    roots: list[Path] = [drafts_root]
+    if Path(drafts_root) == CAPCUT_DRAFTS_DIR and COFFEE_LOCAL_DRAFTS_DIR != drafts_root:
+        roots.append(COFFEE_LOCAL_DRAFTS_DIR)
+    seen: set[Path] = set()
     out: list[DraftInfo] = []
-    for sub in drafts_root.iterdir():
-        if not sub.is_dir():
+    for root_dir in roots:
+        if not root_dir.exists():
             continue
-        dc_file = _get_primary_timeline_json(sub)
-        if not dc_file.exists():
-            continue
-        dur_sec = 0.0
-        try:
-            data = json.loads(dc_file.read_text(encoding="utf-8"))
-            dur_sec = float(data.get("duration", 0)) / 1_000_000.0
-        except Exception:
-            pass
-        out.append(
-            DraftInfo(
-                name=sub.name,
-                path=sub,
-                modified_ts=dc_file.stat().st_mtime,
-                locked=(sub / ".locked").exists(),
-                duration_sec=dur_sec,
+        for sub in root_dir.iterdir():
+            if not sub.is_dir():
+                continue
+            rsub = sub.resolve()
+            if rsub in seen:
+                continue
+            seen.add(rsub)
+            dc_file = _get_primary_timeline_json(sub)
+            if not dc_file.exists():
+                continue
+            dur_sec = 0.0
+            try:
+                data = json.loads(dc_file.read_text(encoding="utf-8"))
+                dur_sec = float(data.get("duration", 0)) / 1_000_000.0
+            except Exception:
+                pass
+            out.append(
+                DraftInfo(
+                    name=sub.name,
+                    path=sub,
+                    modified_ts=dc_file.stat().st_mtime,
+                    locked=(sub / ".locked").exists(),
+                    duration_sec=dur_sec,
+                )
             )
-        )
     out.sort(key=lambda d: d.modified_ts, reverse=True)
     return out
 
@@ -556,16 +583,129 @@ def history_counts(draft_dir: Path) -> tuple[int, int]:
     return len(_sorted_snaps(udir)), len(_sorted_snaps(rdir))
 
 
-def save_snapshot(draft_dir: Path, label: str) -> Path:
-    """Push current draft state onto the Undo stack and clear Redo history."""
+def save_snapshot(draft_dir: Path, label: str, summary: str = "") -> Path:
+    """Push current draft state onto the Undo stack, clear Redo history, and record a ledger entry."""
     udir, rdir = _history_dirs(draft_dir)
     for old_redo in _sorted_snaps(rdir):
         shutil.rmtree(old_redo, ignore_errors=True)
 
     snap_dir = udir / _next_snap_name(label)
     _copy_state_files(draft_dir, snap_dir)
+    try:
+        ledger = {
+            "label": str(label),
+            "summary": str(summary or label.replace("_", " ")),
+            "timestamp": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        }
+        (snap_dir / "ledger.json").write_text(json.dumps(ledger, indent=2), encoding="utf-8")
+    except Exception:
+        pass
     _prune_old_snaps(udir)
     return snap_dir
+
+
+def get_snapshot_ledger(draft_dir: Path) -> list[dict[str, str]]:
+    """Return human-readable undo ledger descriptions (most recent first)."""
+    out: list[dict[str, str]] = []
+    for snap_dir in list_snapshots(draft_dir):
+        lp = snap_dir / "ledger.json"
+        if lp.exists():
+            try:
+                out.append(dict(json.loads(lp.read_text(encoding="utf-8"))))
+                continue
+            except Exception:
+                pass
+        out.append({"label": snap_dir.name, "summary": snap_dir.name, "timestamp": ""})
+    return out
+
+
+def audit_draft_dependencies(draft_dir: Path) -> dict[str, Any]:
+    """Audit all file paths referenced by videos, audios, and fonts inside draft_content.json."""
+    draft_p = Path(draft_dir).resolve()
+    data = _load_draft_json(draft_p)
+    mats = data.get("materials") or {}
+    missing: list[dict[str, str]] = []
+    external: list[dict[str, str]] = []
+    local_cnt = 0
+
+    def _check_path(kind: str, raw_path: Any, mat_id: str) -> None:
+        nonlocal local_cnt
+        s = str(raw_path or "").strip()
+        if not s or s.startswith("##_draftpath_placeholder_"):
+            return
+        p = Path(s)
+        if not p.exists():
+            missing.append({"kind": kind, "id": mat_id, "path": s})
+            return
+        try:
+            p.resolve().relative_to(draft_p)
+            local_cnt += 1
+        except ValueError:
+            external.append({"kind": kind, "id": mat_id, "path": str(p.resolve())})
+
+    for v in mats.get("videos") or []:
+        if isinstance(v, dict):
+            _check_path("video", v.get("path"), str(v.get("id") or ""))
+    for a in mats.get("audios") or []:
+        if isinstance(a, dict):
+            _check_path("audio", a.get("path"), str(a.get("id") or ""))
+    for t in mats.get("texts") or []:
+        if isinstance(t, dict):
+            _check_path("font", t.get("font_path"), str(t.get("id") or ""))
+
+    return {
+        "ok": len(missing) == 0,
+        "missing": missing,
+        "external": external,
+        "local_count": local_cnt,
+    }
+
+
+def collect_draft_dependencies(draft_dir: Path, *, include_fonts: bool = False) -> dict[str, Any]:
+    """Copy external video/audio dependencies inside draft Resources/collected and rewrite JSON atomically."""
+    draft_p = Path(draft_dir).resolve()
+    audit = audit_draft_dependencies(draft_p)
+    targets = [item for item in audit["external"] if include_fonts or item["kind"] != "font"]
+    if not targets:
+        return {"copied": 0, "skipped_missing": len(audit["missing"]), "collected_dir": ""}
+
+    save_snapshot(draft_p, "before_collect_deps", f"Collect {len(targets)} external asset(s) into draft")
+    data = _load_draft_json(draft_p)
+    col_dir = draft_p / "Resources" / "collected"
+    col_dir.mkdir(parents=True, exist_ok=True)
+    remap: dict[str, str] = {}
+    copied = 0
+
+    for item in targets:
+        src = Path(item["path"])
+        if not src.exists():
+            continue
+        dst = col_dir / f"{src.stem}_{item['id'][:6]}{src.suffix}"
+        if not dst.exists():
+            shutil.copy2(src, dst)
+            copied += 1
+        remap[str(src)] = str(dst.resolve())
+
+    mats = data.get("materials") or {}
+    for bucket in ("videos", "audios"):
+        for m in mats.get(bucket) or []:
+            if isinstance(m, dict) and m.get("path"):
+                res_p = str(Path(str(m["path"])).resolve()) if Path(str(m["path"])).exists() else ""
+                if res_p in remap:
+                    m["path"] = remap[res_p]
+    if include_fonts:
+        for t in mats.get("texts") or []:
+            if isinstance(t, dict) and t.get("font_path"):
+                res_p = str(Path(str(t["font_path"])).resolve()) if Path(str(t["font_path"])).exists() else ""
+                if res_p in remap:
+                    t["font_path"] = remap[res_p]
+
+    _save_draft_json(draft_p, data)
+    return {
+        "copied": copied,
+        "skipped_missing": len(audit["missing"]),
+        "collected_dir": str(col_dir),
+    }
 
 
 def list_snapshots(draft_dir: Path) -> list[Path]:
@@ -2509,6 +2649,31 @@ CARD_EDITABLE_FX = {
     "broll-split",
 }
 
+def _append_native_approximate_fx_layers(
+    data: dict[str, Any], item: dict[str, Any], route: dict[str, Any], route_index: int
+) -> None:
+    """Append one non-overlapping-per-track filter/effect pair to an in-memory draft."""
+    s_t = max(0.0, float(item.get("start", 0.0)))
+    e_t = max(s_t + 0.15, float(item.get("end", s_t + 2.0)))
+    s_us = int(round(s_t * 1_000_000))
+    d_us = int(round((e_t - s_t) * 1_000_000))
+    materials = data.setdefault("materials", {})
+
+    intensity = float(item.get("intensity", 0.72) or 0.72)
+    intensity = min(1.0, intensity / 100.0) if intensity > 1.0 else max(0.0, min(1.0, intensity))
+    route_key = f"{route_index}_{uuid.uuid4().hex[:8]}"
+    fseg = cc.FilterSegment(route["filter_enum"], trange(s_us, d_us), intensity)
+    materials.setdefault("effects", []).append(fseg.material.export_json())
+    fseg_json = fseg.export_json()
+    fseg_json["render_index"] = 11000
+    _ensure_named_track(data, f"studio_claude_native_filter_{route_key}", "filter")["segments"].append(fseg_json)
+
+    eseg = EffectSegment(route["scene_effect_enum"], trange(s_us, d_us))
+    materials.setdefault("video_effects", []).append(eseg.effect_inst.export_json())
+    eseg_json = eseg.export_json()
+    eseg_json["render_index"] = 12000
+    _ensure_named_track(data, f"studio_claude_native_effect_{route_key}", "effect")["segments"].append(eseg_json)
+
 
 def clear_claude_effects_from_draft(draft_dir: Path) -> int:
     """Remove all Studio-added Claude FX, photo deck, and photo text tracks cleanly."""
@@ -2521,6 +2686,7 @@ def clear_claude_effects_from_draft(draft_dir: Path) -> int:
         if not (
             str(t.get("name") or "") == "studio_claude_fx"
             or str(t.get("name") or "").startswith("studio_fx_")
+            or str(t.get("name") or "").startswith("studio_claude_native_")
             or str(t.get("name") or "") == "subject_cutout_overlay"
         )
     ]
@@ -2639,14 +2805,12 @@ def _sample_card_fx_motion(
         t0 = 0.055 * card_idx
         if lt < t0:
             return face_cx, face_cy, 0.4, 0.4, -95.0, 0.0, -1.0
-        q = _ease_out((lt - t0) / 0.30)
-        target_a = -62.0 + 124.0 * card_idx / max(1, total_cards - 1)
-        ang = -95.0 + (target_a + 95.0) * q
+        _q, ang = fan_build_curve(card_idx, total_cards, lt)
         rad = math.radians(ang)
         R = max(0.42, head_ry * 2.1)
         x_cc = _clamp(face_cx + R * math.sin(rad), -0.92, 0.92)
         y_cc = _clamp((face_cy - 0.04) + R * math.cos(rad) * 0.85, -0.85, 0.85)
-        return x_cc, y_cc, 1.0, 1.0, ang, alpha, -1.0
+        return x_cc, y_cc, 1.0, 1.0, -ang, alpha, -1.0
 
     if fx_name == "place-in-grid":
         cols = min(3, max(2, int(math.ceil(math.sqrt(max(1, total_cards))))))
@@ -2714,6 +2878,103 @@ def _ensure_named_track(data: dict[str, Any], name: str, trk_type: str) -> dict[
     return trk
 
 
+def _prerender_styled_card_png(
+    draft_dir: Path,
+    img_path: str,
+    card_idx: int,
+    item: dict[str, Any],
+) -> str:
+    """Pre-render a card's custom ratio/fit/backing/corners/outline/shadow to PNG so CapCut layers keep styling."""
+    card_ratio = float(item.get("card_ratio", 9 / 16) or (9 / 16))
+    card_fit = str(item.get("card_fit") or "fill").lower()
+    card_bg = str(item.get("card_background") or "transparent").lower()
+    card_radius = float(item.get("card_radius", item.get("card_corner", 0.07)) or 0.07)
+    outline_w = int(item.get("card_outline_width", 2) if item.get("card_outline_width") is not None else 2)
+    add_shadow = bool(item.get("card_shadow", True))
+
+    needs_custom = (
+        abs(card_ratio - (9 / 16)) > 0.001
+        or card_fit != "fill"
+        or card_bg != "transparent"
+        or abs(card_radius - 0.07) > 0.001
+        or outline_w != 2
+        or not add_shadow
+    )
+    if not needs_custom:
+        return img_path
+
+    import hashlib
+    from PIL import Image, ImageDraw, ImageFilter
+
+    src_p = Path(img_path)
+    sig = hashlib.sha1(
+        f"{src_p}|{src_p.stat().st_mtime_ns if src_p.exists() else 0}|{card_ratio:.3f}|{card_fit}|{card_bg}|{card_radius:.3f}|{outline_w}|{item.get('card_outline_color')}|{add_shadow}".encode("utf-8")
+    ).hexdigest()[:12]
+    out_dir = ROOT / "output" / draft_dir.name / "fx_cards"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_png = out_dir / f"styled_card_{card_idx + 1}_{sig}.png"
+    if out_png.is_file():
+        return str(out_png.resolve())
+
+    w = 720
+    ratio = max(0.25, min(2.4, card_ratio))
+    h = max(1, int(round(w / ratio)))
+    col_hex = str(item.get("color") or "#FFD60A").strip().lstrip("#")
+    accent_rgb = tuple(int(col_hex[j:j + 2], 16) for j in (0, 2, 4)) if len(col_hex) == 6 else (255, 214, 10)
+    if card_bg == "dark":
+        bg_rgba = (18, 20, 26, 255)
+    elif card_bg == "light":
+        bg_rgba = (246, 246, 248, 255)
+    elif card_bg == "accent":
+        bg_rgba = accent_rgb + (255,)
+    elif card_bg.startswith("#") and len(card_bg.lstrip("#")) == 6:
+        c2 = card_bg.lstrip("#")
+        bg_rgba = (int(c2[0:2], 16), int(c2[2:4], 16), int(c2[4:6], 16), 255)
+    else:
+        bg_rgba = (0, 0, 0, 0)
+
+    im = Image.open(src_p).convert("RGB")
+    sw, sh = im.size
+    if card_fit == "fit":
+        sc = min(w / sw, h / sh)
+        resized = im.resize((max(1, int(sw * sc)), max(1, int(sh * sc))), Image.LANCZOS).convert("RGBA")
+        canvas = Image.new("RGBA", (w, h), bg_rgba)
+        canvas.alpha_composite(resized, ((w - resized.width) // 2, (h - resized.height) // 2))
+        src_rgba = canvas
+    else:
+        sc = max(w / sw, h / sh)
+        resized = im.resize((max(w, int(sw * sc)), max(h, int(sh * sc))), Image.LANCZOS)
+        left, top = (resized.width - w) // 2, (resized.height - h) // 2
+        src_rgba = resized.crop((left, top, left + w, top + h)).convert("RGBA")
+
+    rad = int(w * max(0.0, min(0.35, card_radius)))
+    if rad > 0:
+        mask = Image.new("L", (w, h), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, w - 1, h - 1], rad, fill=255)
+        src_rgba.putalpha(mask)
+
+    if outline_w > 0:
+        oc_hex = str(item.get("card_outline_color") or "").strip().lstrip("#")
+        outline_rgba = (int(oc_hex[0:2], 16), int(oc_hex[2:4], 16), int(oc_hex[4:6], 16), 220) if len(oc_hex) == 6 else (0, 0, 0, 120)
+        ImageDraw.Draw(src_rgba).rounded_rectangle([0, 0, w - 1, h - 1], rad, outline=outline_rgba, width=max(1, outline_w * 2))
+
+    if add_shadow:
+        blur = max(8, w // 18)
+        dy = w // 24
+        pad = blur * 2 + dy
+        out_im = Image.new("RGBA", (w + 2 * pad, h + 2 * pad), (0, 0, 0, 0))
+        a_ch = src_rgba.split()[3].point(lambda v: v * 150 // 255)
+        sh_im = Image.new("RGBA", (w, h), (0, 0, 0, 255))
+        sh_im.putalpha(a_ch)
+        out_im.paste(sh_im, (pad, pad + dy), sh_im)
+        out_im = out_im.filter(ImageFilter.GaussianBlur(blur))
+        out_im.alpha_composite(src_rgba, (pad, pad))
+        src_rgba = out_im
+
+    src_rgba.save(out_png, format="PNG")
+    return str(out_png.resolve())
+
+
 def _apply_editable_card_fx_to_draft(
     draft_dir: Path,
     data: dict[str, Any],
@@ -2732,8 +2993,8 @@ def _apply_editable_card_fx_to_draft(
     if not photo_specs:
         return 0
 
-    K = int(item.get("count") or len(photo_specs))
-    K = max(1, min(12, K))
+    K = int(item.get("count") or (13 if fx_name == "fan-build" else len(photo_specs)))
+    K = max(1, min(13 if fx_name == "fan-build" else 12, K))
     behind_person = bool(item.get("behind_person", True)) and fx_name in ("orbit", "carousel-spin", "fan-build", "noise")
     target_w_frac = float(item.get("size", 0.24 if fx_name in ("orbit", "fan-build") else 0.28) or 0.24)
     col_hex = str(item.get("color") or "#FFD60A")
@@ -2763,7 +3024,7 @@ def _apply_editable_card_fx_to_draft(
 
     for card_i in range(K):
         spec = photo_specs[card_i % len(photo_specs)]
-        img_path = spec["path"]
+        img_path = _prerender_styled_card_png(draft_dir, spec["path"], card_i, item)
         card_text = spec["text"].strip()
 
         vmat_probe = cc.VideoMaterial(img_path)
@@ -2776,11 +3037,28 @@ def _apply_editable_card_fx_to_draft(
         base_half_h_cc = (fitted_h * base_scale) / max(1.0, ch)
 
         samples: list[dict[str, float]] = []
+        card_adjustments = item.get("card_transforms") or {}
+        card_transform = card_adjustments.get(str(card_i)) or {}
+        card_dx = max(-1.0, min(1.0, float(card_transform.get("x", 0.0))))
+        card_dy = max(-1.0, min(1.0, float(card_transform.get("y", 0.0))))
+        card_scale = max(0.25, min(3.0, float(card_transform.get("scale", 1.0))))
+        card_rotation = max(-180.0, min(180.0, float(card_transform.get("rotation", 0.0))))
+        time_scale = max(0.25, min(4.0, float(item.get("time_scale", 1.0) or 1.0)))
+        time_curve = str(item.get("time_curve", "linear") or "linear")
         for lt in t_locals:
             fcx, fcy, hry = _face_at(s_t + lt)
+            progress = max(0.0, min(1.0, lt / max(0.05, dur)))
+            motion_lt = dur * time_scale * temporal_progress(progress, time_curve)
             x_cc, y_cc, sx_m, sy_m, rot_d, al, depth = _sample_card_fx_motion(
-                fx_name, card_i, K, lt, dur, fcx, fcy, hry, item
+                fx_name, card_i, K, motion_lt, dur * time_scale, fcx, fcy, hry, item
             )
+            # Direct-manipulation edits are offsets from the generated motion path:
+            # they preserve the effect animation while moving/scaling/rotating the chosen card.
+            x_cc = max(-0.98, min(0.98, x_cc + card_dx))
+            y_cc = max(-0.98, min(0.98, y_cc + card_dy))
+            sx_m *= card_scale
+            sy_m *= card_scale
+            rot_d += card_rotation
             samples.append(
                 {
                     "lt": lt,
@@ -2911,15 +3189,23 @@ def apply_claude_effects_to_draft(
     effects_plan: list[dict[str, Any]],
     *,
     output_width: int = 1080,
+    fast_render: bool = False,
     sync_face_anchors: bool = False,
     editable_layers: bool = True,
+    editable_text: bool | None = None,
     replace_base: bool = False,
     replace_existing: bool = True,
     progress_cb: Any = None,
 ) -> Path:
-    """Apply Claude FX to CapCut: editable CapCut photo/text tracks for card FX + fast overlay for shader/cam FX."""
+    """Apply editable native layers where supported and render remaining FX as a timeline overlay.
+
+    Fast mode uses the same 480px/20fps proxy extractor as animated preview,
+    but only over the queued effect window. The 1080p/2160p render remains an
+    explicit quality option. The base source is not replaced unless requested.
+    """
     if not effects_plan:
         raise ValueError("Add at least one effect to the plan first.")
+    apply_started = time.perf_counter()
     info = get_primary_video_info(draft_dir)
     media = info["media_path"]
     if not media or not media.exists():
@@ -2932,18 +3218,40 @@ def apply_claude_effects_to_draft(
     )
 
     eff_plan = [dict(e) for e in effects_plan]
+    editable_text_layers = bool(editable_layers) if editable_text is None else bool(editable_text)
     anchors = None
-    need_anchors = sync_face_anchors or any(
-        editable_layers and str(e.get("fx") or "").lower() in CARD_EDITABLE_FX and str(e.get("delivery", "capcut_layers")) == "capcut_layers"
-        for e in eff_plan
-    )
+    anchor_items = [
+        item for item in eff_plan
+        if bool(item.get("track_face", sync_face_anchors))
+        or (
+            editable_layers
+            and str(item.get("fx") or "").lower() in CARD_EDITABLE_FX
+            and str(item.get("delivery", "capcut_layers")) == "capcut_layers"
+        )
+    ]
+    need_anchors = bool(anchor_items)
     if need_anchors:
+        tracking_started = time.perf_counter()
+        anchor_windows = [
+            (
+                max(0.0, float(item.get("start", 0.0)) - 0.25),
+                min(draft_dur, float(item.get("end", float(item.get("start", 0.0)) + 2.0)) + 0.25),
+            )
+            for item in anchor_items
+        ]
         if progress_cb:
-            progress_cb("Tracking face anchors...")
+            progress_cb(f"Tracking face anchors only across {len(anchor_windows)} queued effect window(s)...")
         try:
-            anchors = track_subject_anchors(Path(media), info.get("segments", []), sample_fps=4.0)
-            if anchors and sync_face_anchors:
+            anchors = track_subject_anchors(
+                Path(media),
+                info.get("segments", []),
+                sample_fps=4.0,
+                time_windows=anchor_windows,
+            )
+            if anchors:
                 for item in eff_plan:
+                    if not bool(item.get("track_face", sync_face_anchors)):
+                        continue
                     if "at" not in item:
                         mid_t = 0.5 * (float(item.get("start", 0.0)) + float(item.get("end", 2.0)))
                         best = min(anchors, key=lambda a: abs(a.t_sec - mid_t))
@@ -2953,15 +3261,25 @@ def apply_claude_effects_to_draft(
                             item["at"] = f"{fx_norm},{fy_norm}"
         except Exception:
             anchors = None
+        if progress_cb:
+            progress_cb(f"Timing: face analysis {time.perf_counter() - tracking_started:.2f}s")
 
     # Partition plan into native editable CapCut photo/card tracks vs video-baked Claude FX
     native_card_items: list[dict[str, Any]] = []
+    native_recipe_items: list[tuple[dict[str, Any], dict[str, Any]]] = []
     video_fx_items: list[dict[str, Any]] = []
+    use_native_recipe_route = editable_layers and len(eff_plan) == 1
     for item in eff_plan:
         fx_id = str(item.get("fx") or "").lower()
         delivery = str(item.get("delivery") or ("capcut_layers" if editable_layers else "baked"))
         if editable_layers and delivery == "capcut_layers" and fx_id in CARD_EDITABLE_FX:
             native_card_items.append(item)
+        elif use_native_recipe_route and delivery == "capcut_layers":
+            route = resolve_native_approximate_fx_route(item)
+            if route:
+                native_recipe_items.append((item, route))
+            else:
+                video_fx_items.append(item)
         else:
             video_fx_items.append(item)
 
@@ -2979,27 +3297,60 @@ def apply_claude_effects_to_draft(
         if max_e <= min_s:
             max_e = min(draft_dur, min_s + 2.5)
         span_dur = max_e - min_s
-        use_slice = (not replace_base) and (draft_dur > 1.5) and (span_dur < draft_dur * 0.82)
+        # Keep the source clip intact by default. Render only the active FX
+        # window, even when it spans most of the draft; the baked result is an
+        # overlay layer, not a replacement for the base material.
+        use_slice = not replace_base
         slice_s = max(0.0, round(min_s - 0.15, 3)) if use_slice else 0.0
         slice_e = min(draft_dur, round(max_e + 0.15, 3)) if use_slice else draft_dur
 
         render_src = Path(media)
         render_plan = [dict(e) for e in video_fx_items]
         if use_slice:
+            extraction_started = time.perf_counter()
             if progress_cb:
-                progress_cb(f"Slicing {slice_s:.1f}s-{slice_e:.1f}s effect window...")
-            slice_in = bdir / "_fx_window_src.mp4"
-            if _extract_timeline_window_mp4(info, slice_s, slice_e, slice_in, output_width=output_width):
+                profile = "480p/20fps preview proxy" if fast_render else f"{output_width}p source-rate window"
+                progress_cb(f"Preparing {profile} for {slice_s:.1f}s–{slice_e:.1f}s FX window...")
+            if fast_render:
+                # Lazy import avoids the studio_preview <-> capcut_draft_ops
+                # module cycle during startup. This is the same timeline-aware
+                # source-frame extraction used by the animated FX preview.
+                from studio_preview import extract_timeline_slice
+
+                slice_in, _unused_wav, proxy_dur = extract_timeline_slice(
+                    draft_dir,
+                    slice_s,
+                    max(0.5, slice_e - slice_s),
+                    max_width=480,
+                    fps=20.0,
+                    include_audio=False,
+                    cache_name="proxy_apply_slice",
+                )
+                slice_e = min(draft_dur, slice_s + proxy_dur)
                 for item in render_plan:
                     item["start"] = round(max(0.0, float(item.get("start", 0.0)) - slice_s), 3)
                     item["end"] = round(max(item["start"] + 0.15, float(item.get("end", 2.0)) - slice_s), 3)
                 render_src = slice_in
             else:
-                use_slice = False
-                slice_s = 0.0
-                slice_e = draft_dur
+                slice_in = bdir / "_fx_window_src.mp4"
+                if _extract_timeline_window_mp4(info, slice_s, slice_e, slice_in, output_width=output_width):
+                    for item in render_plan:
+                        item["start"] = round(max(0.0, float(item.get("start", 0.0)) - slice_s), 3)
+                        item["end"] = round(max(item["start"] + 0.15, float(item.get("end", 2.0)) - slice_s), 3)
+                    render_src = slice_in
+                else:
+                    # Preserve the base material on extraction failure. Render
+                    # the full source with original effect times as a separate
+                    # overlay rather than silently switching to base replacement.
+                    if progress_cb:
+                        progress_cb("Effect-window extraction failed; rendering a full-source overlay fallback...")
+                    slice_s = 0.0
+                    slice_e = draft_dur
+                    render_src = Path(media)
+            if progress_cb:
+                progress_cb(f"Timing: source slice preparation {time.perf_counter() - extraction_started:.2f}s")
 
-        has_editable_text = editable_layers and any(str(e.get("text") or "").strip() for e in video_fx_items)
+        has_editable_text = editable_text_layers and any(str(e.get("text") or "").strip() for e in video_fx_items)
         plan_file = bdir / "effects_plan.json"
         _atomic_write_text(plan_file, json.dumps({"effects": render_plan}, indent=2))
 
@@ -3013,16 +3364,22 @@ def apply_claude_effects_to_draft(
             "--plan",
             str(plan_file),
             "--width",
-            str(int(output_width)),
+            str(480 if fast_render and use_slice else int(output_width)),
             "--preset",
-            "veryfast",
+            "ultrafast",
+            "--tracking-fps",
+            "6",
         ]
         if has_editable_text:
             cmd.append("--no-text")
         cmd.extend([str(render_src), str(rendered_mp4)])
 
         if progress_cb:
-            progress_cb(f"Rendering {len(video_fx_items)} FX ({output_width}p, fast pass)...")
+            if fast_render and use_slice:
+                progress_cb(f"Rendering {len(video_fx_items)} FX (480p/20fps preview profile)...")
+            else:
+                progress_cb(f"Rendering {len(video_fx_items)} FX ({output_width}p quality pass)...")
+        render_started = time.perf_counter()
         proc = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
@@ -3042,7 +3399,10 @@ def apply_claude_effects_to_draft(
         rc = proc.wait()
         if rc != 0 or not rendered_mp4.exists():
             raise RuntimeError(f"claude-video-effects failed (exit {rc}):\n" + "\n".join(log_lines[-12:]))
+        if progress_cb:
+            progress_cb(f"Timing: Python effect render + encode {time.perf_counter() - render_started:.2f}s")
 
+    draft_save_started = time.perf_counter()
     save_snapshot(draft_dir, "before_claude_fx")
     data = _load_draft_json(draft_dir)
     if replace_existing:
@@ -3052,6 +3412,7 @@ def apply_claude_effects_to_draft(
             if not (
                 str(t.get("name") or "") == "studio_claude_fx"
                 or str(t.get("name") or "").startswith("studio_fx_")
+                or str(t.get("name") or "").startswith("studio_claude_native_")
             )
         ]
 
@@ -3100,8 +3461,18 @@ def apply_claude_effects_to_draft(
         for item in native_card_items:
             _apply_editable_card_fx_to_draft(draft_dir, data, info, item, anchors=anchors)
 
+    if native_recipe_items:
+        if progress_cb:
+            route_label = ", ".join(
+                f"{route['filter_name']} + {route['scene_effect_name']} (approximate)"
+                for _item, route in native_recipe_items
+            )
+            progress_cb(f"Adding editable native CapCut effect layers: {route_label}...")
+        for route_index, (item, route) in enumerate(native_recipe_items, start=1):
+            _append_native_approximate_fx_layers(data, item, route, route_index)
+
     # Emit editable native CapCut TextSegments for headline/main text items across any FX
-    if editable_layers:
+    if editable_layers or editable_text_layers:
         mats = data.setdefault("materials", {})
         txt_trk = None
         img_trk = None
@@ -3111,16 +3482,27 @@ def apply_claude_effects_to_draft(
             s_us = int(round(s_t * 1_000_000))
             d_us = int(round((e_t - s_t) * 1_000_000))
             txt_val = str(item.get("text") or "").replace("|", "\n").strip()
-            if txt_val:
+            if txt_val and editable_text_layers:
                 if txt_trk is None:
                     txt_trk = _ensure_named_track(data, "studio_fx_text", "text")
                 col_hex = str(item.get("color") or "#FFD60A")
+                txt_transform = item.get("headline_transform") or {}
+                txt_x = max(-1.0, min(1.0, float(txt_transform.get("x", 0.0))))
+                txt_y = max(-1.0, min(1.0, float(txt_transform.get("y", 0.35))))
+                txt_scale = max(0.25, min(3.0, float(txt_transform.get("scale", 1.0))))
+                txt_rotation = max(-180.0, min(180.0, float(txt_transform.get("rotation", 0.0))))
                 tseg = cc.TextSegment(
                     txt_val,
                     trange(s_us, d_us),
                     font=FontType.Anton,
                     style=TextStyle(size=9.5, color=tuple(_hex_to_rgb_unit(col_hex)), align=1, bold=True),
-                    clip_settings=ClipSettings(transform_x=0.0, transform_y=0.35),
+                    clip_settings=ClipSettings(
+                        transform_x=txt_x,
+                        transform_y=txt_y,
+                        scale_x=txt_scale,
+                        scale_y=txt_scale,
+                        rotation=txt_rotation,
+                    ),
                     border=TextBorder(alpha=1.0, color=(0.05, 0.05, 0.08), width=42.0),
                 )
                 try:
@@ -3139,7 +3521,7 @@ def apply_claude_effects_to_draft(
                 txt_trk["segments"].append(tseg_json)
 
             # Only drop fallback static images for non-native-card baked FX (never duplicate native_card_items!)
-            if item not in native_card_items:
+            if editable_layers and item not in native_card_items:
                 img_dir_s = str(item.get("images") or "").strip()
                 if img_dir_s and Path(img_dir_s).is_dir():
                     imgs = [p for p in sorted(Path(img_dir_s).iterdir()) if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp")][:3]
@@ -3161,6 +3543,9 @@ def apply_claude_effects_to_draft(
 
     _gc_unreferenced_materials(data)
     _save_draft_json(draft_dir, data)
+    if progress_cb:
+        progress_cb(f"Timing: snapshot + CapCut draft save {time.perf_counter() - draft_save_started:.2f}s")
+        progress_cb(f"Timing: effect apply total (excluding CapCut reload) {time.perf_counter() - apply_started:.2f}s")
     return rendered_mp4
 
 
@@ -4741,6 +5126,52 @@ def _build_raw_cloned_keyframes(
     return out, non_uniform
 
 
+def _allocate_non_overlapping_track(
+    data: dict[str, Any],
+    *,
+    track_type: str,
+    base_name: str,
+    start_us: int,
+    dur_us: int,
+    flag: int = 0,
+    replace_existing: bool = False,
+) -> dict[str, Any]:
+    """Find or create a named track whose segments never overlap [start_us, start_us + dur_us)."""
+    tracks = data.setdefault("tracks", [])
+    if replace_existing:
+        data["tracks"] = [
+            t for t in tracks
+            if not (t.get("type") == track_type and str(t.get("name", "")) == base_name)
+        ]
+        tracks = data["tracks"]
+    end_us = start_us + dur_us
+    for trk in tracks:
+        if trk.get("type") == track_type and str(trk.get("name", "")).startswith(base_name):
+            overlap = False
+            for s in trk.get("segments") or []:
+                tr = s.get("target_timerange") or {}
+                s0 = int(tr.get("start", 0))
+                e0 = s0 + int(tr.get("duration", 0))
+                if start_us < e0 and s0 < end_us:
+                    overlap = True
+                    break
+            if not overlap:
+                return trk
+    count = sum(1 for t in tracks if t.get("type") == track_type and str(t.get("name", "")).startswith(base_name))
+    name = base_name if count == 0 else f"{base_name}_{count + 1}"
+    trk = {
+        "attribute": 0,
+        "flag": flag,
+        "id": uuid.uuid4().hex,
+        "is_default_name": False,
+        "name": name,
+        "segments": [],
+        "type": track_type,
+    }
+    tracks.append(trk)
+    return trk
+
+
 def add_overlay_image_to_draft(
     draft_dir: Path,
     image_path: Path,
@@ -4750,10 +5181,20 @@ def add_overlay_image_to_draft(
     pos_x: float = 0.0,
     pos_y: float = 0.28,
     scale: float = 0.62,
+    scale_x: float | None = None,
+    scale_y: float | None = None,
+    rotation: float = 0.0,
+    alpha: float = 1.0,
+    flip_horizontal: bool = False,
+    flip_vertical: bool = False,
+    native_intro: str | None = None,
+    native_outro: str | None = None,
+    keyframes: list[dict[str, Any]] | None = None,
     render_index: int = 14200,
     track_name: str = "studio_image_overlays",
+    replace_track: bool = False,
 ) -> dict[str, Any]:
-    """Insert a custom / Antigravity-generated PNG overlay cleanly onto a CapCut video overlay track."""
+    """Insert a custom / generated PNG overlay onto a non-overlapping CapCut video track."""
     img_p = Path(image_path)
     if not img_p.exists():
         raise FileNotFoundError(f"Overlay image not found: {img_p}")
@@ -4761,6 +5202,8 @@ def add_overlay_image_to_draft(
     e_sec = max(s_sec + 0.15, float(end_sec))
     start_us = int(round(s_sec * 1_000_000))
     dur_us = int(round((e_sec - s_sec) * 1_000_000))
+    sx = float(scale_x if scale_x is not None else scale)
+    sy = float(scale_y if scale_y is not None else scale)
 
     save_snapshot(draft_dir, "before_image_overlay")
     data = _load_draft_json(draft_dir)
@@ -4769,29 +5212,236 @@ def add_overlay_image_to_draft(
     vseg = cc.VideoSegment(
         vmat,
         trange(start_us, dur_us),
-        clip_settings=ClipSettings(transform_x=float(pos_x), transform_y=float(pos_y), scale_x=float(scale), scale_y=float(scale)),
+        clip_settings=ClipSettings(
+            transform_x=float(pos_x),
+            transform_y=float(pos_y),
+            scale_x=sx,
+            scale_y=sy,
+            rotation=float(rotation),
+            alpha=max(0.0, min(1.0, float(alpha))),
+            flip_horizontal=bool(flip_horizontal),
+            flip_vertical=bool(flip_vertical),
+        ),
     )
     mats = data.setdefault("materials", {})
+    if native_intro or native_outro:
+        try:
+            import capcut_catalog as cat
+            in_us = min(dur_us // 2, 320_000)
+            out_us = min(max(0, dur_us - in_us), 320_000)
+            if native_intro and native_intro != "(None)" and in_us >= 100_000:
+                vseg.add_animation(cat.resolve_video_intro(native_intro), duration=in_us)
+            if native_outro and native_outro != "(None)" and out_us >= 100_000:
+                vseg.add_animation(cat.resolve_video_outro(native_outro), duration=out_us)
+            if vseg.animations_instance is not None:
+                mats.setdefault("material_animations", []).append(vseg.animations_instance.export_json())
+        except Exception:
+            pass
+
     mats.setdefault("videos", []).append(vmat.export_json())
     mats.setdefault("speeds", []).append(vseg.speed.export_json())
     seg_json = vseg.export_json()
     seg_json["render_index"] = int(render_index)
+    if abs(sx - sy) > 1e-4:
+        seg_json["uniform_scale"] = {"on": False, "value": 1.0}
+    if keyframes:
+        seg_json["common_keyframes"] = list(keyframes)
 
-    target_trk = next((t for t in data.get("tracks", []) if t.get("name") == track_name), None)
-    if target_trk is None:
-        target_trk = {
-            "attribute": 0,
-            "flag": 2,
-            "id": uuid.uuid4().hex,
-            "is_default_name": False,
-            "name": track_name,
-            "segments": [],
-            "type": "video",
-        }
-        data.setdefault("tracks", []).append(target_trk)
+    target_trk = _allocate_non_overlapping_track(
+        data,
+        track_type="video",
+        base_name=track_name,
+        start_us=start_us,
+        dur_us=dur_us,
+        flag=2,
+        replace_existing=replace_track,
+    )
     target_trk["segments"].append(seg_json)
+    trk_idx = next((i for i, t in enumerate(t for t in data["tracks"] if t.get("type") == "video") if t is target_trk), 0)
     _save_draft_json(draft_dir, data)
-    return {"image": img_p.name, "start_sec": round(s_sec, 2), "end_sec": round(e_sec, 2), "track": track_name}
+    return {
+        "image": img_p.name,
+        "layer_id": seg_json["id"],
+        "segment_id": seg_json["id"],
+        "track_type": "video",
+        "track_index": trk_idx,
+        "clip_index": len(target_trk["segments"]) - 1,
+        "start_sec": round(s_sec, 3),
+        "end_sec": round(e_sec, 3),
+        "track": target_trk["name"],
+    }
+
+
+def add_text_overlay_to_draft(
+    draft_dir: Path,
+    text: str,
+    start_sec: float,
+    end_sec: float,
+    *,
+    pos_x: float = 0.0,
+    pos_y: float = 0.0,
+    scale_x: float = 1.0,
+    scale_y: float = 1.0,
+    rotation: float = 0.0,
+    alpha: float = 1.0,
+    size: float = 10.0,
+    font_path: str | None = None,
+    color_hex: str = "#FFFFFF",
+    border_hex: str | None = None,
+    border_width: float = 45.0,
+    bg_hex: str | None = None,
+    shadow_alpha: float = 0.55,
+    glow_color_hex: str | None = None,
+    glow_diffuse: float = 48.0,
+    bold: bool = True,
+    italic: bool = False,
+    align: int = 1,
+    max_line_width: float = 0.86,
+    native_intro: str | None = None,
+    native_outro: str | None = None,
+    native_loop: str | None = None,
+    keyframes: list[dict[str, Any]] | None = None,
+    render_index: int = 14900,
+    track_name: str = "studio_fx_text",
+    replace_track: bool = False,
+) -> dict[str, Any]:
+    """Place a standalone editable CapCut TextSegment on a named text track without wiping captions."""
+    txt_val = str(text or "").strip()
+    if not txt_val:
+        raise ValueError("add_text_overlay_to_draft requires non-empty text.")
+    s_sec = max(0.0, float(start_sec))
+    e_sec = max(s_sec + 0.15, float(end_sec))
+    start_us = int(round(s_sec * 1_000_000))
+    dur_us = int(round((e_sec - s_sec) * 1_000_000))
+
+    save_snapshot(draft_dir, "before_text_overlay")
+    data = _load_draft_json(draft_dir)
+    mats = data.setdefault("materials", {})
+    texts_mat = mats.setdefault("texts", [])
+    anims_mat = mats.setdefault("material_animations", [])
+    speeds_mat = mats.setdefault("speeds", [])
+
+    color_rgb = tuple(_hex_to_rgb_unit(color_hex))
+    border = (
+        TextBorder(color=tuple(_hex_to_rgb_unit(border_hex)), width=float(border_width))
+        if (border_hex and str(border_hex).strip())
+        else None
+    )
+    bg = TextBackground(color=str(bg_hex).strip(), alpha=0.82, round_radius=0.22) if (bg_hex and str(bg_hex).strip()) else None
+    eff_glow = (glow_color_hex or "").strip()
+    if eff_glow:
+        tshadow = TextShadow(color=tuple(_hex_to_rgb_unit(eff_glow)), alpha=0.92, distance=0.0, diffuse=float(glow_diffuse))
+    elif float(shadow_alpha) > 0.01:
+        tshadow = TextShadow(alpha=float(shadow_alpha), distance=6.0, diffuse=18.0)
+    else:
+        tshadow = None
+
+    preset = next(iter(CAPTION_PRESETS.values()))
+    resolved_fp = _resolve_capcut_font_path(font_path or preset.get("font_file", "CapCutSansText-Bold.otf"))
+
+    tseg = TextSegment(
+        txt_val,
+        trange(start_us, dur_us),
+        font=preset["font"],
+        style=TextStyle(
+            size=float(size),
+            bold=bool(bold),
+            italic=bool(italic),
+            color=color_rgb,
+            align=int(align),
+            alpha=max(0.0, min(1.0, float(alpha))),
+            auto_wrapping=True,
+            max_line_width=float(max_line_width),
+        ),
+        border=border,
+        background=bg,
+        shadow=tshadow,
+        clip_settings=ClipSettings(
+            transform_x=float(pos_x),
+            transform_y=float(pos_y),
+            scale_x=float(scale_x),
+            scale_y=float(scale_y),
+            rotation=float(rotation),
+            alpha=max(0.0, min(1.0, float(alpha))),
+        ),
+    )
+
+    try:
+        import capcut_catalog as cat
+        in_us = min(dur_us // 2, 260_000)
+        out_us = min(max(0, dur_us - in_us), 250_000)
+        if native_intro and native_intro != "(None)" and in_us >= 100_000:
+            intro_e = FREE_CAPCUT_TEXT_INTROS.get(native_intro) or cat.resolve_text_intro(native_intro)
+            tseg.add_animation(intro_e, duration=in_us)
+        if native_outro and native_outro != "(None)" and out_us >= 100_000:
+            outro_e = FREE_CAPCUT_TEXT_OUTROS.get(native_outro) or cat.resolve_text_outro(native_outro)
+            tseg.add_animation(outro_e, duration=out_us)
+        if native_loop and native_loop != "(None)" and (dur_us - in_us - out_us) >= 120_000:
+            loop_e = FREE_CAPCUT_TEXT_LOOPS.get(native_loop) or cat.resolve_text_loop(native_loop)
+            tseg.add_animation(loop_e)
+        if tseg.animations_instance is not None:
+            anims_mat.append(tseg.animations_instance.export_json())
+    except Exception:
+        pass
+
+    tmat = tseg.export_material()
+    rgb_hex = "#{:02X}{:02X}{:02X}".format(
+        int(round(color_rgb[0] * 255)),
+        int(round(color_rgb[1] * 255)),
+        int(round(color_rgb[2] * 255)),
+    )
+    tmat["font_size"] = float(size)
+    tmat["text_color"] = rgb_hex
+    tmat["base_content"] = txt_val
+    if resolved_fp:
+        tmat["font_path"] = resolved_fp
+        tmat["font_id"] = ""
+        tmat["font_resource_id"] = ""
+    try:
+        cobj = json.loads(tmat.get("content") or "{}")
+        utf16_len = len(txt_val.encode("utf-16-le")) // 2
+        for st in (cobj.get("styles") or []):
+            if isinstance(st, dict):
+                st["range"] = [0, utf16_len]
+                if resolved_fp:
+                    st["font"] = {"path": resolved_fp, "id": ""}
+        tmat["content"] = json.dumps(cobj, ensure_ascii=False)
+    except Exception:
+        pass
+
+    seg_json = tseg.export_json()
+    seg_json["render_index"] = int(render_index)
+    if abs(float(scale_x) - float(scale_y)) > 1e-4:
+        seg_json["uniform_scale"] = {"on": False, "value": 1.0}
+    if keyframes:
+        seg_json["common_keyframes"] = list(keyframes)
+
+    texts_mat.append(tmat)
+    speeds_mat.append(tseg.speed.export_json())
+
+    target_trk = _allocate_non_overlapping_track(
+        data,
+        track_type="text",
+        base_name=track_name,
+        start_us=start_us,
+        dur_us=dur_us,
+        flag=1,
+        replace_existing=replace_track,
+    )
+    target_trk["segments"].append(seg_json)
+    trk_idx = next((i for i, t in enumerate(t for t in data["tracks"] if t.get("type") == "text") if t is target_trk), 0)
+    _save_draft_json(draft_dir, data)
+    return {
+        "layer_id": seg_json["id"],
+        "segment_id": seg_json["id"],
+        "track_type": "text",
+        "track_index": trk_idx,
+        "clip_index": len(target_trk["segments"]) - 1,
+        "track": target_trk["name"],
+        "text": txt_val,
+        "start_sec": round(s_sec, 3),
+        "end_sec": round(e_sec, 3),
+    }
 
 
 def _attach_subject_cutout_to_data(
@@ -5360,24 +6010,42 @@ def apply_master_reel_preset_to_draft(
             except Exception:
                 summary["zooms"] = 0
 
-    # Place swapped topic graphic assets onto editable CapCut overlay track (`studio_topic_assets`)
+    # Clear previous topic asset tracks so re-runs stay non-overlapping and tidy
+    data_topic_clean = _load_draft_json(draft_dir)
+    data_topic_clean["tracks"] = [
+        t for t in data_topic_clean.get("tracks", [])
+        if not str(t.get("name") or "").startswith("studio_topic_assets")
+    ]
+    _gc_unreferenced_materials(data_topic_clean)
+    _save_draft_json(draft_dir, data_topic_clean)
+
+    # Place swapped topic graphic assets onto non-overlapping CapCut overlay tracks (`studio_topic_assets*`)
     placed_assets = 0
+    track_ends: dict[str, float] = {}
     for idx_sl, sl in enumerate(remap.get("remapped_slots") or []):
         ap = str(sl.get("replacement_asset") or "").strip()
         if not ap or not Path(ap).is_file():
             continue
+        s_sec = float(sl.get("start_sec", 0.3 + idx_sl * 1.5))
+        e_sec = max(s_sec + 0.4, float(sl.get("end_sec", s_sec + 1.5)))
+        chosen_trk = "studio_topic_assets"
+        slot_n = 1
+        while s_sec < track_ends.get(chosen_trk, -1.0) - 0.01:
+            slot_n += 1
+            chosen_trk = f"studio_topic_assets_{slot_n}"
         try:
             add_overlay_image_to_draft(
                 draft_dir,
                 Path(ap),
-                float(sl.get("start_sec", 0.3 + idx_sl * 1.5)),
-                max(float(sl.get("start_sec", 0.3)) + 0.4, float(sl.get("end_sec", 1.8 + idx_sl * 1.5))),
+                s_sec,
+                e_sec,
                 pos_x=float(sl.get("pos_x", 0.0)),
                 pos_y=float(sl.get("pos_y", 0.30)),
                 scale=float(sl.get("scale", 0.56)),
                 render_index=14120 + idx_sl,
-                track_name="studio_topic_assets",
+                track_name=chosen_trk,
             )
+            track_ends[chosen_trk] = e_sec
             placed_assets += 1
         except Exception:
             pass
@@ -5923,3 +6591,307 @@ def delete_studio_preset(name: str) -> bool:
         path.unlink()
         return True
     return False
+
+
+# ---------------------------------------------------------------------------
+# Standalone NLE Import / Export & Direct Canvas Layer Editing
+# ---------------------------------------------------------------------------
+
+def import_draft_archive_or_dir(src_path: Path, target_root: Path | None = None) -> Path:
+    """Import an existing CapCut draft directory or .zip package into standalone Coffee projects."""
+    src = Path(src_path)
+    if not src.exists():
+        raise FileNotFoundError(f"Draft source not found: {src}")
+    dest_root = Path(target_root) if target_root is not None else COFFEE_LOCAL_DRAFTS_DIR
+    dest_root.mkdir(parents=True, exist_ok=True)
+
+    if src.is_file() and src.suffix.lower() == ".zip":
+        base_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", src.stem).strip("_") or "Imported_Project"
+        dst = dest_root / base_name
+        idx = 2
+        while dst.exists():
+            dst = dest_root / f"{base_name}_{idx}"
+            idx += 1
+        dst.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(src, "r") as zf:
+            zf.extractall(dst)
+        # Handle single nested top folder inside zip
+        subs = [p for p in dst.iterdir() if p.is_dir() and not p.name.startswith("__")]
+        if not _get_primary_timeline_json(dst).exists() and len(subs) == 1:
+            inner = subs[0]
+            for child in list(inner.iterdir()):
+                shutil.move(str(child), str(dst / child.name))
+            inner.rmdir()
+    elif src.is_dir():
+        base_name = re.sub(r"[^A-Za-z0-9_.-]+", "_", src.name).strip("_") or "Imported_Project"
+        dst = dest_root / base_name
+        if dst.resolve() != src.resolve():
+            idx = 2
+            while dst.exists():
+                dst = dest_root / f"{base_name}_{idx}"
+                idx += 1
+            shutil.copytree(src, dst)
+    else:
+        raise ValueError(f"Unsupported draft package (expected directory or .zip): {src}")
+
+    if not _get_primary_timeline_json(dst).exists():
+        raise ValueError(f"Imported folder '{dst.name}' is not a valid CapCut draft (missing draft_content.json).")
+    # Sync root/timeline mirror
+    _save_draft_json(dst, _load_draft_json(dst))
+    return dst
+
+
+def export_draft_package_zip(draft_dir: Path, out_zip: Path, *, collect_media: bool = True) -> Path:
+    """Bundle a Coffee/CapCut draft (with collected local media) as a portable .zip archive."""
+    dp = Path(draft_dir)
+    if not dp.exists():
+        raise FileNotFoundError(f"Draft not found: {dp}")
+    if collect_media:
+        collect_draft_dependencies(dp)
+    out = Path(out_zip)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for f in dp.rglob("*"):
+            if f.is_dir():
+                continue
+            rel = f.relative_to(dp)
+            if rel.parts and rel.parts[0] in ("_studio_backups", "_studio_proxies"):
+                continue
+            zf.write(f, arcname=f"{dp.name}/{rel.as_posix()}")
+    return out
+
+
+def send_draft_to_capcut(draft_dir: Path, *, auto_open: bool = False) -> Path:
+    """Ensure a standalone Coffee draft lives inside CAPCUT_DRAFTS_DIR, synced & ready for CapCut."""
+    src = Path(draft_dir).resolve()
+    CAPCUT_DRAFTS_DIR.mkdir(parents=True, exist_ok=True)
+    target = (CAPCUT_DRAFTS_DIR / src.name).resolve()
+    if src != target:
+        if target.exists():
+            def _run_copy() -> None:
+                # Overwrite timeline & metadata cleanly into existing CapCut folder
+                for item in src.iterdir():
+                    if item.name in (".locked", "_studio_proxies"):
+                        continue
+                    dst_item = target / item.name
+                    if item.is_dir():
+                        if dst_item.exists():
+                            shutil.rmtree(dst_item)
+                        shutil.copytree(item, dst_item)
+                    else:
+                        shutil.copy2(item, dst_item)
+
+            run_with_safe_capcut_reload(target, _run_copy, auto_reload=auto_open)
+            return target
+        shutil.copytree(src, target, ignore=shutil.ignore_patterns("_studio_proxies", ".locked"))
+    else:
+        _save_draft_json(target, _load_draft_json(target))
+    data = _load_draft_json(target)
+    _sync_metadata(target, int(data.get("duration", 0)))
+    if auto_open and is_capcut_running():
+        switch_capcut_to_home(target.name)
+        open_draft_in_capcut(target.name, target)
+    return target
+
+
+def _find_segment_in_draft(data: dict[str, Any], segment_id: str) -> tuple[dict[str, Any], dict[str, Any], int] | None:
+    sid = str(segment_id or "").strip()
+    if not sid:
+        return None
+    for trk in data.get("tracks") or []:
+        for idx, seg in enumerate(trk.get("segments") or []):
+            if str(seg.get("id") or seg.get("segment_id") or "") == sid:
+                return trk, seg, idx
+    return None
+
+
+def _hex_to_norm_rgb(color_hex: str) -> list[float]:
+    h = str(color_hex or "#FFFFFF").strip().lstrip("#")
+    if len(h) == 6:
+        try:
+            return [round(int(h[0:2], 16) / 255.0, 4), round(int(h[2:4], 16) / 255.0, 4), round(int(h[4:6], 16) / 255.0, 4)]
+        except ValueError:
+            pass
+    return [1.0, 1.0, 1.0]
+
+
+def get_draft_layer_details(draft_dir: Path, segment_id: str) -> dict[str, Any]:
+    """Return full editable credentials for any segment clicked in preview or timeline."""
+    data = _load_draft_json(draft_dir)
+    found = _find_segment_in_draft(data, segment_id)
+    if not found:
+        return {}
+    trk, seg, idx = found
+    ttype = str(trk.get("type") or "")
+    tr = seg.get("target_timerange") or {}
+    start_sec = round(int(tr.get("start", 0)) / 1_000_000.0, 3)
+    duration_sec = round(max(0.05, int(tr.get("duration", 1_000_000)) / 1_000_000.0), 3)
+    clip = seg.get("clip") or {}
+    tf = clip.get("transform") or {}
+    sc = clip.get("scale") or {}
+    mats = data.get("materials") or {}
+    mat_id = str(seg.get("material_id") or "")
+
+    out: dict[str, Any] = {
+        "segment_id": str(seg.get("id") or segment_id),
+        "track_name": str(trk.get("name") or ttype),
+        "track_type": ttype,
+        "segment_index": idx,
+        "start_sec": start_sec,
+        "duration_sec": duration_sec,
+        "x": float(tf.get("x", 0.0)),
+        "y": float(tf.get("y", 0.0)),
+        "scale_x": float(sc.get("x", 1.0)),
+        "scale_y": float(sc.get("y", 1.0)),
+        "rotation": float(clip.get("rotation", 0.0)),
+        "alpha": float(clip.get("alpha", 1.0)),
+        "blend_mode": str(clip.get("blend_mode") or "normal"),
+    }
+    if ttype == "text":
+        tm = next((m for m in (mats.get("texts") or []) if str(m.get("id") or "") == mat_id), {})
+        txt = str(tm.get("base_content") or "")
+        if not txt:
+            try:
+                txt = str(json.loads(tm.get("content") or "{}").get("text") or "")
+            except Exception:
+                txt = ""
+        out.update({
+            "kind": "caption",
+            "text": txt,
+            "font_size": float(tm.get("font_size", 8.5)),
+            "font_path": str(tm.get("font_path") or ""),
+            "color_hex": str(tm.get("text_color") or "#FFFFFF"),
+            "bg_hex": str(tm.get("background_color") or ""),
+            "border_hex": str(tm.get("border_color") or ""),
+        })
+    elif ttype == "video":
+        vm = next((m for m in (mats.get("videos") or []) if str(m.get("id") or "") == mat_id), {})
+        out.update({
+            "kind": "overlay" if (str(trk.get("name") or "").startswith("studio_") or "overlay" in str(trk.get("name") or "").lower()) else "video",
+            "name": str(seg.get("name") or vm.get("material_name") or Path(str(vm.get("path") or "Clip")).stem),
+            "path": str(vm.get("path") or ""),
+            "speed": float(seg.get("speed", 1.0)),
+        })
+    else:
+        out["kind"] = ttype or "other"
+    return out
+
+
+def update_draft_layer_properties(
+    draft_dir: Path,
+    segment_id: str,
+    updates: dict[str, Any],
+    *,
+    save_undo: bool = False,
+) -> dict[str, Any]:
+    """Mutate transform, timing, or text styling for a specific segment ID cleanly."""
+    if save_undo:
+        save_snapshot(draft_dir, "edit_layer", f"Edit layer {segment_id[:8]}")
+    data = _load_draft_json(draft_dir)
+    found = _find_segment_in_draft(data, segment_id)
+    if not found:
+        raise ValueError(f"Layer segment '{segment_id}' not found in draft.")
+    trk, seg, _idx = found
+    clip = seg.setdefault("clip", {})
+    tf = clip.setdefault("transform", {"x": 0.0, "y": 0.0})
+    sc = clip.setdefault("scale", {"x": 1.0, "y": 1.0})
+
+    if "x" in updates:
+        tf["x"] = round(float(updates["x"]), 4)
+    if "y" in updates:
+        tf["y"] = round(float(updates["y"]), 4)
+    if "scale" in updates:
+        sv = max(0.05, float(updates["scale"]))
+        sc["x"] = round(sv, 4)
+        sc["y"] = round(sv, 4)
+    if "scale_x" in updates:
+        sc["x"] = round(max(0.05, float(updates["scale_x"])), 4)
+    if "scale_y" in updates:
+        sc["y"] = round(max(0.05, float(updates["scale_y"])), 4)
+    if abs(float(sc.get("x", 1.0)) - float(sc.get("y", 1.0))) > 1e-4:
+        seg["uniform_scale"] = {"on": False, "value": 1.0}
+    if "rotation" in updates:
+        clip["rotation"] = round(float(updates["rotation"]), 2)
+    if "alpha" in updates:
+        clip["alpha"] = max(0.0, min(1.0, float(updates["alpha"])))
+    if "blend_mode" in updates:
+        clip["blend_mode"] = str(updates["blend_mode"] or "normal")
+
+    tr = seg.setdefault("target_timerange", {"start": 0, "duration": 1_000_000})
+    if "start_sec" in updates:
+        tr["start"] = max(0, int(round(float(updates["start_sec"]) * 1_000_000)))
+    if "duration_sec" in updates:
+        tr["duration"] = max(50_000, int(round(float(updates["duration_sec"]) * 1_000_000)))
+
+    if trk.get("type") == "text":
+        mats = data.setdefault("materials", {})
+        mat_id = str(seg.get("material_id") or "")
+        tm = next((m for m in (mats.get("texts") or []) if str(m.get("id") or "") == mat_id), None)
+        if tm is not None:
+            new_text = updates.get("text")
+            if new_text is not None:
+                s_val = str(new_text)
+                tm["base_content"] = s_val
+                try:
+                    cobj = json.loads(tm.get("content") or "{}")
+                except Exception:
+                    cobj = {}
+                cobj["text"] = s_val
+                styles = cobj.get("styles")
+                if isinstance(styles, list) and styles:
+                    utf16_len = len(s_val.encode("utf-16-le")) // 2
+                    styles[0]["range"] = [0, utf16_len]
+                    cobj["styles"] = [styles[0]]
+                tm["content"] = json.dumps(cobj, ensure_ascii=False)
+            if "font_size" in updates:
+                tm["font_size"] = max(2.0, min(64.0, float(updates["font_size"])))
+            if "font_path" in updates:
+                fp = str(updates["font_path"] or "")
+                tm["font_path"] = fp
+                if fp:
+                    tm["font_name"] = Path(fp).stem
+            if "color_hex" in updates:
+                ch = str(updates["color_hex"] or "#FFFFFF")
+                tm["text_color"] = ch
+                try:
+                    cobj = json.loads(tm.get("content") or "{}")
+                    rgb = _hex_to_norm_rgb(ch)
+                    for st in (cobj.get("styles") or []):
+                        st.setdefault("fill", {}).setdefault("content", {})["solid"] = {"color": rgb}
+                    tm["content"] = json.dumps(cobj, ensure_ascii=False)
+                except Exception:
+                    pass
+            if "bg_hex" in updates:
+                tm["background_color"] = str(updates["bg_hex"] or "")
+                tm["background_alpha"] = 0.85 if tm["background_color"] else 0.0
+            if "border_hex" in updates:
+                tm["border_color"] = str(updates["border_hex"] or "")
+
+    # Sync CapCut total duration if segment extended past end
+    max_end = max(
+        (int((s.get("target_timerange") or {}).get("start", 0)) + int((s.get("target_timerange") or {}).get("duration", 0))
+         for t in (data.get("tracks") or []) for s in (t.get("segments") or [])),
+        default=int(data.get("duration", 0)),
+    )
+    if max_end > int(data.get("duration", 0)):
+        data["duration"] = max_end
+    _save_draft_json(draft_dir, data)
+    return get_draft_layer_details(draft_dir, segment_id)
+
+
+def delete_draft_layer(draft_dir: Path, segment_id: str) -> bool:
+    """Remove a caption/overlay segment cleanly and save an undo snapshot."""
+    data = _load_draft_json(draft_dir)
+    found = _find_segment_in_draft(data, segment_id)
+    if not found:
+        return False
+    save_snapshot(draft_dir, "delete_layer", f"Delete layer {segment_id[:8]}")
+    data = _load_draft_json(draft_dir)
+    found2 = _find_segment_in_draft(data, segment_id)
+    if not found2:
+        return False
+    trk, _seg, idx = found2
+    trk["segments"].pop(idx)
+    _save_draft_json(draft_dir, data)
+    return True
+

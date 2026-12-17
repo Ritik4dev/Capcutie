@@ -1,0 +1,203 @@
+# fYaZjvynq6k
+Created 3 Most Underrated CapCut Effects in Just 20 Minutes!
+
+[0:00] 90% of editors never become creative editor because most of the time they blame the softwares. They think a
+[0:06] masterpiece can be created using the best tools and the problem is not with them. The real problem is you are
+[0:11] thinking in a completely wrong way because if you genuinely want to be creative, then you have to see beyond
+[0:16] the wall of problems and instead of blaming the software, you have to see how we can solve that problem. I know a
+[0:21] lot of people who use beast softwares, but they are not creative enough. They are still copy-pasting the things and I
+[0:27] also know the people who used to edit in their phones and crushing out and that's exactly what I did. While most of my
+[0:33] friends were learning beast softwares, I was still learning CapCut just because at that time I knew that the software is
+[0:39] not the real source, but the source that makes the difference is how you think and how you combine all your knowledge
+[0:45] and create a masterpiece. &gt;&gt; Okay. &gt;&gt; My name is Anmol and I am a CapCut editor. I know your reaction will be like that,
+[1:00] but those who know me react something like this. This is the video I edited 1 year ago
+[1:13] just from the single idea and then I repeatedly edited lots of videos that gained me over 28k followers and then
+[1:20] after I immediately started getting clients for freelancing and that's when I realized that the CapCut is by far the
+[1:26] fastest and easy-to-learn software that gives you the freedom to edit amazing videos without having a high-end PC.
+[1:33] That's why in this video I will show you five amazing effects that were only possible to create in After Effects and
+[1:38] Premiere Pro, but now I will tell you how you can create these cool effects inside CapCut. And while teaching, I'm
+[1:44] going to be sharing all the tricks which will help you to become a pro editor. But before that, I know a lot of you
+[1:49] guys miss a lot of your clients every single day on Instagram. You lose thousands of dollars of clients on the
+[1:55] table just because you don't have clear system to make them work with you. But now, you don't need to miss any of your
+[2:00] leads anymore. Super profile can be a real hero for you. I am already using it from past 8 months. It helps automate
+[2:07] your DMs. So, whenever a client DMs you, then that tool automatically shares your calendar link or client acquisition form
+[2:13] with them. And after that, you just need to hop on the meeting with your client and you close them. Where other tools
+[2:19] like ManyChat and Zoho Chat charges cash for this automation and also gives you the DM contact limits. But Super profile
+[2:25] lets you automate your comment section and share resources with your audience for free. And even if you want to try
+[2:30] some pro features, then Super profile first month subscription costs just 99 bucks. But if that is still feels costly
+[2:37] to you, then use this code and get it for just 1 rupees. So, if you want to
+[2:40] set up a client acquisition form, so whenever your client book a call with you, you get an email with all the
+[2:45] information about their project. So, here is how to set it up. Just go to the Super profile and login with your email
+[2:51] and connect it with your main account. Once your personal detail are set up, your dash board will look like this,
+[2:56] right? Then go to auto DMs. Then what you need to do, just create automation, choose your platform, and here you can
+[3:01] see all the types of automations [music] you can run, right? So, let's click in first. Here you will see full dashboard.
+[3:07] And right now, here you need to add any specific word your client uses to DM you. For example, work or project or
+[3:14] editor, it can be. Here you can set how long the automation should take to reply. And also, if you want, you can
+[3:19] turn on this ask to follow option. And you can turn on this option as well, which is ask their emails. Now, scroll
+[3:25] down a bit. Here you will set up your primary message, like message you want to send to your client. It can be
+[3:30] Calendly link, it can be your website, or it can be direct meet link. Or you can also set up a follow-up message by
+[3:37] setting timing and the next message content. Now, just confirm and launch. And it's time to check it out.
+[3:45] So, here you can see our automation has finally worked. And if you want to try it, go to the description and click to
+[3:50] the first link. So, let's continue our video. So, the first effect is what I call object inside text effect. So, just
+[3:57] go to the CapCut and go to the sticker, then go to the shapes and drag and drop
+[4:01] this one shape into the timeline. And right now, what we need to do, we need to create a background here. So, I'm
+[4:06] just adjusting it. And now, just go to the color and change the color to black. So, here is our background and right
+[4:13] click on it and create compound clip. Now, what you need to do, just go over the text and drag and drop the text into
+[4:19] the timeline and write your text. And then go to the font and choose the font. For example, this is the perfect
+[4:26] font. And now, what I'm going to do, I'm just holding this border. And when you do that, it will be converted into two
+[4:32] lines, first and second one. Now, what you need to do, just go over the line and reduce line to minus four. It's
+[4:39] perfect. And you can increase the size of it as well. Right now, it's looking better. And when you go over here, I
+[4:45] have downloaded this one coffee PNG. So, just hold it and drag and drop into the timeline like this. And what And right
+[4:53] now, what we need to do, just go to the remove background and hit the auto removal cuz we need to remove the
+[4:59] background of it. And now, what you need to do, just copy this one text and paste it over here. And drag and drop it over
+[5:08] here, right? So, there are two text here you can see. And between them, this is our PNG of coffee, right? There is our
+[5:16] PNG of coffee. I'm going to select the first one and the second one text and just go to the stroke section and turn
+[5:23] on the stroke. And I'm going to turn it to white and keep this value to four. Four will be perfect. And now, look
+[5:31] carefully what you need to do, just select the first text and go to the color and change the color to green like
+[5:37] this. And now, what you need to do, right click on it and create compound clip. And now, again, go to the video,
+[5:43] go to the remove background and turn on chroma key and choose the color picker and choose the green color. It's looking
+[5:49] good and now increase the value of clean up edge like this. And now here you can see our stroke is slightly visible. So
+[5:56] now what we need to do just double click on it and I'm going to select the text
+[6:00] and I just want to increase the thickness of a stroke to six, right? And just again go to the first one text and
+[6:08] increase the thickness to six. Now it's looking better and here you can see when I click over this and here you can see I
+[6:15] just selected the puppy PNG and now I can move this and now here you can see how amazing this effect is. So now we
+[6:21] are going to animate it. So first of all what we need to do just go to the basic
+[6:25] and go to the transform and add the key frame then go backward in the timeline. I'm just reducing a scale to one and I'm
+[6:33] also rotating it to 180°. Now right click on the key frame and click on show all preset and choose
+[6:40] cubic out. So it will be looking like this. Right? Now we need to animate both of these
+[6:46] texts here. So just go to the transform and add a key frame in both of these texts and select both of these layers
+[6:53] and move them like that. Right click on key frame, click on show all preset and choose cubic out. Again right click on
+[7:00] it, do same with the second one. So this is how you can create this amazing text effect what I call object behind the
+[7:05] text. So the second effect is this amazing drop shadow effect. So in order to do that just go to the CapCut and go
+[7:12] to the stickers and drag and drop this one shape into the timeline because we need to create the background of this
+[7:17] shape. So I'm just customizing it. I just wanted to keep the color to white and now I have downloaded this one money
+[7:23] PNG that you can easily download from Pinterest. So now what we are going to do just drag and drop it into the
+[7:28] timeline. So the fastest step is to just remove the background of it like that. First looking like this then go to the
+[7:35] text and drag and drop the default text into the timeline. Write your texts &gt;&gt; And go to the fonts and choose the font
+[7:43] that you use. I'm just increasing the size of it. So it's looking like this over the money. So it's looking way
+[7:50] better because it seems like the money color. Now we can adjust it more like that and I can adjust the color. This
+[7:58] one is perfect color that we can use, right? So first of all, this is our color and I just wanted to increase the
+[8:04] size of it. So it's looking like this. And now what we need to do, just go over
+[8:08] here and go to the transform and add the keyframe onto the text and go backward in the timeline and drag and drop the
+[8:14] text over here. Then go to the animation and choose fade in or you can choose the blur fade in.
+[8:21] Good. And I'm just increasing the distance between the keyframes. Right click on it and go to the show all
+[8:26] preset and choose cubic out. It's looking like this. Now what we need to do here, we need to animate this one. So
+[8:32] just go to the transform and again add the keyframe onto this money PNG. Then go to the backward in the timeline and I
+[8:39] just wanted to add it look like this over here. Then go to the animation and add fade in so it will be looking like
+[8:45] this. Right click on it and go to the show all preset and choose cubic out, right? So it's looking like this. And
+[8:51] right now I just wanted to add the drop shadow into this one money PNG. So what you need to do, just hold the alt into
+[8:57] your keyboard and make it compound clip. So right now what you need to do, just duplicate this one layer by holding alt
+[9:03] in your keyboard. Look like this. And right click on the first one, create compound clip. Then go to the curves and
+[9:09] drag the curve to down. So right now here you can see the color of the PNG has been changed. So right now what we
+[9:15] need to do, just adjust it like this and reduce the opacity of it. So it will be
+[9:21] looking like shadow. Then go to the effect and search for blur. So here is your blur effect. Just drag
+[9:28] and drop it into the first one layer and adjust it according to you. And you can adjust the and you can you and you can
+[9:34] adjust the and you can adjust and you can adjust the intensity of blur. I'm just keeping it to 80 and you can also
+[9:41] increase the opacity of the shadow. So, it will be looking like this. So, it's looking better, right? So, this is how
+[9:46] you can create drop shadow effect inside CapCut. And this is the time to dive in the next one, which is morphing effect.
+[9:52] So, here we go to create this amazing morphing effect inside CapCut. So, first of all, what do you need to do? Just
+[9:58] again go to the sticker, then drag and drop this one shape layer into the timeline and now we don't need to create
+[10:03] any background. We just need to decrease the size of this square shape. So, what do you need to do? Just hold the shift
+[10:09] on your keyboard and reduce the size of it. And now here you can see corner radius icons. So, just hold one of them
+[10:16] and move them like this. So, your square shape will be converted into the circle and I'm just adjusting the keyframe to
+[10:22] to over here, then go backward in the timeline and I just wanted to keep the scale to one. So, here you can see our
+[10:28] keyframe has been added automatically. So, our animation is looking like this right now and I just wanted to change
+[10:35] the color of it as well and you can also turn on the stroke, what I'm doing right
+[10:39] now. I just wanted to change the color of the fill and reduce the weight of a stroke,
+[10:45] right? So, it's looking like this. Adjust your keyframe and right-click on it and click on show all presets and
+[10:51] click on cubic out. So, it will make your icon smoother or either what you can do, here we can create little bit
+[10:57] little bit bouncing effect. So, you can choose rebound out keyframe. So, it will give us a little bouncing effect. So,
+[11:05] now what you need to do? Just go ahead and again go to the transform and turn off the uniform scale. Then what you
+[11:10] need to do? Just go to the corner radius and add keyframe into it. So, you will be able to adjust corner radius as well.
+[11:17] Then go ahead and now stretch your circle like this and reduce the corner radius like this and I'm just adjusting
+[11:24] the rectangle and now right-click onto the keyframe, click on show all set and click rewind out. So, it's looking like this, right?
+[11:33] So, right now I just downloaded this one profile picture that I needed to add here. Just remove the background of and
+[11:40] I'm going to adjust it to over here and keep in mind the key frames as well, right? And I just wanted to add over
+[11:46] here, right? Now, what you need to do just add the key frame into this profile image in the layer, then go backward and
+[11:53] reduce the scale to zero. Now, it will be looking like this. Now, what you need to do just go over to
+[12:00] the this one key frame and add a key frame again, and then go over this one key frame and we need to keep it here. I
+[12:08] think the corner radius is too much less, so I just wanted to adjust it. And now go to the text and I just wanted to
+[12:15] add the text. So, after adjusting text, I just wanted to then change the font of it. This one
+[12:21] is best or I just wanted to keep it little bit thin. Oh, it's it's good. And again duplicate the text.
+[12:30] So, it's looking like this. And now we need to animate this text, right? Like this. Right click onto this one profile
+[12:38] and go to the is. Uh, it's looking good. You can choose a rebound out. And here is your morphing effect is ready. And
+[12:45] here is your morphing effect is ready, which is the circle is converting into the uh square, right? Like which is
+[12:53] which is circle is converting into the rectangle shape. Like this. Because here you can see it looks
+[13:02] amazing when you use it in your client videos and you can also impress your clients using this one morphing effect.
+[13:09] So, this is the time to dive in the next effect, which is new highlighting effect. Again, just go over your CapCut
+[13:14] and go to the text and drag and drop the default text into the timeline and drag and drop the default text into the
+[13:19] timeline. Then go to your font. Then go to the font and choose your font. It's looking like this. And now what you need to do
+[13:27] just duplicate this one layer by holding Alt in your keyboard like this. And then go to the sticker and then go to the
+[13:34] sticker and drag and drop the sticker between both of these texts. And then and then go to the sticker and then and
+[13:40] then go to the stickers, go to the shapes and drag and drop this one shape between both of these texts. And now,
+[13:46] just adjust it like this. And now, change the color to white. Right? I just wanted to change the color
+[13:54] to white. Here you can see the duplicated one text layer. Now, what you need to do just go to the colors and
+[13:59] change the color to black. Now, select both of these layers and right click on it and create compound clips. Then then
+[14:06] go to the video, go to the mask and click on the add mask and choose the split button. And here you can see the
+[14:11] split mask just so just rotate it. Move over here. Just go backward in the timeline and add a keyframe into the
+[14:18] mask like this. Then go ahead and move the split mask like this. Then right click on it and then and then right
+[14:25] click on the sole preset and choose the ease or quad ease, whatever fits for you. Like this, it's looking like this.
+[14:32] And I'm just adjusting the keyframes distance. And now, here you can see this has been created and it's looking
+[14:39] amazing. So, if you want to animate all of these and if so so right now what we
+[14:44] are going to do So, right now I just wanted to animate this one as well. So, I just wanted to keep it over here and
+[14:50] increase the length of first one text and increase the length of first one layer and choose the animation whatever
+[14:56] fits for you. Like this one. Or you can this like this. All right, like this. And if you edit sales videos, then you
+[15:07] can use this amazing animation into it. So, this is how you can create new highlighting text effect. So, this is
+[15:13] how you can create new highlighting text effect. Now, this is the time to dive in the last one, which is fake glossy
+[15:18] effect. So, just go over your CapCut and first of all, I just wanted to make this player vertical. So, just go over this
+[15:24] one icon and click on the vertical. So, here you can see your new vertical layout. And here I have imported one of
+[15:30] my client video. So, just drag and drop into the timeline. And go to the ratio and I just wanted to change the ratio to
+[15:36] 9:16. So, it's looking like this. So, the first thing that we need to do right now, just go to the stickers and again
+[15:43] drag and drop this one shape into the timeline. And I'm just adjusting around the corners as well, like this.
+[15:50] And just again go to the stroke and I just wanted to keep it completely white. Or this one color will be perfect. And
+[15:58] now what you need to do, just go over to the fill and I just wanted to keep the
+[16:02] fill to gray, something. And I just wanted to decrease the weight of the stroke. And right now I have imported
+[16:08] this one profile picture and this one blue tick as well. So, just drag and drop it into the timeline. Then go to
+[16:14] the mask and add the circle mask and I'm I want to make it look like this. Then
+[16:19] reduce the size of it, right? Adjust it like this. And now what you need to do, just go to
+[16:26] the text and drag and drop the default text into the timeline. And I just wanted to type here Alex Hormozi.
+[16:33] Because we need to make it look like this, this one profile, right? So, I'm just adjusting over it over here and
+[16:40] change your font. I just I'm just using this one font. Now what you need to do, just again go to the media and drag and
+[16:47] drop this one PNG. Then go to the remove background and add the auto removal, remove the background of it, add it over
+[16:54] here. Now again duplicate this one text and I'm just adding new text. And I'm just changing font to light,
+[17:03] like this. It will look like this. Now we need to add the bio as well. So, just go over here and I just duplicated
+[17:11] this one text, okay? So, now again duplicate this one text. Now what we need to do, I just wanted to copy the
+[17:17] bio of Alex Hormozi, which is this one. I mean this one, right? Perfect. Okay. So, I just want to place it over here
+[17:27] and go to the alignment and choose this one, paragraph. And here you can see there is a gap
+[17:32] between these lines. So, I just wanted to remove that gap. So, I'm just removing that gap as well. Okay.
+[17:41] Now, it's looking better. I'm just changing the font. Again, this one. And again, I just wanted to remove this one, entrepreneur
+[17:49] text, and reduce the line space between them. Reduce the size, so it will be looking like this. Now, what you need to
+[17:56] do, just again duplicate the text and paste the entrepreneur word and make it look like this. So, it's looking like
+[18:03] our perfect Instagram profile. Now, what you need to what we need to do, we need to animate all these texts, right? So,
+[18:10] just go over the texts and start adding key frame. And select all of these texts, then go
+[18:17] backward into the timeline, and hold shift in your timeline, and move them like this. Then, what you need to do,
+[18:22] just go to the animation and add and add the blur fade in. And here you can see
+[18:27] the distance is too much, so I'm going to make them shorter. I'm going to make them shorter and adjust them over here.
+[18:34] Right click on them, show preset, choose cubic out. And do same with all texts. And here you
+[18:42] can see I have not added the key frame into this one PNG, so it's the position of this PNG has been changed. So, I just
+[18:48] wanted to keep it over here, and I just added the key frame onto it. And again, I just wanted to drag it over here, go
+[18:54] to the animation and choose fade in, so it will be looking like this. Right click on it and add the fade
+[19:00] fade one. And I just wanted to adjust them one by one. Like this is the bio, and this is the
+[19:07] entrepreneur word, which must come first. So, it will be like this. Right? Okay, perfect. And now here you
+[19:15] can see our profile picture is not animating. So, now again add the key frame into it. And move it over here. Go to the
+[19:22] animation. Go to the fade in. So, it will be looking like this. All right, click on it. Move profile picture. Okay,
+[19:27] perfect. Now, what you need to do just select all these text. And now what you need to do just select all these layers
+[19:33] and right click on it and create compound clip. Now, go to the video. Go to the mask. Click on the add mask.
+[19:39] And click on the split and drag the split over here. And So, here you can see it's animating right now. Here you
+[19:45] can see it's looking like glassy effect, but it's not completely glassy effect. Because here you can see there is no
+[19:51] blur behind this one card. So, we need to make it completely card. So, in order to do that what we need to do just
+[19:57] duplicate this one raw video layer. So, in order to do that what we need to do just duplicate this one layer like this,
+[20:04] right? And place it over here. And now what we need to do just go to the mask
+[20:08] and again go to the rectangle. And make the rectangle exactly in the same size like this. And make it round. And I'm
+[20:15] just adjusting it. Okay, I think it's perfect right now. So, what do we need to do right now?
+[20:23] Just go to the effect again and add the blur into this one. So, here you can see
+[20:27] our blur has been added here. Here you can see it's looking amazing. And now it's looking like premium effect. And
+[20:35] now we can make it more premium. So, what do you need to do just duplicate this one text layer like over here and
+[20:40] make it completely white and increase the opacity. Right click on it and create compound clip. Then again go to the mask and
+[20:48] click on the add mask. Then go to the film strip and adjust it like this. Right over here. And now increase the
+[20:56] feather of it. And reduce the opacity. So, it's looking like better right now. It's looking better, right? Now, what do we need to
+[21:05] do just select all these PNG. Now, now what you need to do, just select all these layers. Now, what you need to do,
+[21:11] just select all these layer and create compound clip. And I'm just trimming it. And again, add the keyframe onto this
+[21:16] layer, then go backward in the timeline. And now, place it over here. Then, go to the animation and add fade in. And right
+[21:22] click on it and click on show all presets and choose cubic out. So, it will be looking like this. So, here is
+[21:28] how you can create this premium fake glass effect inside CapCut.

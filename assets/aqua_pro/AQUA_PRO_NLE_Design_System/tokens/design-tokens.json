@@ -1,0 +1,55 @@
+{
+  "brand": "AQUA PRO \u2022 NLE STUDIO",
+  "version": "2.0.0-PremiereDocked",
+  "colorPalette": {
+    "canvas": {
+      "obsidianBase": "#0D1117",
+      "panelGlassDark": "rgba(18, 24, 34, 0.88)",
+      "panelBorderHairline": "rgba(255, 255, 255, 0.10)",
+      "warmAmberGlow": "linear-gradient(145deg, #8C5E42 0%, #241C1A 60%, #10141C 100%)"
+    },
+    "surfaces": {
+      "porcelainCardRest": "#EEF2F6",
+      "porcelainCardHover": "#FFFFFF",
+      "activeLiquidPool": "linear-gradient(135deg, #1E3A5F 0%, #0F172A 65%, #3B1D2A 100%)",
+      "activeRimSpecular": "#38BDF8"
+    },
+    "accents": {
+      "primaryCobalt": "#2563EB",
+      "aquaCyan": "#38BDF8",
+      "warmExportAmber": "linear-gradient(135deg, #D99B72 0%, #9E6340 100%)",
+      "waveformCyan": "#22D3EE"
+    },
+    "text": {
+      "onDarkPrimary": "#F8FAFC",
+      "onDarkSecondary": "#94A3B8",
+      "onPorcelainPrimary": "#0F172A",
+      "onPorcelainSecondary": "#475569"
+    }
+  },
+  "typography": {
+    "displayFont": "Plus Jakarta Sans, Satoshi, sans-serif",
+    "uiControlFont": "Inter Display, SF Pro Display, sans-serif",
+    "monospaceTimecodeFont": "JetBrains Mono, Geist Mono, monospace"
+  },
+  "layoutGrid": {
+    "topToolbarHeightPx": 44,
+    "leftBoosterDockWidthPx": 320,
+    "effectControlsWidthPx": 672,
+    "programMonitorWidthPx": 876,
+    "bottomTimelineHeightPx": 432,
+    "cardGridGapPx": 12
+  },
+  "animations": {
+    "liquidColorInversionSwap": {
+      "durationMs": 320,
+      "spring": {
+        "stiffness": 420,
+        "damping": 28,
+        "mass": 0.8
+      },
+      "svgGooeyBlurStdDeviation": 10,
+      "svgColorMatrix": "1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -9"
+    }
+  }
+}

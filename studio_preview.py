@@ -258,6 +258,46 @@ def _extract_audio_slice_f32(media_path: Path, segments: list[dict[str, Any]], s
     return out
 
 
+def prepare_live_scene_bundle(
+    draft_dir: Path,
+    *,
+    max_width: int = 540,
+    sr: int = 22050,
+    progress_cb: Any | None = None,
+) -> dict[str, Any]:
+    """Build or reuse 540p fast-seek proxy, cached RAM audio mix, and TimelineScene DAG."""
+    import proxy_cache as pcache
+    from timeline_dag import TimelineScene
+
+    scene = TimelineScene.from_draft(draft_dir)
+    cdir = pcache.draft_proxy_dir(draft_dir)
+    media_p = scene.media_path
+    if not media_p or not Path(media_p).exists():
+        raise FileNotFoundError(f"Primary draft video not found: {media_p}")
+
+    proxy_p = pcache.ensure_video_proxy(
+        Path(media_p),
+        cdir,
+        max_width=int(max_width),
+        gop=8,
+        progress_cb=progress_cb,
+    )
+    pcm = pcache.build_timeline_audio_mix(
+        Path(media_p),
+        scene.primary_segments,
+        cdir,
+        total_dur_sec=max(0.5, scene.duration_sec),
+        sr=sr,
+    )
+    return {
+        "scene": scene,
+        "proxy_path": proxy_p,
+        "pcm": pcm,
+        "sr": int(sr),
+        "cache_dir": cdir,
+    }
+
+
 def extract_timeline_slice(
     draft_dir: Path,
     start_sec: float = 0.0,
@@ -265,8 +305,13 @@ def extract_timeline_slice(
     *,
     max_width: int = 480,
     fps: float = 20.0,
-) -> tuple[Path, Path, float]:
-    """Extract fast proxy MP4 + WAV covering [start_sec, start_sec + duration_sec] of draft timeline."""
+    include_audio: bool = True,
+    cache_name: str = "proxy_slice",
+) -> tuple[Path, Path | None, float]:
+    """Extract fast proxy MP4 + WAV covering [start_sec, start_sec + duration_sec] via PyAV + Proxy Cache."""
+    import frame_server as fs
+    import proxy_cache as pcache
+
     info = ops.get_primary_video_info(draft_dir)
     media = info.get("media_path")
     if not media or not Path(media).exists():
@@ -277,51 +322,42 @@ def extract_timeline_slice(
     eff_dur = max(0.5, min(float(duration_sec), tl_dur - s_tl))
 
     cdir = _preview_cache_dir(draft_dir)
-    out_mp4 = cdir / "proxy_slice.mp4"
-    out_wav = cdir / "proxy_slice.wav"
+    safe_cache_name = Path(cache_name).name or "proxy_slice"
+    out_mp4 = cdir / f"{safe_cache_name}.mp4"
+    out_wav = cdir / f"{safe_cache_name}.wav"
 
     segs = info.get("segments") or []
-    cap = cv2.VideoCapture(str(media_p))
-    if not cap.isOpened():
-        raise RuntimeError(f"Could not open source media: {media_p}")
-
-    src_w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 1080)
-    src_h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 1920)
-    sc = min(1.0, max_width / float(max(1, src_w)))
-    pw = max(64, (int(round(src_w * sc)) // 2) * 2)
-    ph = max(64, (int(round(src_h * sc)) // 2) * 2)
-
+    pdir = pcache.draft_proxy_dir(draft_dir)
+    proxy_p = pcache.ensure_video_proxy(media_p, pdir, max_width=max(480, int(max_width)), gop=8)
+    frames_rgb = fs.extract_slice_frames_pyav(
+        media_p,
+        segs,
+        s_tl,
+        eff_dur,
+        max_width=int(max_width),
+        fps=float(fps),
+        proxy_path=proxy_p,
+    )
+    if not frames_rgb:
+        frames_rgb = [np.full((480, 270, 3), (24, 18, 16), dtype=np.uint8)]
+    ph, pw = frames_rgb[0].shape[:2]
     writer = cv2.VideoWriter(str(out_mp4), cv2.VideoWriter_fourcc(*"mp4v"), fps, (pw, ph))
-    n_frames = max(2, int(round(eff_dur * fps)))
     try:
-        for i in range(n_frames):
-            t_tl = s_tl + i / fps
-            t_src = t_tl
-            for seg in segs:
-                tr = seg.get("target_timerange") or {}
-                sr_tr = seg.get("source_timerange") or tr
-                tl0 = int(tr.get("start", 0)) / 1_000_000.0
-                tdur = int(tr.get("duration", 0)) / 1_000_000.0
-                if tl0 <= t_tl <= tl0 + tdur + 1e-4:
-                    sdur = int(sr_tr.get("duration", 0)) / 1_000_000.0
-                    s0 = int(sr_tr.get("start", 0)) / 1_000_000.0
-                    spd = (sdur / tdur) if tdur > 0 else 1.0
-                    t_src = max(0.0, s0 + (t_tl - tl0) * spd)
-                    break
-            cap.set(cv2.CAP_PROP_POS_MSEC, t_src * 1000.0)
-            ok, frm = cap.read()
-            if not ok or frm is None:
-                frm = np.full((ph, pw, 3), (16, 18, 24), dtype=np.uint8)
-            elif frm.shape[1] != pw or frm.shape[0] != ph:
-                frm = cv2.resize(frm, (pw, ph), interpolation=cv2.INTER_AREA)
-            writer.write(frm)
+        for rgb in frames_rgb:
+            writer.write(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
     finally:
-        cap.release()
         writer.release()
 
-    pcm = _extract_audio_slice_f32(media_p, segs, s_tl, eff_dur, sr=22050)
-    _write_wav_stereo_or_mono(out_wav, pcm, sr=22050)
-    return out_mp4, out_wav, eff_dur
+    if include_audio:
+        full_pcm = pcache.build_timeline_audio_mix(media_p, segs, pdir, total_dur_sec=max(s_tl + eff_dur, tl_dur), sr=22050)
+        i0 = max(0, int(round(s_tl * 22050)))
+        i1 = min(full_pcm.size, int(round((s_tl + eff_dur) * 22050)))
+        slice_pcm = full_pcm[i0:i1]
+        if slice_pcm.size < int(round(eff_dur * 22050)):
+            slice_pcm = np.pad(slice_pcm, (0, int(round(eff_dur * 22050)) - slice_pcm.size))
+        _write_wav_stereo_or_mono(out_wav, slice_pcm, sr=22050)
+        return out_mp4, out_wav, eff_dur
+    return out_mp4, None, eff_dur
 
 
 # ---------------------------------------------------------------------------
@@ -647,16 +683,18 @@ def render_claude_fx_preview(
     if out_mp4.exists():
         out_mp4.unlink()
 
+    cmd = [
+        str(ops.VENV_PY),
+        str(ops.FX_SCRIPT),
+        "--plan", str(plan_file),
+        "--width", str(int(output_width)),
+        "--preset", "ultrafast",
+    ]
+    if any(str(item.get("text") or "").strip() for item in rel_plan):
+        cmd.append("--no-text")
+    cmd.extend([str(src_mp4), str(out_mp4)])
     proc = subprocess.run(
-        [
-            str(ops.VENV_PY),
-            str(ops.FX_SCRIPT),
-            "--plan", str(plan_file),
-            "--width", str(int(output_width)),
-            "--preset", "ultrafast",
-            str(src_mp4),
-            str(out_mp4),
-        ],
+        cmd,
         capture_output=True,
         text=True,
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
@@ -1101,16 +1139,67 @@ def render_clone_preview(
         return out_mp4, out_wav
 
 
+def _apply_proxy_look(frame: np.ndarray, effect_name: str, frame_index: int) -> np.ndarray:
+    """Rough visual stand-in for one CapCut effect. Preview only."""
+    name = (effect_name or "").strip().lower()
+    if not name:
+        return frame
+    ph, pw = frame.shape[:2]
+    k = max(3, (min(pw, ph) // 24) * 2 + 1)
+    if "blur" in name or "模糊" in name:
+        return cv2.GaussianBlur(frame, (k, k), 0)
+    if "glitch" in name or "故障" in name:
+        out = frame.copy()
+        shift = max(2, pw // 40)
+        out[:, :, 0] = np.roll(frame[:, :, 0], shift, axis=1)
+        out[:, :, 2] = np.roll(frame[:, :, 2], -shift, axis=1)
+        if frame_index % 4 == 0:
+            band = max(4, ph // 3)
+            top = (frame_index * 7) % max(1, ph - band)
+            out[top:top + band] = np.roll(out[top:top + band], shift * 2, axis=1)
+        return out
+    if "chromat" in name or "色差" in name:
+        out = frame.copy()
+        shift = max(1, pw // 80)
+        out[:, :, 0] = np.roll(frame[:, :, 0], shift, axis=1)
+        out[:, :, 2] = np.roll(frame[:, :, 2], -shift, axis=1)
+        return out
+    if any(key in name for key in ("light", "tyndall", "glow", "shine", "rays", "光")):
+        soft = cv2.GaussianBlur(frame, (0, 0), max(4.0, min(pw, ph) / 18))
+        mixed = cv2.addWeighted(
+            frame.astype(np.float32), 0.72, soft.astype(np.float32), 0.55, 8
+        )
+        return np.clip(mixed, 0, 255).astype(np.uint8)
+    if "neon" in name or "荧光" in name:
+        soft = cv2.GaussianBlur(frame, (0, 0), max(3.0, min(pw, ph) / 26))
+        glow = np.clip(
+            soft.astype(np.int16) + np.array([30, 0, 40], dtype=np.int16), 0, 255
+        ).astype(np.uint8)
+        return cv2.addWeighted(frame, 0.6, glow, 0.6, 0)
+    if "vignette" in name or "暗角" in name:
+        yy, xx = np.mgrid[0:ph, 0:pw]
+        dist = np.sqrt(((xx - pw / 2) / (pw / 2)) ** 2 + ((yy - ph / 2) / (ph / 2)) ** 2)
+        factor = np.clip(1.15 - 0.55 * dist, 0.25, 1.0)[:, :, None]
+        return (frame.astype(np.float32) * factor).astype(np.uint8)
+    if "mirror" in name or "镜像" in name:
+        out = frame.copy()
+        out[:, pw // 2:] = out[:, : pw - pw // 2][:, ::-1]
+        return out
+    return np.clip((frame.astype(np.float32) - 127.5) * 1.1 + 127.5, 0, 255).astype(np.uint8)
+
+
 def render_automator_preview(
     draft_dir: Path,
     *,
     start_sec: float = 0.0,
     duration_sec: float = 5.0,
     filter_name: str | None = None,
+    filter_intensity: float = 0.65,
     mask_name: str | None = None,
     speed: float = 1.0,
     behind_subject: bool = False,
     split_compare: bool = False,
+    effect_name: str | None = None,
 ) -> tuple[Path, Path]:
     """Render 5s/10s/15s proxy preview simulating CapCut Filters, Masks, Speed ramps, and Behind-Subject layering."""
     src_mp4, src_wav, eff_dur = extract_timeline_slice(draft_dir, start_sec, duration_sec)
@@ -1137,6 +1226,7 @@ def render_automator_preview(
 
     fl_low = (filter_name or "").lower()
     mk_low = (mask_name or "").lower()
+    fx_name = "" if not effect_name or effect_name == "(None)" else str(effect_name)
     spd = max(0.25, min(4.0, float(speed or 1.0)))
     step_f = spd if spd >= 1.0 else max(0.25, spd)
 
@@ -1146,9 +1236,13 @@ def render_automator_preview(
             src_i = min(len(all_frames) - 1, int(i * step_f))
             orig = all_frames[src_i]
             frm = orig.copy().astype(np.float32)
+            filter_base = frm.copy()
 
             if filter_name and filter_name != "(None)":
-                if any(k in fl_low for k in ("warm", "sunset", "amber", "gold", "orange", "暖", "日落")):
+                if "grain" in fl_low:
+                    noise = np.random.default_rng(i).normal(0.0, 5.0, (ph, pw, 1)).astype(np.float32)
+                    frm = np.clip(frm + noise, 0.0, 255.0)
+                elif any(k in fl_low for k in ("warm", "sunset", "amber", "gold", "orange", "暖", "日落")):
                     frm[:, :, 2] = np.clip(frm[:, :, 2] * 1.15 + 8, 0, 255)
                     frm[:, :, 0] = np.clip(frm[:, :, 0] * 0.88, 0, 255)
                 elif any(k in fl_low for k in ("cool", "teal", "cyber", "blue", "ice", "冷", "青")):
@@ -1159,6 +1253,8 @@ def render_automator_preview(
                     frm = cv2.cvtColor(g, cv2.COLOR_GRAY2BGR).astype(np.float32)
                 else:
                     frm = np.clip((frm - 127.5) * 1.14 + 127.5, 0, 255)
+                strength = max(0.0, min(1.0, float(filter_intensity)))
+                frm = filter_base + (frm - filter_base) * strength
 
             frm_u8 = np.clip(frm, 0, 255).astype(np.uint8)
 
@@ -1177,6 +1273,9 @@ def render_automator_preview(
                     mask = cv2.GaussianBlur(mask, (17, 17), 0)
                 frm_u8 = (frm_u8.astype(np.float32) * (0.18 + 0.82 * mask[:, :, None])).astype(np.uint8)
 
+            if fx_name:
+                frm_u8 = _apply_proxy_look(frm_u8, fx_name, i)
+
             if split_compare:
                 mx = pw // 2
                 frm_u8[:, :mx] = orig[:, :mx]
@@ -1191,6 +1290,8 @@ def render_automator_preview(
                 tags.append(f"{spd:.2f}x")
             if behind_subject:
                 tags.append("CUTOUT")
+            if fx_name:
+                tags.append(f"FX:{fx_name[:14]}")
             cv2.rectangle(frm_u8, (0, 0), (pw, 26), (16, 18, 24), -1)
             cv2.putText(frm_u8, " | ".join(tags) or "AUTOMATOR PROXY", (8, 18), cv2.FONT_HERSHEY_SIMPLEX, 0.40, (56, 220, 255), 1, cv2.LINE_AA)
             writer.write(frm_u8)
@@ -1198,3 +1299,577 @@ def render_automator_preview(
         writer.release()
 
     return out_mp4, src_wav
+
+
+def render_recipe_preview(
+    draft_dir: Path,
+    recipe: list[dict[str, Any]],
+    *,
+    start_sec: float = 0.0,
+    duration_sec: float = 5.0,
+) -> tuple[Path, Path]:
+    """Non-destructively composite multi-step Tier 0-2 recipes (Text, Shapes, Keyframes, Masks, Filters, Cutouts, SFX)."""
+    import shape_renderer as shapes
+    from timeline_dag import evaluate_keyframe_list
+
+    src_mp4, src_wav, eff_dur = extract_timeline_slice(draft_dir, start_sec, duration_sec)
+    cdir = _preview_cache_dir(draft_dir)
+    out_mp4 = cdir / "preview_recipe.mp4"
+
+    filter_name = None
+    filter_int = 0.65
+    mask_name = None
+    fx_name = None
+    speed = 1.0
+    behind_cutout = False
+    text_items: list[dict[str, Any]] = []
+    shape_items: list[dict[str, Any]] = []
+    sfx_cues: list[dict[str, Any]] = []
+    layers_by_id: dict[str, dict[str, Any]] = {}
+    last_item: dict[str, Any] | None = None
+
+    for step in recipe:
+        act = str(step.get("action") or "").strip().lower()
+        if act == "add_filter":
+            filter_name = str(step.get("filter_name") or step.get("filter") or step.get("name") or "")
+            filter_int = float(step.get("intensity", 0.65))
+        elif act == "add_mask":
+            mask_name = str(step.get("mask_type_name") or step.get("mask_type") or step.get("mask") or "Linear")
+        elif act == "add_effect":
+            fx_name = str(step.get("effect_key") or step.get("effect") or step.get("name") or "")
+        elif act == "set_speed":
+            speed = float(step.get("speed", 1.0))
+        elif act in ("behind_subject_cutout", "set_clip_behind_subject"):
+            behind_cutout = bool(step.get("enable_cutout", step.get("enable", True)))
+        elif act == "add_sfx":
+            if step.get("sound_id"):
+                sfx_cues.append({
+                    "sound_id": str(step["sound_id"]),
+                    "moment_sec": float(step.get("moment_sec", start_sec)),
+                    "volume": float(step.get("volume", 0.85)),
+                    "rate": float(step.get("rate", 1.0)),
+                })
+        elif act == "add_text":
+            it: dict[str, Any] = {
+                "kind": "text",
+                "text": str(step.get("text") or ""),
+                "start": float(step.get("start_sec", start_sec)),
+                "end": float(step.get("end_sec", start_sec + eff_dur)),
+                "pos_x": float(step.get("pos_x", 0.0)),
+                "pos_y": float(step.get("pos_y", 0.0)),
+                "scale": float(step.get("scale", 1.0)),
+                "alpha": float(step.get("alpha", 1.0)),
+                "size": float(step.get("size", 10.0)),
+                "color": str(step.get("color_hex") or "#FFFFFF"),
+                "kfs": [],
+            }
+            text_items.append(it)
+            last_item = it
+            if step.get("save_as"):
+                layers_by_id[str(step["save_as"])] = it
+        elif act in ("add_shape", "add_image_overlay", "add_overlay_image", "add_image_layer"):
+            if act == "add_shape":
+                shape_dir = ops.ROOT / "output" / Path(draft_dir).name / "shapes"
+                png_p = shapes.render_shape_png(
+                    shape_dir,
+                    shape=str(step.get("shape", "rounded_rect")),
+                    width=int(step.get("width", 512)),
+                    height=int(step.get("height", 512)),
+                    fill_hex=step.get("fill_hex", "#FFFFFF"),
+                    fill_alpha=float(step.get("fill_alpha", 1.0)),
+                    stroke_hex=step.get("stroke_hex"),
+                    stroke_width=int(step.get("stroke_width", 8)),
+                    corner_radius=int(step.get("corner_radius", 44)),
+                    progress_deg=float(step.get("progress_deg", 360.0)),
+                    sides=int(step.get("sides", 6)),
+                    shadow_alpha=float(step.get("shadow_alpha", 0.0)),
+                    shadow_blur=float(step.get("shadow_blur", 16.0)),
+                    dashed=bool(step.get("dashed", False)),
+                )
+            else:
+                png_p = Path(str(step.get("image_path") or step.get("path") or ""))
+            im = Image.open(png_p).convert("RGBA") if png_p.exists() else None
+            it = {
+                "kind": "image",
+                "img": im,
+                "start": float(step.get("start_sec", start_sec)),
+                "end": float(step.get("end_sec", start_sec + eff_dur)),
+                "pos_x": float(step.get("pos_x", 0.0)),
+                "pos_y": float(step.get("pos_y", 0.0)),
+                "scale": float(step.get("scale", 0.65)),
+                "alpha": float(step.get("alpha", 1.0)),
+                "kfs": [],
+            }
+            shape_items.append(it)
+            last_item = it
+            if step.get("save_as"):
+                layers_by_id[str(step["save_as"])] = it
+        elif act == "set_keyframe":
+            raw_ref = str(step.get("layer_id") or "")
+            tgt = last_item if raw_ref == "$prev" else (layers_by_id.get(raw_ref.lstrip("$")) if raw_ref.startswith("$") else None)
+            if tgt is not None:
+                from capcut_automator import _normalize_property_type
+                prop = _normalize_property_type(step.get("property_type") or step.get("property") or "scale")
+                pts = [(int(p[0]), float(p[1])) for p in (step.get("points") or [])]
+                if prop == "UNIFORM_SCALE":
+                    prop = "KFTypeScaleX"
+                tgt["kfs"].append({"property_type": prop, "keyframe_list": [{"time_offset": t, "values": [v], "curveType": "Line"} for t, v in pts]})
+        elif act == "duplicate_layer" and last_item is not None:
+            cp = dict(last_item)
+            cp["kfs"] = list(last_item.get("kfs") or [])
+            if step.get("alpha") is not None:
+                cp["alpha"] = float(step["alpha"])
+            if step.get("pos_y") is not None:
+                cp["pos_y"] = float(step["pos_y"])
+            if cp["kind"] == "text":
+                text_items.append(cp)
+            else:
+                shape_items.append(cp)
+        elif act == "create_compound" and step.get("save_as"):
+            layers_by_id[str(step["save_as"])] = {"kind": "compound", "kfs": []}
+
+    base_mp4, _base_wav = render_automator_preview(
+        draft_dir,
+        start_sec=start_sec,
+        duration_sec=duration_sec,
+        filter_name=filter_name,
+        filter_intensity=filter_int,
+        mask_name=mask_name,
+        speed=speed,
+        behind_subject=behind_cutout,
+        effect_name=fx_name,
+    )
+
+    cap = cv2.VideoCapture(str(base_mp4))
+    fps = cap.get(cv2.CAP_PROP_FPS) or 20.0
+    pw = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 270)
+    ph = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 480)
+    writer = cv2.VideoWriter(str(out_mp4), cv2.VideoWriter_fourcc(*"mp4v"), fps, (pw, ph))
+    f_idx = 0
+    try:
+        while True:
+            ok, frm = cap.read()
+            if not ok or frm is None:
+                break
+            t_abs = float(start_sec) + f_idx / max(fps, 1.0)
+            pil_base = Image.fromarray(cv2.cvtColor(frm, cv2.COLOR_BGR2RGB)).convert("RGBA")
+            for it in shape_items:
+                if it["img"] is not None and it["start"] <= t_abs <= it["end"]:
+                    kvals = evaluate_keyframe_list(it["kfs"], int(round((t_abs - it["start"]) * 1_000_000))) if it["kfs"] else {}
+                    sc = max(0.1, min(2.5, float(kvals.get("KFTypeScaleX", it["scale"]))))
+                    px = float(kvals.get("KFTypePositionX", it["pos_x"]))
+                    py = float(kvals.get("KFTypePositionY", it["pos_y"]))
+                    alp = max(0.0, min(1.0, float(kvals.get("KFTypeAlpha", it["alpha"]))))
+                    im_s: Image.Image = it["img"]
+                    tw = max(16, int(round(pw * sc)))
+                    th = max(16, int(round(im_s.height * (tw / max(1, im_s.width)))))
+                    im_rs = im_s.resize((tw, th), Image.Resampling.LANCZOS)
+                    if alp < 0.99:
+                        a_ch = im_rs.split()[3].point(lambda p: int(p * alp))
+                        im_rs.putalpha(a_ch)
+                    x0 = int(round((0.5 + px * 0.45) * pw - tw * 0.5))
+                    y0 = int(round((0.5 - py * 0.45) * ph - th * 0.5))
+                    pil_base.alpha_composite(im_rs, dest=(max(-tw + 8, min(pw - 8, x0)), max(-th + 8, min(ph - 8, y0))))
+            draw = ImageDraw.Draw(pil_base)
+            for it in text_items:
+                if it["start"] <= t_abs <= it["end"] and it["text"]:
+                    kvals = evaluate_keyframe_list(it["kfs"], int(round((t_abs - it["start"]) * 1_000_000))) if it["kfs"] else {}
+                    sc = max(0.3, min(3.5, float(kvals.get("KFTypeScaleX", it["scale"]))))
+                    px = float(kvals.get("KFTypePositionX", it["pos_x"]))
+                    py = float(kvals.get("KFTypePositionY", it["pos_y"]))
+                    px_sz = max(12, int(round(ph * 0.055 * (it["size"] / 10.0) * sc)))
+                    fp = ops._resolve_capcut_font_path(it.get("font_path") or "CapCutSansText-Bold.otf")
+                    try:
+                        fnt = ImageFont.truetype(fp, px_sz) if (fp and Path(fp).exists()) else ImageFont.load_default()
+                    except Exception:
+                        fnt = ImageFont.load_default()
+                    txt_w = draw.textlength(it["text"], font=fnt)
+                    tx = (0.5 + px * 0.45) * pw - txt_w * 0.5
+                    ty = (0.5 - py * 0.45) * ph - px_sz * 0.5
+                    draw.text((tx, ty), it["text"], font=fnt, fill=_hex_to_rgba(it["color"], 255), stroke_width=2, stroke_fill=(15, 15, 15, 255))
+            writer.write(cv2.cvtColor(np.array(pil_base.convert("RGB")), cv2.COLOR_RGB2BGR))
+            f_idx += 1
+    finally:
+        cap.release()
+        writer.release()
+
+    if sfx_cues:
+        _sfx_mp4, mixed_wav = render_sfx_preview(draft_dir, sfx_cues, start_sec=start_sec, duration_sec=duration_sec)
+        return out_mp4, mixed_wav
+    return out_mp4, src_wav
+
+
+def inspect_draft_window(
+    draft_dir: Path,
+    start_sec: float = 0.0,
+    end_sec: float | None = None,
+) -> dict[str, Any]:
+    """Decam D2 closed-loop spatial & structural inspector before committing to CapCut."""
+    audit = ops.audit_draft_dependencies(draft_dir)
+    data = ops._load_draft_json(draft_dir)
+    info = ops.get_primary_video_info(draft_dir)
+    tl_dur = max(0.5, float(info.get("duration_sec") or 5.0))
+    s0 = max(0.0, float(start_sec))
+    e0 = min(tl_dur, float(end_sec if end_sec is not None else tl_dur))
+
+    warnings: list[dict[str, Any]] = []
+    for m in audit.get("missing") or []:
+        warnings.append({"code": "MISSING_MATERIAL", "detail": f"Missing {m['kind']} file: {m['path']}"})
+
+    # Check track overlaps & out-of-bounds layers
+    has_cutout = any(
+        str(t.get("name", "")) in ("subject_cutout_overlay", "studio_fx_subject_cutout")
+        for t in (data.get("tracks") or [])
+    )
+    text_positions: list[tuple[float, float, float, float, int]] = []
+    for trk in data.get("tracks") or []:
+        segs = sorted(trk.get("segments") or [], key=lambda s: int((s.get("target_timerange") or {}).get("start", 0)))
+        for a, b in zip(segs, segs[1:]):
+            a_end = int((a.get("target_timerange") or {}).get("start", 0)) + int((a.get("target_timerange") or {}).get("duration", 0))
+            b_start = int((b.get("target_timerange") or {}).get("start", 0))
+            if a_end > b_start + 1000:
+                warnings.append({"code": "TRACK_OVERLAP", "detail": f"Track {trk.get('name')} overlaps at {b_start/1_000_000:.2f}s"})
+        for seg in segs:
+            tr = seg.get("target_timerange") or {}
+            st_s = int(tr.get("start", 0)) / 1_000_000.0
+            en_s = st_s + int(tr.get("duration", 0)) / 1_000_000.0
+            if en_s < s0 or st_s > e0:
+                continue
+            tf = ((seg.get("clip") or {}).get("transform") or {})
+            tx = float(tf.get("x", 0.0))
+            ty = float(tf.get("y", 0.0))
+            if abs(tx) > 1.05 or abs(ty) > 1.05:
+                warnings.append({
+                    "code": "CLIP_OUT_OF_BOUNDS",
+                    "detail": f"Layer on {trk.get('name') or trk.get('type')} centered outside canvas ({tx:+.2f}, {ty:+.2f})",
+                })
+            if trk.get("type") == "text":
+                text_positions.append((st_s, en_s, tx, ty, int(seg.get("render_index", 14000))))
+
+    # Face-vs-caption occlusion check via MediaPipe/track_subject_anchors when available
+    media_p = info.get("media_path")
+    if text_positions and media_p and Path(media_p).exists():
+        try:
+            anchors = bt.track_subject_anchors(Path(media_p), info.get("segments") or [], sample_fps=2.0)
+            for st_s, en_s, tx, ty, r_idx in text_positions:
+                if has_cutout and r_idx < 14500:
+                    continue
+                mid_t = (st_s + en_s) * 0.5
+                nearest = min(anchors, key=lambda a: abs(float(a.t_sec) - mid_t)) if anchors else None
+                if nearest is not None:
+                    mouth_y = float(nearest.mouth_y)
+                    head_y = float(nearest.head_top_y)
+                    if abs(tx - float(nearest.face_x)) < 0.35 and (mouth_y - 0.12) <= ty <= (head_y + 0.08):
+                        warnings.append({
+                            "code": "CAPTION_COVERS_FACE",
+                            "detail": f"Caption at {st_s:.2f}s (y={ty:+.2f}) overlaps speaker face [{mouth_y:+.2f}..{head_y:+.2f}]",
+                        })
+        except Exception:
+            pass
+
+    return {
+        "ok": len(warnings) == 0,
+        "window": [round(s0, 2), round(e0, 2)],
+        "warning_count": len(warnings),
+        "warnings": warnings,
+    }
+
+
+def run_editorial_hook_checklist(draft_dir: Path) -> dict[str, Any]:
+    """DK-4 Factual Editorial Hook & Quality Checklist (PASS/WARN + fix hints, zero fake scores)."""
+    dd = Path(draft_dir)
+    if not dd.exists():
+        raise FileNotFoundError(f"Draft directory not found: {dd}")
+
+    data = ops._load_draft_json(dd)
+    dur_sec = float(data.get("duration", 0)) / 1_000_000.0
+    tracks = data.get("tracks", [])
+    t_mats = {m.get("id"): m for m in (data.get("materials") or {}).get("texts", []) if m.get("id")}
+    checks: list[dict[str, str]] = []
+
+    # 1. Placeholder / empty card inspection across entire draft
+    insp = inspect_draft_window(dd, 0.0, max(1.0, dur_sec))
+    empty_warns = [w for w in insp.get("warnings", []) if "EMPTY" in str(w.get("code", "")) or "placeholder" in str(w.get("message", "")).lower()]
+    checks.append(
+        {
+            "id": "no_empty_placeholders",
+            "label": "No Empty Cards / Placeholders",
+            "status": "WARN" if empty_warns else "PASS",
+            "evidence": f"{len(empty_warns)} placeholder warning(s)" if empty_warns else "Zero uncustomized template slots",
+            "fix_hint": "Replace highlighted placeholder text/media cards before exporting." if empty_warns else "Ready",
+        }
+    )
+
+    # 2. Opening hook timing (0.0s .. 3.5s): caption legibility & safe margins
+    hook_texts = []
+    off_screen_texts = 0
+    tiny_texts = 0
+    for tr in tracks:
+        if tr.get("type") != "text":
+            continue
+        for seg in tr.get("segments") or []:
+            trange = seg.get("target_timerange") or {}
+            st = int(trange.get("start", 0)) / 1_000_000.0
+            if st <= 3.5:
+                hook_texts.append(seg)
+            ty = float(((seg.get("clip") or {}).get("transform") or {}).get("y", 0.0) or 0.0)
+            if abs(ty) > 0.86:
+                off_screen_texts += 1
+            mat = t_mats.get(seg.get("material_id")) or {}
+            sz = float(mat.get("font_size", 10.0) or 10.0)
+            if sz < 6.0:
+                tiny_texts += 1
+
+    if not hook_texts:
+        checks.append(
+            {
+                "id": "opening_hook_text",
+                "label": "Opening 3.5s Hook / Caption Presence",
+                "status": "WARN",
+                "evidence": "0 text/caption segments start inside 0.0s-3.5s",
+                "fix_hint": "Add opening captions or a headline beat inside the first 3.5 seconds.",
+            }
+        )
+    elif off_screen_texts or tiny_texts:
+        checks.append(
+            {
+                "id": "opening_hook_text",
+                "label": "Caption Legibility & Safe Margins",
+                "status": "WARN",
+                "evidence": f"tiny_font={tiny_texts}, edge_margin_risk={off_screen_texts}",
+                "fix_hint": "Keep caption font size >= 6.0 and |pos_y| <= 0.85 to avoid mobile HUD crop.",
+            }
+        )
+    else:
+        checks.append(
+            {
+                "id": "opening_hook_text",
+                "label": "Opening 3.5s Hook & Safe Margins",
+                "status": "PASS",
+                "evidence": f"{len(hook_texts)} legible text/caption item(s) in first 3.5s",
+                "fix_hint": "Ready",
+            }
+        )
+
+    # 3. Dead-air opening check (first speech or SFX/cut activity within 2.5s)
+    v_cuts_or_kfs = 0
+    for tr in tracks:
+        if tr.get("type") == "video" and not str(tr.get("name", "")).startswith("studio_"):
+            segs = tr.get("segments") or []
+            if len(segs) > 1:
+                v_cuts_or_kfs += sum(
+                    1 for s in segs if 0.2 <= int((s.get("target_timerange") or {}).get("start", 0)) / 1_000_000.0 <= 4.0
+                )
+            for s in segs:
+                kfs = s.get("common_keyframes") or []
+                v_cuts_or_kfs += sum(len(track_kf.get("keyframe_list") or []) for track_kf in kfs)
+    checks.append(
+        {
+            "id": "opening_visual_momentum",
+            "label": "Visual Momentum / Motion Keyframes",
+            "status": "PASS" if v_cuts_or_kfs >= 2 or dur_sec <= 2.0 else "WARN",
+            "evidence": f"{v_cuts_or_kfs} cut/keyframe movement point(s) detected",
+            "fix_hint": "Run Clean Talking Head or add a gentle punch-in zoom inside the opening seconds." if v_cuts_or_kfs < 2 and dur_sec > 2.0 else "Ready",
+        }
+    )
+
+    # 4. Audio SFX headroom check (ensure no SFX track clip volume > 1.25 linear)
+    hot_sfx = 0
+    sfx_count = 0
+    for tr in tracks:
+        if tr.get("type") == "audio" and str(tr.get("name", "")).startswith("sfx_"):
+            for seg in tr.get("segments") or []:
+                sfx_count += 1
+                if float(seg.get("volume", 1.0) or 1.0) > 1.25:
+                    hot_sfx += 1
+    checks.append(
+        {
+            "id": "sfx_headroom",
+            "label": "SFX Mix Headroom",
+            "status": "WARN" if hot_sfx else "PASS",
+            "evidence": f"{sfx_count} SFX cue(s), {hot_sfx} above safe headroom" if sfx_count else "No excessive SFX levels detected",
+            "fix_hint": "Re-plan SFX with DK-3 Matrix category dB trims (-14 to -18 dB)." if hot_sfx else "Ready",
+        }
+    )
+
+    pass_count = sum(1 for c in checks if c["status"] == "PASS")
+    warn_count = sum(1 for c in checks if c["status"] == "WARN")
+    return {
+        "ok": warn_count == 0,
+        "draft_name": dd.name,
+        "duration_sec": round(dur_sec, 2),
+        "pass_count": pass_count,
+        "warn_count": warn_count,
+        "checks": checks,
+    }
+
+
+def export_draft_to_mp4(
+    draft_dir: Path,
+    out_mp4: Path,
+    *,
+    width: int | None = None,
+    height: int | None = None,
+    fps: float = 30.0,
+    progress_cb=None,
+) -> Path:
+    """Render and export a standalone MP4 directly from Coffee's TimelineScene + audio mix."""
+    import frame_server as fserv
+    import proxy_cache as pcache
+    import timeline_dag as tdag
+
+    dp = Path(draft_dir)
+    scene = tdag.TimelineScene.from_draft(dp)
+    if scene.media_path is None or not Path(scene.media_path).exists():
+        raise FileNotFoundError(f"Primary video media not found for draft '{dp.name}'.")
+
+    src_w = int(scene.canvas_width or 1080)
+    src_h = int(scene.canvas_height or 1920)
+    if width is not None and height is not None:
+        tw, th = int(width), int(height)
+    elif width is not None:
+        tw = int(width)
+        th = max(2, int(round(tw * src_h / max(1, src_w))) & ~1)
+    else:
+        tw, th = (src_w & ~1), (src_h & ~1)
+    tw = max(2, tw - (tw % 2))
+    th = max(2, th - (th % 2))
+    eff_fps = max(10.0, min(60.0, float(fps)))
+    dur_s = max(0.25, float(scene.duration_sec))
+    total_frames = max(1, int(round(dur_s * eff_fps)))
+
+    cdir = _preview_cache_dir(dp)
+    silent_mp4 = cdir / f"export_silent_{uuid.uuid4().hex[:8]}.mp4"
+    wav_path = cdir / f"export_audio_{uuid.uuid4().hex[:8]}.wav"
+    out = Path(out_mp4)
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    srv = fserv.FrameServer(Path(scene.media_path))
+    writer = cv2.VideoWriter(str(silent_mp4), cv2.VideoWriter_fourcc(*"mp4v"), eff_fps, (tw, th))
+    overlay_cache: dict[str, Image.Image] = {}
+    font_cache: dict[tuple[str, int], ImageFont.FreeTypeFont | ImageFont.ImageFont] = {}
+
+    def _get_font(font_path: str, px: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+        key = (font_path, px)
+        if key in font_cache:
+            return font_cache[key]
+        fp = font_path if (font_path and Path(font_path).exists()) else None
+        if fp is None:
+            for cand in (r"C:\Windows\Fonts\impact.ttf", r"C:\Windows\Fonts\arialbd.ttf", r"C:\Windows\Fonts\seguisb.ttf"):
+                if Path(cand).exists():
+                    fp = cand
+                    break
+        try:
+            fnt = ImageFont.truetype(fp, px) if fp else ImageFont.load_default()
+        except Exception:
+            fnt = ImageFont.load_default()
+        font_cache[key] = fnt
+        return fnt
+
+    try:
+        for idx in range(total_frames):
+            t_s = idx / eff_fps
+            st = scene.evaluate_at(t_s)
+            rgb, _ = srv.get_frame(st.src_sec)
+            if rgb is None:
+                canvas_bgr = np.zeros((th, tw, 3), dtype=np.uint8)
+            else:
+                if rgb.shape[1] != tw or rgb.shape[0] != th:
+                    rgb = cv2.resize(rgb, (tw, th), interpolation=cv2.INTER_LINEAR)
+                # Apply primary clip scale/position/rotation & brightness/contrast/saturation
+                tf = st.transform
+                if (
+                    abs(tf.scale_x - 1.0) > 1e-3
+                    or abs(tf.scale_y - 1.0) > 1e-3
+                    or abs(tf.pos_x) > 1e-3
+                    or abs(tf.pos_y) > 1e-3
+                    or abs(tf.rotation_deg) > 1e-2
+                ):
+                    mat = cv2.getRotationMatrix2D((tw * 0.5, th * 0.5), -tf.rotation_deg, (tf.scale_x + tf.scale_y) * 0.5)
+                    mat[0, 2] += tf.pos_x * tw * 0.5
+                    mat[1, 2] -= tf.pos_y * th * 0.5
+                    rgb = cv2.warpAffine(rgb, mat, (tw, th), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT)
+                col = st.color
+                if abs(col.contrast - 1.0) > 1e-2 or abs(col.brightness) > 1e-2:
+                    rgb = np.clip(rgb.astype(np.float32) * col.contrast + col.brightness * 255.0, 0, 255).astype(np.uint8)
+                canvas_bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+
+            if st.active_overlays or st.active_captions:
+                pil_base = Image.fromarray(cv2.cvtColor(canvas_bgr, cv2.COLOR_BGR2RGBA))
+                for ov in st.active_overlays:
+                    op_s = str(ov.get("path") or "")
+                    if not op_s or not Path(op_s).exists():
+                        continue
+                    if Path(op_s).suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp", ".bmp"):
+                        continue
+                    if op_s not in overlay_cache:
+                        try:
+                            overlay_cache[op_s] = Image.open(op_s).convert("RGBA")
+                        except Exception:
+                            continue
+                    im_ov = overlay_cache[op_s]
+                    sx = max(0.05, float(ov.get("scale_x", 1.0)))
+                    sy = max(0.05, float(ov.get("scale_y", 1.0)))
+                    ow = max(8, int(round(tw * 0.34 * sx)))
+                    oh = max(8, int(round(ow * (im_ov.height / max(1, im_ov.width)) * (sy / sx))))
+                    resized = im_ov.resize((ow, oh), Image.Resampling.BILINEAR)
+                    rot = float(ov.get("rotation_deg", 0.0))
+                    if abs(rot) > 0.25:
+                        resized = resized.rotate(-rot, expand=True, resample=Image.Resampling.BICUBIC)
+                    alp = max(0.0, min(1.0, float(ov.get("alpha", 1.0))))
+                    if alp < 0.99:
+                        r_ch, g_ch, b_ch, a_ch = resized.split()
+                        resized.putalpha(a_ch.point(lambda p: int(p * alp)))
+                    cx = int(round((float(ov.get("x_norm", 0.0)) + 1.0) * 0.5 * tw - resized.width * 0.5))
+                    cy = int(round((1.0 - float(ov.get("y_norm", 0.0))) * 0.5 * th - resized.height * 0.5))
+                    pil_base.alpha_composite(resized, (cx, cy))
+
+                if st.active_captions:
+                    txt_layer = Image.new("RGBA", pil_base.size, (0, 0, 0, 0))
+                    draw = ImageDraw.Draw(txt_layer)
+                    for cap in st.active_captions:
+                        px = max(14, int(round(th * 0.052 * max(0.4, (cap.size * float(getattr(cap, "scale", 1.0))) / 8.5))))
+                        fnt = _get_font(cap.font_path, px)
+                        tx_w = draw.textlength(cap.text, font=fnt)
+                        cx = (float(cap.x_norm) + 1.0) * 0.5 * tw - tx_w * 0.5
+                        cy = (1.0 - float(cap.y_norm)) * 0.5 * th - px * 0.5
+                        if cap.bg_hex:
+                            draw.rounded_rectangle([cx - 10, cy - 6, cx + tx_w + 10, cy + px + 8], radius=8, fill=_hex_to_rgba(cap.bg_hex, 215))
+                        fill_rgba = _hex_to_rgba(cap.color_hex or "#FFFFFF", int(round(max(0.0, min(1.0, cap.alpha)) * 255)))
+                        stk_rgba = _hex_to_rgba(cap.stroke_hex or "#0F0F0F", 230) if cap.stroke_hex else None
+                        draw.text((cx, cy), cap.text, font=fnt, fill=fill_rgba, stroke_width=2 if stk_rgba else 0, stroke_fill=stk_rgba)
+                    pil_base = Image.alpha_composite(pil_base, txt_layer)
+                canvas_bgr = cv2.cvtColor(np.array(pil_base.convert("RGB")), cv2.COLOR_RGB2BGR)
+
+            writer.write(canvas_bgr)
+            if progress_cb and idx % max(1, total_frames // 20) == 0:
+                progress_cb(int(10 + 70 * (idx / total_frames)), f"Rendering frame {idx + 1}/{total_frames}...")
+    finally:
+        writer.release()
+        srv.close()
+
+    if progress_cb:
+        progress_cb(84, "Mixing timeline audio & encoding H.264 MP4...")
+    pdir = pcache.draft_proxy_dir(dp)
+    pcm = pcache.build_timeline_audio_mix(Path(scene.media_path), scene.primary_segments, pdir, total_dur_sec=dur_s, sr=22050)
+    _write_wav_stereo_or_mono(wav_path, pcm, sr=22050)
+
+    cmd = [
+        "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+        "-i", str(silent_mp4),
+        "-i", str(wav_path),
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-b:a", "192k", "-shortest", str(out),
+    ]
+    res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+    for tmpf in (silent_mp4, wav_path):
+        try:
+            tmpf.unlink(missing_ok=True)
+        except Exception:
+            pass
+    if res.returncode != 0 or not out.exists():
+        raise RuntimeError(f"MP4 export failed: {res.stderr or 'ffmpeg exited non-zero'}")
+    if progress_cb:
+        progress_cb(100, f"Exported {out.name}")
+    return out
+

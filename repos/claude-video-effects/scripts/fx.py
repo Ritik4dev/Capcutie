@@ -11,6 +11,11 @@ import numpy as np
 import cv2
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
+STUDIO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+if STUDIO_ROOT not in sys.path:
+    sys.path.insert(0, STUDIO_ROOT)
+from effect_motion import fan_build_curve, temporal_progress
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FONT = {k: os.path.join(ROOT, 'fonts', v) for k, v in {
     'bold': 'ArchivoBlack-Regular.ttf', 'serif': 'InstrumentSerif-Italic.ttf', 'mono': 'SpaceMono-Bold.ttf',
@@ -198,14 +203,23 @@ def _has_custom_imgs(e):
     return bool(e.o.get('images') or e.o.get('cards'))
 
 
-def card(im, w, radius=0.07, label=''):
+def card(im, w, radius=0.07, label='', *, card_ratio=9 / 16, fit='fill', background=(0, 0, 0, 0), outline_width=2, outline_color=(0, 0, 0, 70), add_shadow=True):
     """A reel-shaped (9:16) rounded card with optional pill label and soft shadow."""
-    h = int(w * 16 / 9)
+    card_ratio = max(0.25, min(2.4, float(card_ratio)))
+    h = max(1, int(w / card_ratio))
     src = im.convert('RGB'); sw, sh = src.size
-    s = max(w / sw, h / sh)
-    src = src.resize((max(w, int(sw * s)), max(h, int(sh * s))), Image.LANCZOS)
-    l, t = (src.width - w) // 2, (src.height - h) // 2
-    src = src.crop((l, t, l + w, t + h)).convert('RGBA')
+    if fit == 'fit':
+        s = min(w / sw, h / sh)
+        src = src.resize((max(1, int(sw * s)), max(1, int(sh * s))), Image.LANCZOS)
+        src = src.convert('RGBA')
+        canvas = Image.new('RGBA', (w, h), background)
+        canvas.alpha_composite(src, ((w - src.width) // 2, (h - src.height) // 2))
+        src = canvas
+    else:
+        s = max(w / sw, h / sh)
+        src = src.resize((max(w, int(sw * s)), max(h, int(sh * s))), Image.LANCZOS)
+        l, t = (src.width - w) // 2, (src.height - h) // 2
+        src = src.crop((l, t, l + w, t + h)).convert('RGBA')
     if label and str(label).strip():
         txt = str(label).strip()
         ti = fit_text(txt, w * 0.80, 'bold', max(10, int(w * 0.14)), fill=(255, 255, 255), shadow=2)
@@ -216,8 +230,29 @@ def card(im, w, radius=0.07, label=''):
         src.alpha_composite(pill, ((w - pw) // 2, int(h - ph - max(8, h * 0.06))))
     m = Image.new('L', (w, h), 0); ImageDraw.Draw(m).rounded_rectangle([0, 0, w - 1, h - 1], int(w * radius), fill=255)
     src.putalpha(m)
-    ImageDraw.Draw(src).rounded_rectangle([0, 0, w - 1, h - 1], int(w * radius), outline=(0, 0, 0, 70), width=2)
-    return shadowed(src, blur=max(6, w // 16), dy=w // 22, alpha=150)
+    if int(outline_width) > 0:
+        ImageDraw.Draw(src).rounded_rectangle([0, 0, w - 1, h - 1], int(w * radius), outline=outline_color, width=max(1, int(outline_width)))
+    return shadowed(src, blur=max(6, w // 16), dy=w // 22, alpha=150) if add_shadow else src
+
+
+def _photo_card(e, im, w, label='', radius=0.07):
+    """Build a media card using explicit visual controls from a Coffee template plan."""
+    radius = float(e.o.get('card_radius', radius))
+    ratio = float(e.o.get('card_ratio', 9 / 16))
+    fit = str(e.o.get('card_fit', 'fill')).lower()
+    bg = str(e.o.get('card_background', 'transparent')).lower()
+    if bg == 'dark': background = (18, 20, 26, 255)
+    elif bg == 'light': background = (246, 246, 248, 255)
+    elif bg == 'accent': background = rgb(e.o.get('color'), (255, 214, 10)) + (255,)
+    elif bg.startswith('#'): background = rgb(bg, (0, 0, 0)) + (255,)
+    else: background = (0, 0, 0, 0)
+    raw_outline = e.o.get('card_outline_color')
+    outline = rgb(raw_outline, (0, 0, 0)) + (220,) if raw_outline else (0, 0, 0, 70)
+    return card(
+        im, w, radius=radius, label=label, card_ratio=ratio, fit=fit,
+        background=background, outline_width=int(e.o.get('card_outline_width', 2)),
+        outline_color=outline, add_shadow=bool(e.o.get('card_shadow', True)),
+    )
 
 
 def vary(im, i):
@@ -240,7 +275,7 @@ def fx_noise(c, e):
         rnd = random.Random(7); n = min(16, max(4, int(e.d / 0.22)))
         return [(rnd.uniform(0.14, 0.86), rnd.uniform(0.12, 0.52), rnd.uniform(-7, 7)) for _ in range(n)]
     pos = cached(e, 'pos', setup)
-    cards = cached(e, 'cards', lambda: [card(im if _has_custom_imgs(e) else vary(im, i), cw, label=_card_lbl(e, i)) for i, im in enumerate(e.cards)])
+    cards = cached(e, 'cards', lambda: [_photo_card(e, im if _has_custom_imgs(e) else vary(im, i), cw, label=_card_lbl(e, i)) for i, im in enumerate(e.cards)])
     out = clamp((e.d - c.lt) / 0.2)
     for i, (x, y, r) in enumerate(pos):
         t0 = i * 0.22
@@ -298,7 +333,7 @@ def fx_locked_on(c, e):
 @effect('orbit', 'your reels circle your head: in front at the bottom, behind you at the top')
 def fx_orbit(c, e):
     K = int(e.o.get('count', 6)); cw = int(c.W * float(e.o.get('size', 0.2)))
-    cards = cached(e, 'cards', lambda: [card(im if _has_custom_imgs(e) else vary(im, i), cw, label=_card_lbl(e, i)) for i, im in enumerate(e.cards)])
+    cards = cached(e, 'cards', lambda: [_photo_card(e, im if _has_custom_imgs(e) else vary(im, i), cw, label=_card_lbl(e, i)) for i, im in enumerate(e.cards)])
     intro, out = ease_out(c.lt / 0.4), clamp((e.d - c.lt) / 0.25)
     rx, ry = c.W * 0.38 * intro, max(c.fw * 1.5, c.H * 0.1)
     oy = c.fy + c.fw * 0.9
@@ -1136,7 +1171,7 @@ def fx_phone_fan(c, e):
     pw = int(W * 0.23); ph = int(pw * 2.0)
     def phone(i):
         im = rrect(pw, ph, pw * 0.16, (14, 14, 16, 255))
-        scr = card(e.cards[i % len(e.cards)] if _has_custom_imgs(e) else vary(e.cards[i % len(e.cards)], i), pw - 10, label=_card_lbl(e, i))
+        scr = _photo_card(e, e.cards[i % len(e.cards)] if _has_custom_imgs(e) else vary(e.cards[i % len(e.cards)], i), pw - 10, label=_card_lbl(e, i))
         inner = scr.crop(((scr.width - (pw - 10)) // 2, (scr.height - (ph - 10)) // 2 - 6, (scr.width + pw - 10) // 2, (scr.height + ph - 10) // 2 - 6))
         im.alpha_composite(inner, (5, 5))
         ImageDraw.Draw(im).rounded_rectangle([pw * 0.36, ph * 0.025, pw * 0.64, ph * 0.045], pw * 0.03, fill=(0, 0, 0, 255))
@@ -1560,7 +1595,7 @@ def fx_carousel_spin(c, e):
     def mk():
         out = []
         for i, im in enumerate(e.cards):
-            f = card(im if _has_custom_imgs(e) else vary(im, i), cw, label=_card_lbl(e, i))
+            f = _photo_card(e, im if _has_custom_imgs(e) else vary(im, i), cw, label=_card_lbl(e, i))
             dk = f.copy(); a = np.asarray(dk).copy(); a[..., :3] = (a[..., :3] * 0.55).astype(np.uint8); out.append((f, Image.fromarray(a, 'RGBA')))
         return out
     cards = cached(e, 'cards', mk)
@@ -2177,12 +2212,12 @@ def fx_crayon_write(c, e):
 @effect('fan-build', 'your reel covers deal into a fan behind your head, one card at a time')
 def fx_fan_build(c, e):
     n = int(e.o.get('count', 13)); al = fade(c, e); cw = int(c.W * 0.15)
-    cards = cached(e, 'cards', lambda: [card(e.cards[i % len(e.cards)] if _has_custom_imgs(e) else vary(e.cards[i % len(e.cards)], i), cw, 0.05, label=_card_lbl(e, i)) for i in range(n)])
+    cards = cached(e, 'cards', lambda: [_photo_card(e, e.cards[i % len(e.cards)] if _has_custom_imgs(e) else vary(e.cards[i % len(e.cards)], i), cw, label=_card_lbl(e, i), radius=0.05) for i in range(n)])
     px, py, R = c.fx, c.fy + c.fw * 0.1, c.fw * 2.15
     for i in range(n):
         t0 = 0.055 * i
         if c.lt < t0: break
-        q = ease_out((c.lt - t0) / 0.3); a = -95 + (-62 + 124 * i / max(1, n - 1) + 95) * q; r = math.radians(a)
+        _q, a = fan_build_curve(i, n, c.lt); r = math.radians(a)
         place(c, cards[i], px + R * math.sin(r), py - R * math.cos(r), 1, -a, al, behind=True)
 
 
@@ -2373,8 +2408,11 @@ class Ctx: pass
 
 class Fx:
     def __init__(self, d, fps):
-        self.name = d['fx']; self.start = float(d['start']); self.end = float(d['end']); self.d = max(0.05, self.end - self.start)
+        self.name = d['fx']; self.start = float(d['start']); self.end = float(d['end'])
         self.o = {k: v for k, v in d.items() if k not in ('fx', 'start', 'end')}; self.state = {}; self.cards = []; self.card_labels = []
+        self.time_scale = max(0.25, min(4.0, float(self.o.get('time_scale', 1.0) or 1.0)))
+        self.d = max(0.05, self.end - self.start) * self.time_scale
+        self.time_curve = str(self.o.get('time_curve', 'linear') or 'linear')
 
 
 def load_cards(folder, thumbs, card_specs=None, card_texts=None):
@@ -2421,7 +2459,8 @@ def main():
     ap.add_argument('--still', help='comma-separated seconds: save PNG check frames instead of a video')
     ap.add_argument('--width', type=int, default=1080, help='short side of the output (1080 default, 2160 for 4K)')
     ap.add_argument('--preset', default='veryfast', help='x264 preset (ultrafast, superfast, veryfast, fast, medium)')
-    ap.add_argument('--no-text', action='store_true', help='omit baked caption/headline text so CapCut native text stays editable')
+    ap.add_argument('--tracking-fps', type=float, default=6.0, help='Person/face analysis rate; masks and face anchors are interpolated between samples')
+    ap.add_argument('--no-text', action='store_true', help='omit the main headline so its native CapCut TextSegment stays editable')
     ap.add_argument('--list', action='store_true')
     a = ap.parse_args()
     if a.list:
@@ -2442,13 +2481,9 @@ def main():
         if d['fx'] in LOOK_NAMES: d['fx'], look = LOOK_NAMES[d['fx']]; d.setdefault('look', look)
         if d['fx'] not in EFFECTS: sys.exit(f"Unknown effect '{d['fx']}'. Run --list to see all {len(EFFECTS)}.")
         if a.no_text:
-            if d.get('text'):
-                d.pop('text', None)
-            d.pop('card_texts', None)
-            if isinstance(d.get('cards'), list):
-                for cs in d['cards']:
-                    if isinstance(cs, dict):
-                        cs.pop('text', None)
+            # Keep per-photo labels in card effects; only the main headline is
+            # duplicated as a native editable CapCut TextSegment.
+            d.pop('text', None)
     fr, fps, dur, sw, sh = probe(src)
     for d in plan: d['end'] = min(float(d['end']), dur)
     if sw <= sh: W = a.width; H = int(round(a.width * sh / sw / 2)) * 2
@@ -2460,15 +2495,21 @@ def main():
     max_win_t = max([f.end + 0.6 for f in fxs] + ([stills[-1] / fps + 0.3] if stills else [0.0]))
     need_cards = any(f.name in CARD_FX and not f.o.get('images') and not f.o.get('cards') for f in fxs)
     print(f'Pass 1: tracking ({len(fxs)} effect{"s" * (len(fxs) > 1)})...', flush=True)
-    trk = Tracker(aw, ah); masks, faces, thumbs = {}, [], []
+    trk = Tracker(aw, ah); mask_samples, faces, thumbs = {}, [], []
+    track_stride = max(1, int(round(fps / max(1.0, a.tracking_fps))))
+    last_track_frame = None
     n_thumb = 10; thumb_at = {int(dur * fps * (j + 0.5) / n_thumb) for j in range(n_thumb)}
     for i, fr_ in enumerate(read_frames(src, aw, ah, fr)):
         t = i / fps
         if i in thumb_at: thumbs.append(Image.fromarray(fr_.copy()))
         if inwin(t):
-            m, f = trk(fr_, int(t * 1000)); masks[i] = m; faces.append(f)
+            if last_track_frame is None or i - last_track_frame >= track_stride:
+                m, f = trk(fr_, int(t * 1000)); mask_samples[i] = m; faces.append(f)
+                last_track_frame = i
+            else:
+                faces.append(None)
         else:
-            faces.append(None); trk.prev = None
+            faces.append(None); trk.prev = None; last_track_frame = None
         if stills is not None and not need_cards and t > max_win_t:
             break
     sm = smooth(faces, fps)
@@ -2481,6 +2522,8 @@ def main():
         enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(fr), '-i', '-',
                                 '-i', src, '-map', '0:v', '-map', '1:a:0?', '-c:v', 'libx264', '-crf', '18', '-preset', a.preset, '-pix_fmt', 'yuv420p',
                                 '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', dst], stdin=subprocess.PIPE)
+    mask_indices = sorted(mask_samples)
+    mask_right = 0
     print('Pass 2: adding the effects...', flush=True)
     sc = W / aw; total = int(dur * fps)
     for i, frame in enumerate(read_frames(src, W, H, fr)):
@@ -2492,11 +2535,24 @@ def main():
         if act:
             c = Ctx(); c.W, c.H, c.t, c.fps = W, H, t, fps
             c.img = frame.astype(np.float32) / 255.0
-            m = masks.get(i)
+            while mask_right + 1 < len(mask_indices) and mask_indices[mask_right + 1] < i:
+                mask_right += 1
+            if mask_indices:
+                left_i = mask_indices[mask_right]
+                right_i = mask_indices[min(mask_right + 1, len(mask_indices) - 1)]
+                left_m, right_m = mask_samples[left_i], mask_samples[right_i]
+                if right_i > left_i and right_i - left_i <= track_stride * 2 and left_i < i < right_i:
+                    mix = (i - left_i) / (right_i - left_i)
+                    m = cv2.addWeighted(left_m, 1.0 - mix, right_m, mix, 0)
+                else:
+                    m = left_m if i >= left_i else right_m
+            else:
+                m = None
             c.m = cv2.resize(m, (W, H), interpolation=cv2.INTER_LINEAR).astype(np.float32) / 255.0 if m is not None else np.zeros((H, W), np.float32)
             fx_, fy_, fw_ = sm[min(i, len(sm) - 1)]; c.fx, c.fy, c.fw = fx_ * sc, fy_ * sc, max(fw_ * sc, W * 0.05)
             for f in act:
-                c.lt = t - f.start; EFFECTS[f.name][0](c, f)
+                u = max(0.0, min(1.0, (t - f.start) / max(0.05, f.end - f.start)))
+                c.lt = f.d * temporal_progress(u, f.time_curve); EFFECTS[f.name][0](c, f)
             frame = (np.clip(c.img, 0, 1) * 255 + 0.5).astype(np.uint8)
         if stills is not None:
             out = dst if len(stills) == 1 else dst.replace('.png', f'_{t:.2f}.png')

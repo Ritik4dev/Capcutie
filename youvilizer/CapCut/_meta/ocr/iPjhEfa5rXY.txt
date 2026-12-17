@@ -1,0 +1,10 @@
+iPjhEfa5rXY | Capcut mask editing how to do ? | 75s
+ 0.0  Muteclip | +Addaudio | +Add text | ance | Video | Freeze | Reverse | Unlink | translator
+ 1.2  +Add audio | None | Horizontal | Mirror | Circle | Rectangle | Heart | D Invert
+ 2.4  Mute clip
+ 6.0  Invert
+ 9.6  orizontal | Stars
+24.0  Position | Rotate | Size | Feather | length | width | Reset
+27.6  ice
+28.8  Add audio | Addtext
+30.0  Add text

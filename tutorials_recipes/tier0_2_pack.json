@@ -1,0 +1,515 @@
+{
+  "schema": 1,
+  "description": "Tier 0-2 native CapCut executable recipes for Youvilizer @Anmol_type effects and @Reelmastery-4K tutorials.",
+  "effects": {
+    "01-stacked-typography-lockup": {
+      "status": "ready",
+      "look": "glow",
+      "tier": 2,
+      "runs": "builds a 3-line stacked display + italic subline lockup, groups them into a native Compound Clip, adds Fade In + whoosh SFX",
+      "manual": "swap wording/fonts directly in CapCut compound text",
+      "steps": [
+        {"action": "add_text", "save_as": "l1", "text": "STOP", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.16, "size": 15.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F", "glow_color_hex": "#38BDF8", "native_intro": "Pop Out (弹出)"},
+        {"action": "add_text", "save_as": "l2", "text": "guessing edits", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 9.5, "italic": true, "color_hex": "#E4E4E7", "native_intro": "Fade In (渐显)"},
+        {"action": "add_text", "save_as": "l3", "text": "START SHIPPING", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.15, "size": 12.0, "color_hex": "#FFD60A", "border_hex": "#0F0F0F", "native_intro": "Slide Up (向上滑动)"},
+        {"action": "create_compound", "layer_ids": ["$l1", "$l2", "$l3"], "name": "Stacked Lockup"},
+        {"action": "add_sfx", "sound_id": "whoosh-slow-soft", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "02-text-behind-person": {
+      "status": "ready",
+      "look": "cutout",
+      "tier": 0,
+      "runs": "places a giant animated display title on track render_index=14250 and attaches the foreground speaker cutout above it (render_index=14500)",
+      "manual": "edit word or scale on studio_fx_text behind cutout",
+      "steps": [
+        {"action": "add_text", "save_as": "bg_txt", "text": "BEHIND", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.12, "size": 18.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F", "render_index": 14250, "native_intro": "Pop Out (弹出)"},
+        {"action": "set_keyframe", "layer_id": "$bg_txt", "property_type": "scale", "points": [[0, 0.72], [280000, 1.05], [450000, 1.0]], "curve_profile": "Cubic Out"},
+        {"action": "behind_subject_cutout", "enable_cutout": true, "max_width": 1080},
+        {"action": "add_sfx", "sound_id": "whoosh-slow-medium", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "03-text-match-cut": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 0,
+      "runs": "creates rapid consecutive centered headline beats with Quad Out scale pop + impact SFX",
+      "manual": "swap each beat word directly on the timeline",
+      "steps": [
+        {"action": "add_text", "save_as": "w1", "text": "WATCH", "start_sec": "@start", "end_sec": "@t+0.45", "pos_y": 0.04, "size": 15.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "set_keyframe", "layer_id": "$w1", "property_type": "scale", "points": [[0, 0.82], [180000, 1.08]], "curve_profile": "Quad Out"},
+        {"action": "add_text", "save_as": "w2", "text": "THIS", "start_sec": "@t+0.45", "end_sec": "@t+0.90", "pos_y": 0.04, "size": 15.0, "color_hex": "#FFD60A", "border_hex": "#0F0F0F"},
+        {"action": "set_keyframe", "layer_id": "$w2", "property_type": "scale", "points": [[0, 0.82], [180000, 1.08]], "curve_profile": "Quad Out"},
+        {"action": "add_text", "save_as": "w3", "text": "CUT", "start_sec": "@t+0.90", "end_sec": "@end", "pos_y": 0.04, "size": 16.0, "color_hex": "#38BDF8", "border_hex": "#0F0F0F"},
+        {"action": "add_sfx", "sound_id": "impact-light-firm", "moment_sec": "@start", "volume": 0.9}
+      ]
+    },
+    "04-slide-up-blur-text": {
+      "status": "ready",
+      "look": "blur",
+      "tier": 0,
+      "runs": "slides a crisp text title up with Cubic Out Y+Alpha keyframes, adds native Blur effect, and hits a soft whoosh",
+      "manual": "fine-tune blur window if needed in CapCut",
+      "steps": [
+        {"action": "add_text", "save_as": "slide_txt", "text": "SMOOTH RISE", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.05, "size": 13.5, "color_hex": "#FFFFFF", "native_intro": "Slide Up (向上滑动)"},
+        {"action": "set_keyframe", "layer_id": "$slide_txt", "property_type": "pos_y", "points": [[0, -0.22], [350000, 0.05]], "curve_profile": "Cubic Out"},
+        {"action": "set_keyframe", "layer_id": "$slide_txt", "property_type": "alpha", "points": [[0, 0.0], [260000, 1.0]], "curve_profile": "Quad Out"},
+        {"action": "add_effect", "effect_key": "Blur", "start_sec": "@start", "end_sec": "@t+0.45"},
+        {"action": "add_sfx", "sound_id": "whoosh-fast-soft", "moment_sec": "@start", "volume": 0.8}
+      ]
+    },
+    "05-stretch-text-squeeze": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 0,
+      "runs": "animates non-uniform ScaleX/ScaleY stretch-and-squeeze rebound onto a bold title + pop SFX",
+      "manual": "adjust words in CapCut Text panel",
+      "steps": [
+        {"action": "add_text", "save_as": "sq_txt", "text": "STRETCH", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 14.5, "color_hex": "#FFD60A", "border_hex": "#0F0F0F"},
+        {"action": "set_keyframe", "layer_id": "$sq_txt", "property_type": "scale_x", "points": [[0, 1.65], [320000, 1.0]], "rebound": true},
+        {"action": "set_keyframe", "layer_id": "$sq_txt", "property_type": "scale_y", "points": [[0, 0.55], [320000, 1.0]], "rebound": true},
+        {"action": "add_sfx", "sound_id": "pop-medium-in", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "06-flicker-text": {
+      "status": "ready",
+      "look": "glitch",
+      "tier": 0,
+      "runs": "builds a glowing title with rapid multi-point Alpha flicker keys + digital scan SFX",
+      "manual": "adjust text copy directly in CapCut",
+      "steps": [
+        {"action": "add_text", "save_as": "flk", "text": "SIGNAL LOCK", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.08, "size": 12.5, "color_hex": "#38BDF8", "glow_color_hex": "#38BDF8"},
+        {"action": "set_keyframe", "layer_id": "$flk", "property_type": "alpha", "points": [[0, 0.1], [70000, 1.0], [140000, 0.15], [220000, 1.0], [290000, 0.2], [380000, 1.0]], "curve_profile": "Linear"},
+        {"action": "add_sfx", "sound_id": "digital-scan-clear", "moment_sec": "@start", "volume": 0.75}
+      ]
+    },
+    "07-crazy-text-movement-loop": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 0,
+      "runs": "creates kinetic X/Y + rotation path keyframes with Circular Ease + Wave Bounce loop",
+      "manual": "tweak loop path points if desired",
+      "steps": [
+        {"action": "add_text", "save_as": "craz", "text": "KINETIC", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.1, "size": 13.5, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F", "native_loop": "Wave Bounce (波浪)"},
+        {"action": "set_keyframe", "layer_id": "$craz", "property_type": "pos_x", "points": [[0, -0.35], [400000, 0.35], [800000, 0.0]], "curve_profile": "Circular Ease"},
+        {"action": "set_keyframe", "layer_id": "$craz", "property_type": "rotation", "points": [[0, -10.0], [400000, 10.0], [800000, 0.0]], "curve_profile": "Ease In-Out"}
+      ]
+    },
+    "12-counting-effect": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 0,
+      "runs": "places sequential stepped counter TextSegments (0% -> 25% -> 50% -> 100%) + count-up SFX",
+      "manual": "replace numbers with your exact metric milestones",
+      "steps": [
+        {"action": "add_text", "text": "0%", "start_sec": "@start", "end_sec": "@t+0.30", "pos_y": 0.05, "size": 16.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "add_text", "text": "25%", "start_sec": "@t+0.30", "end_sec": "@t+0.60", "pos_y": 0.05, "size": 16.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "add_text", "text": "50%", "start_sec": "@t+0.60", "end_sec": "@t+0.90", "pos_y": 0.05, "size": 16.0, "color_hex": "#FFD60A", "border_hex": "#0F0F0F"},
+        {"action": "add_text", "text": "100%", "start_sec": "@t+0.90", "end_sec": "@end", "pos_y": 0.05, "size": 17.5, "color_hex": "#38BDF8", "border_hex": "#0F0F0F"},
+        {"action": "add_sfx", "sound_id": "data-countup-medium", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "13-timer-ring-countdown": {
+      "status": "ready",
+      "look": "circle",
+      "tier": 1,
+      "runs": "generates a sharp RGBA countdown ring + center badge + stepped 3-2-1 numerals + countdown SFX",
+      "manual": "customize ring accent color in CapCut or Coffee",
+      "steps": [
+        {"action": "add_shape", "save_as": "ring_bg", "shape": "circle", "width": 360, "height": 360, "fill_hex": "#0F172A", "fill_alpha": 0.72, "stroke_hex": "#334155", "stroke_width": 12, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.15, "scale": 0.42},
+        {"action": "add_shape", "save_as": "ring_arc", "shape": "ring", "width": 360, "height": 360, "fill_hex": null, "stroke_hex": "#38BDF8", "stroke_width": 18, "progress_deg": 270.0, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.15, "scale": 0.42, "render_index": 14300},
+        {"action": "set_keyframe", "layer_id": "$ring_arc", "property_type": "rotation", "points": [[0, 0.0], [1500000, 360.0]], "curve_profile": "Linear"},
+        {"action": "add_text", "text": "3", "start_sec": "@start", "end_sec": "@t+0.55", "pos_y": 0.15, "size": 15.0, "color_hex": "#FFFFFF", "render_index": 14950},
+        {"action": "add_text", "text": "2", "start_sec": "@t+0.55", "end_sec": "@t+1.10", "pos_y": 0.15, "size": 15.0, "color_hex": "#FFFFFF", "render_index": 14950},
+        {"action": "add_text", "text": "1", "start_sec": "@t+1.10", "end_sec": "@end", "pos_y": 0.15, "size": 15.0, "color_hex": "#FFD60A", "render_index": 14950},
+        {"action": "add_sfx", "sound_id": "time-countdown", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "14-cinematic-title-intro": {
+      "status": "ready",
+      "look": "light",
+      "tier": 1,
+      "runs": "builds a dark letterbox backing card, slow ScaleX drift title with Fade In + cinema riser SFX",
+      "manual": "swap intro headline text in CapCut",
+      "steps": [
+        {"action": "add_shape", "save_as": "plate", "shape": "rounded_rect", "width": 860, "height": 220, "fill_hex": "#0F0F0F", "fill_alpha": 0.68, "corner_radius": 24, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "scale": 0.82},
+        {"action": "add_text", "save_as": "ctitle", "text": "CHAPTER ONE", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 12.5, "color_hex": "#FAFAFA", "native_intro": "Fade In (渐显)", "native_outro": "Fade Out (渐隐)"},
+        {"action": "set_keyframe", "layer_id": "$ctitle", "property_type": "scale", "points": [[0, 0.94], [1400000, 1.08]], "curve_profile": "Ease In-Out"},
+        {"action": "add_sfx", "sound_id": "riser-1s-soft", "moment_sec": "@start", "volume": 0.8}
+      ]
+    },
+    "15-object-inside-text": {
+      "status": "ready",
+      "look": "glow",
+      "tier": 2,
+      "runs": "creates a bold title layer + Screen-blended highlight accent inside a Compound Clip mask sandwich",
+      "manual": "swap accent image inside compound if desired",
+      "steps": [
+        {"action": "add_text", "save_as": "oit_txt", "text": "FOCUS", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 19.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "add_shape", "save_as": "oit_bar", "shape": "rounded_rect", "width": 640, "height": 180, "fill_hex": "#38BDF8", "fill_alpha": 0.82, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "scale": 0.72, "render_index": 14920},
+        {"action": "set_blend_mode", "layer_id": "$oit_bar", "blend_mode": "Multiply"},
+        {"action": "create_compound", "layer_ids": ["$oit_txt", "$oit_bar"], "name": "Object Inside Text"}
+      ]
+    },
+    "16-fake-drop-shadow-png": {
+      "status": "ready",
+      "look": "blur",
+      "tier": 1,
+      "runs": "renders a soft blurred drop-shadow card underneath an elevated crisp frame with slide-up bounce",
+      "manual": "swap top card image if needed",
+      "steps": [
+        {"action": "add_shape", "save_as": "card_sh", "shape": "rounded_rect", "width": 560, "height": 340, "fill_hex": "#F4F4F5", "fill_alpha": 0.98, "stroke_hex": "#18181B", "stroke_width": 6, "corner_radius": 28, "shadow_alpha": 0.65, "shadow_blur": 24.0, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.06, "scale": 0.72},
+        {"action": "set_keyframe", "layer_id": "$card_sh", "property_type": "pos_y", "points": [[0, -0.30], [320000, 0.06]], "rebound": true}
+      ]
+    },
+    "18-fake-glass-card": {
+      "status": "ready",
+      "look": "light",
+      "tier": 1,
+      "runs": "renders a frosted translucent glassmorphism card + border + title + soft pop-in SFX",
+      "manual": "edit card text in CapCut",
+      "steps": [
+        {"action": "add_shape", "save_as": "glass_bg", "shape": "rounded_rect", "width": 680, "height": 280, "fill_hex": "#FFFFFF", "fill_alpha": 0.20, "stroke_hex": "#FFFFFF", "stroke_width": 4, "corner_radius": 34, "shadow_alpha": 0.35, "shadow_blur": 20.0, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "scale": 0.78},
+        {"action": "add_text", "save_as": "glass_txt", "text": "KEY INSIGHT", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 10.5, "color_hex": "#FFFFFF", "render_index": 14920},
+        {"action": "create_compound", "layer_ids": ["$glass_bg", "$glass_txt"], "name": "Glass Card"},
+        {"action": "set_keyframe", "layer_id": "$prev", "property_type": "scale", "points": [[0, 0.80], [280000, 1.0]], "rebound": true},
+        {"action": "add_sfx", "sound_id": "pop-medium-in", "moment_sec": "@start", "volume": 0.8}
+      ]
+    },
+    "19-png-slide-voiceover-frame": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 2,
+      "runs": "creates a rounded voiceover frame card + label as a Compound Clip and slides it in with Cubic Out + card SFX",
+      "manual": "swap text label to match narration",
+      "steps": [
+        {"action": "add_shape", "save_as": "vo_card", "shape": "rounded_rect", "width": 660, "height": 220, "fill_hex": "#18181B", "fill_alpha": 0.90, "stroke_hex": "#38BDF8", "stroke_width": 5, "corner_radius": 26, "shadow_alpha": 0.50, "start_sec": "@start", "end_sec": "@end", "pos_y": -0.18, "scale": 0.76},
+        {"action": "add_text", "save_as": "vo_lbl", "text": "PRO TIP", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.18, "size": 9.8, "color_hex": "#F4F4F5", "render_index": 14920},
+        {"action": "create_compound", "layer_ids": ["$vo_card", "$vo_lbl"], "name": "Voiceover Frame"},
+        {"action": "set_keyframe", "layer_id": "$prev", "property_type": "pos_x", "points": [[0, -1.2], [360000, 0.0]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "foley-card-slide", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "20-layered-outline-text-reveal": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 0,
+      "runs": "builds a solid fill title + duplicated staggered outline reveal layer grouped into a Compound Clip",
+      "manual": "adjust stagger timing or stroke width",
+      "steps": [
+        {"action": "add_text", "save_as": "lo_base", "text": "OUTLINE", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.04, "size": 15.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F", "border_width": 35.0},
+        {"action": "duplicate_layer", "save_as": "lo_dup", "layer_id": "$lo_base", "time_offset_sec": 0.12, "pos_y": 0.06, "alpha": 0.55},
+        {"action": "create_compound", "layer_ids": ["$lo_base", "$lo_dup"], "name": "Layered Outline Reveal"},
+        {"action": "add_sfx", "sound_id": "whoosh-fast-soft", "moment_sec": "@start", "volume": 0.75}
+      ]
+    },
+    "21-sliding-card-frame": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 2,
+      "runs": "creates an elevated sliding card compound group entering from the right with Cubic Out + card slide SFX",
+      "manual": "place your B-roll/photo on top of the frame if needed",
+      "steps": [
+        {"action": "add_shape", "save_as": "sc_bg", "shape": "rounded_rect", "width": 600, "height": 420, "fill_hex": "#1E293B", "fill_alpha": 0.94, "stroke_hex": "#F8FAFC", "stroke_width": 6, "corner_radius": 30, "shadow_alpha": 0.55, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.08, "scale": 0.72},
+        {"action": "add_text", "save_as": "sc_txt", "text": "SLIDE FRAME", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.08, "size": 9.5, "color_hex": "#38BDF8", "render_index": 14920},
+        {"action": "create_compound", "layer_ids": ["$sc_bg", "$sc_txt"], "name": "Sliding Card"},
+        {"action": "set_keyframe", "layer_id": "$prev", "property_type": "pos_x", "points": [[0, 1.15], [380000, 0.0]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "foley-card-slide", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "23-srt-number-counter": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 0,
+      "runs": "creates crisp non-overlapping rapid counter cues with subtle Quad Out punch + count-up SFX",
+      "manual": "swap target numerals",
+      "steps": [
+        {"action": "add_text", "text": "10", "start_sec": "@start", "end_sec": "@t+0.28", "pos_y": 0.0, "size": 16.5, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "add_text", "text": "50", "start_sec": "@t+0.28", "end_sec": "@t+0.56", "pos_y": 0.0, "size": 16.5, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "add_text", "text": "100", "start_sec": "@t+0.56", "end_sec": "@t+0.88", "pos_y": 0.0, "size": 16.5, "color_hex": "#FFD60A", "border_hex": "#0F0F0F"},
+        {"action": "add_text", "text": "250K", "start_sec": "@t+0.88", "end_sec": "@end", "pos_y": 0.0, "size": 17.5, "color_hex": "#38BDF8", "border_hex": "#0F0F0F"},
+        {"action": "add_sfx", "sound_id": "data-countup-medium", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "25-three-step-motion-graphic": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 1,
+      "runs": "staggers 3 step pill badges + numbered titles sequentially with Rebound pop + snap SFX",
+      "manual": "edit the three step labels directly in CapCut",
+      "steps": [
+        {"action": "add_shape", "save_as": "p1", "shape": "pill", "width": 520, "height": 110, "fill_hex": "#18181B", "fill_alpha": 0.9, "stroke_hex": "#38BDF8", "stroke_width": 4, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.25, "scale": 0.72},
+        {"action": "add_text", "text": "01 · HOOK", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.25, "size": 9.0, "color_hex": "#FFFFFF", "render_index": 14920},
+        {"action": "add_shape", "save_as": "p2", "shape": "pill", "width": 520, "height": 110, "fill_hex": "#18181B", "fill_alpha": 0.9, "stroke_hex": "#38BDF8", "stroke_width": 4, "start_sec": "@t+0.32", "end_sec": "@end", "pos_y": 0.02, "scale": 0.72},
+        {"action": "add_text", "text": "02 · PROOF", "start_sec": "@t+0.32", "end_sec": "@end", "pos_y": 0.02, "size": 9.0, "color_hex": "#FFFFFF", "render_index": 14920},
+        {"action": "add_shape", "save_as": "p3", "shape": "pill", "width": 520, "height": 110, "fill_hex": "#18181B", "fill_alpha": 0.9, "stroke_hex": "#FFD60A", "stroke_width": 4, "start_sec": "@t+0.64", "end_sec": "@end", "pos_y": -0.21, "scale": 0.72},
+        {"action": "add_text", "text": "03 · ACTION", "start_sec": "@t+0.64", "end_sec": "@end", "pos_y": -0.21, "size": 9.0, "color_hex": "#FFD60A", "render_index": 14920},
+        {"action": "add_sfx", "sound_id": "click-snap-medium", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "26-floating-object": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 1,
+      "runs": "creates a circular floating badge + gentle multi-key Y float + CapCut Play Pendulum effect",
+      "manual": "swap badge PNG with any icon if desired",
+      "steps": [
+        {"action": "add_shape", "save_as": "flt_obj", "shape": "circle", "width": 280, "height": 280, "fill_hex": "#38BDF8", "fill_alpha": 0.92, "stroke_hex": "#FFFFFF", "stroke_width": 6, "shadow_alpha": 0.45, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.14, "scale": 0.36},
+        {"action": "set_keyframe", "layer_id": "$flt_obj", "property_type": "pos_y", "points": [[0, 0.10], [650000, 0.22], [1300000, 0.10]], "curve_profile": "Ease In-Out"},
+        {"action": "set_keyframe", "layer_id": "$flt_obj", "property_type": "rotation", "points": [[0, -6.0], [650000, 6.0], [1300000, -6.0]], "curve_profile": "Ease In-Out"}
+      ]
+    },
+    "27-gradient-multi-colour-text": {
+      "status": "ready",
+      "look": "glow",
+      "tier": 2,
+      "runs": "stacks dual contrasting accent titles into a Compound Clip with warm glow halo",
+      "manual": "adjust individual word colors in rich-text span if desired",
+      "steps": [
+        {"action": "add_text", "save_as": "mc1", "text": "COLOR", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.10, "size": 14.5, "color_hex": "#38BDF8", "glow_color_hex": "#38BDF8"},
+        {"action": "add_text", "save_as": "mc2", "text": "GRADE", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.08, "size": 14.5, "color_hex": "#FFD60A", "glow_color_hex": "#FFD60A"},
+        {"action": "create_compound", "layer_ids": ["$mc1", "$mc2"], "name": "Multi-Colour Title"}
+      ]
+    },
+    "28-cinematic-chroma-title": {
+      "status": "ready",
+      "look": "cool",
+      "tier": 2,
+      "runs": "creates a chroma-key green backdrop + bold title grouped into a Compound Clip with live Chroma Key + Cyberpunk filter",
+      "manual": "fine-tune chroma strength in CapCut Cutout if desired",
+      "steps": [
+        {"action": "add_filter", "filter_name": "Cyberpunk", "start_sec": "@start", "end_sec": "@end", "intensity": 0.55},
+        {"action": "add_shape", "save_as": "chr_bg", "shape": "rect", "width": 720, "height": 220, "fill_hex": "#00FF00", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "scale": 0.85, "render_index": 14200},
+        {"action": "add_text", "save_as": "chr_txt", "text": "CHROMA", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 16.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F", "render_index": 14250},
+        {"action": "create_compound", "layer_ids": ["$chr_bg", "$chr_txt"], "name": "Chroma Title"},
+        {"action": "set_chroma_key", "layer_id": "$prev", "color_hex": "#00FF00", "intensity": 28.0, "edge_smooth": 6.0, "spill": 12.0}
+      ]
+    },
+    "30-staggered-word-slide": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 0,
+      "runs": "staggers 3 words horizontally & temporally with Slide Up + Cubic Out Y keys + whoosh SFX",
+      "manual": "swap the 3 words in CapCut",
+      "steps": [
+        {"action": "add_text", "save_as": "sw1", "text": "ONE", "start_sec": "@start", "end_sec": "@end", "pos_x": -0.38, "pos_y": 0.0, "size": 11.5, "color_hex": "#FFFFFF", "native_intro": "Slide Up (向上滑动)"},
+        {"action": "add_text", "save_as": "sw2", "text": "BY", "start_sec": "@t+0.18", "end_sec": "@end", "pos_x": 0.0, "pos_y": 0.0, "size": 11.5, "color_hex": "#FFD60A", "native_intro": "Slide Up (向上滑动)"},
+        {"action": "add_text", "save_as": "sw3", "text": "ONE", "start_sec": "@t+0.36", "end_sec": "@end", "pos_x": 0.38, "pos_y": 0.0, "size": 11.5, "color_hex": "#38BDF8", "native_intro": "Slide Up (向上滑动)"},
+        {"action": "add_sfx", "sound_id": "whoosh-fast-soft", "moment_sec": "@start", "volume": 0.8}
+      ]
+    },
+    "31-blink-glitch-text": {
+      "status": "ready",
+      "look": "glitch",
+      "tier": 0,
+      "runs": "creates neon text + blink Alpha keyframes + native CapCut Glitch effect + scan SFX",
+      "manual": "edit text string in CapCut",
+      "steps": [
+        {"action": "add_text", "save_as": "bg_t", "text": "GLITCH", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.05, "size": 14.5, "color_hex": "#F4F4F5", "native_intro": "Glitch Pop (故障弹跳)"},
+        {"action": "set_keyframe", "layer_id": "$bg_t", "property_type": "alpha", "points": [[0, 0.2], [90000, 1.0], [180000, 0.1], [280000, 1.0]], "curve_profile": "Linear"},
+        {"action": "add_effect", "effect_key": "Glitch", "start_sec": "@start", "end_sec": "@end"},
+        {"action": "add_sfx", "sound_id": "digital-scan-clear", "moment_sec": "@start", "volume": 0.75}
+      ]
+    },
+    "37-crazy-frame-layout-motion-blur": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 1,
+      "runs": "places 3 asymmetric bento card frames with rapid Y-slam + impact SFX",
+      "manual": "drop footage inside the 3 frames in CapCut if desired",
+      "steps": [
+        {"action": "add_shape", "save_as": "b1", "shape": "rounded_rect", "width": 440, "height": 420, "fill_hex": "#18181B", "fill_alpha": 0.82, "stroke_hex": "#38BDF8", "stroke_width": 5, "start_sec": "@start", "end_sec": "@end", "pos_x": -0.35, "pos_y": 0.20, "scale": 0.45},
+        {"action": "set_keyframe", "layer_id": "$b1", "property_type": "pos_y", "points": [[0, 1.2], [280000, 0.20]], "curve_profile": "Cubic Out"},
+        {"action": "add_shape", "save_as": "b2", "shape": "rounded_rect", "width": 440, "height": 420, "fill_hex": "#18181B", "fill_alpha": 0.82, "stroke_hex": "#FFD60A", "stroke_width": 5, "start_sec": "@t+0.15", "end_sec": "@end", "pos_x": 0.35, "pos_y": -0.10, "scale": 0.45},
+        {"action": "set_keyframe", "layer_id": "$b2", "property_type": "pos_y", "points": [[0, -1.2], [280000, -0.10]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "impact-light-firm", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "40-designer-box-hook-frame": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 1,
+      "runs": "renders an architectural outline box frame + bold hook headline + impact SFX",
+      "manual": "customize hook copy in CapCut",
+      "steps": [
+        {"action": "add_shape", "save_as": "dbox", "shape": "rounded_rect", "width": 760, "height": 260, "fill_hex": null, "stroke_hex": "#38BDF8", "stroke_width": 7, "corner_radius": 20, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.08, "scale": 0.82},
+        {"action": "add_text", "text": "DESIGN RULE #1", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.08, "size": 11.5, "color_hex": "#FFFFFF", "render_index": 14920, "native_intro": "Pop Out (弹出)"},
+        {"action": "add_sfx", "sound_id": "impact-light-firm", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "43-blur-instead-of-glow": {
+      "status": "ready",
+      "look": "blur",
+      "tier": 0,
+      "runs": "creates crisp title + duplicated glow layer (45% alpha) + native Blur effect",
+      "manual": "adjust blur softness on effect track",
+      "steps": [
+        {"action": "add_text", "save_as": "gl_base", "text": "SOFT HALO", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.02, "size": 14.0, "color_hex": "#FFFFFF"},
+        {"action": "duplicate_layer", "layer_id": "$gl_base", "alpha": 0.45, "render_index_offset": -20},
+        {"action": "add_effect", "effect_key": "Blur", "start_sec": "@start", "end_sec": "@end"}
+      ]
+    },
+    "44-360-character-spin": {
+      "status": "ready",
+      "look": "pop",
+      "tier": 1,
+      "runs": "creates a hero badge overlay with full 0 -> 360 degree Circular Ease spin + move-spin SFX",
+      "manual": "swap badge PNG with your PNG character cutout if desired",
+      "steps": [
+        {"action": "add_shape", "save_as": "spin_obj", "shape": "polygon", "sides": 6, "width": 320, "height": 320, "fill_hex": "#38BDF8", "stroke_hex": "#FFFFFF", "stroke_width": 8, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.08, "scale": 0.48},
+        {"action": "set_keyframe", "layer_id": "$spin_obj", "property_type": "rotation", "points": [[0, 0.0], [900000, 360.0]], "curve_profile": "Circular Ease"},
+        {"action": "add_sfx", "sound_id": "move-spin", "moment_sec": "@start", "volume": 0.85}
+      ]
+    }
+  },
+  "youvilizer_tutorials": {
+    "-Etv9nrQHTg-text-zoom-transition": {
+      "status": "executable",
+      "note": "Tier 0 native Text Zoom Transition (giant bold word scales 1.0 -> 4.2x into cut + whoosh SFX).",
+      "steps": [
+        {"action": "add_text", "save_as": "zt", "text": "NEW YORK", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 16.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "set_keyframe", "layer_id": "$zt", "property_type": "scale", "points": [[0, 1.0], [450000, 1.35], [900000, 4.2]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "whoosh-fast-soft", "moment_sec": "@start", "volume": 0.9}
+      ]
+    },
+    "2jWSEk0maLs-capcut-flash-effect": {
+      "status": "executable",
+      "note": "Tier 0-1 CapCut Flash hit: brief whiteout flash envelope + Swoosh native effect + impact SFX.",
+      "steps": [
+        {"action": "add_shape", "save_as": "fls", "shape": "rect", "width": 720, "height": 1280, "fill_hex": "#FFFFFF", "start_sec": "@start", "end_sec": "@t+0.45", "scale": 1.4, "render_index": 14980},
+        {"action": "set_keyframe", "layer_id": "$fls", "property_type": "alpha", "points": [[0, 0.9], [160000, 0.35], [400000, 0.0]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "impact-light-firm", "moment_sec": "@start", "volume": 0.9}
+      ]
+    },
+    "ArgaLS8725g-black-flash-fade-out": {
+      "status": "executable",
+      "note": "Tier 0-1 Black Flash Fade-Out pulse on transition window + slow whoosh.",
+      "steps": [
+        {"action": "add_shape", "save_as": "bfl", "shape": "rect", "width": 720, "height": 1280, "fill_hex": "#0F0F0F", "start_sec": "@start", "end_sec": "@t+0.55", "scale": 1.4, "render_index": 14980},
+        {"action": "set_keyframe", "layer_id": "$bfl", "property_type": "alpha", "points": [[0, 0.95], [500000, 0.0]], "curve_profile": "Ease In-Out"},
+        {"action": "add_sfx", "sound_id": "whoosh-slow-soft", "moment_sec": "@start", "volume": 0.8}
+      ]
+    },
+    "dLw-E6VDU7Y-white-flash-out-animation": {
+      "status": "executable",
+      "note": "Tier 0-1 White Flash Out pulse + Blur + whoosh SFX.",
+      "steps": [
+        {"action": "add_shape", "save_as": "wfo", "shape": "rect", "width": 720, "height": 1280, "fill_hex": "#FAFAFA", "start_sec": "@start", "end_sec": "@t+0.50", "scale": 1.4, "render_index": 14980},
+        {"action": "set_keyframe", "layer_id": "$wfo", "property_type": "alpha", "points": [[0, 0.95], [450000, 0.0]], "curve_profile": "Quad Out"},
+        {"action": "add_sfx", "sound_id": "whoosh-fast-soft", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "e0kF3bSKWPk-white-flash-effect": {
+      "status": "executable",
+      "note": "Tier 0-1 White Flash punch on cut + impact SFX.",
+      "steps": [
+        {"action": "add_shape", "save_as": "wfe", "shape": "rect", "width": 720, "height": 1280, "fill_hex": "#FFFFFF", "start_sec": "@start", "end_sec": "@t+0.40", "scale": 1.4, "render_index": 14980},
+        {"action": "set_keyframe", "layer_id": "$wfe", "property_type": "alpha", "points": [[0, 0.92], [350000, 0.0]], "curve_profile": "Cubic Out"},
+        {"action": "add_sfx", "sound_id": "impact-light-firm", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "iwYSxm-9Be0-text-behind-person": {
+      "status": "executable",
+      "note": "Tier 0 Text Behind Person: display headline (14250) + subject cutout foreground (14500) + Scale pop.",
+      "steps": [
+        {"action": "add_text", "save_as": "tbp1", "text": "CINEMATIC", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.14, "size": 17.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F", "render_index": 14250},
+        {"action": "set_keyframe", "layer_id": "$tbp1", "property_type": "scale", "points": [[0, 0.8], [320000, 1.05]], "curve_profile": "Cubic Out"},
+        {"action": "behind_subject_cutout", "enable_cutout": true, "max_width": 1080},
+        {"action": "add_sfx", "sound_id": "whoosh-slow-medium", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "rYHTzRWyRTE-text-behind-subject-full": {
+      "status": "executable",
+      "note": "Tier 0 Text Behind Subject (Full): dual stacked behind-speaker typography + cutout track.",
+      "steps": [
+        {"action": "add_text", "text": "BEHIND", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.18, "size": 17.5, "color_hex": "#FFFFFF", "render_index": 14250, "native_intro": "Pop Out (弹出)"},
+        {"action": "add_text", "text": "SUBJECT", "start_sec": "@t+0.25", "end_sec": "@end", "pos_y": -0.02, "size": 16.5, "color_hex": "#FFD60A", "render_index": 14250, "native_intro": "Slide Up (向上滑动)"},
+        {"action": "behind_subject_cutout", "enable_cutout": true, "max_width": 1080}
+      ]
+    },
+    "g4WPK68j5o0-text-behind-subject-10s": {
+      "status": "executable",
+      "note": "Tier 0 10-second Text Behind Subject setup + cutout foreground.",
+      "steps": [
+        {"action": "add_text", "text": "FOCUS", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.15, "size": 18.0, "color_hex": "#FFFFFF", "render_index": 14250},
+        {"action": "behind_subject_cutout", "enable_cutout": true, "max_width": 1080}
+      ]
+    },
+    "xCcMW5ahUuM-text-behind-layer-basics": {
+      "status": "executable",
+      "note": "Tier 0 Text Behind Layer Basics: title behind cutout foreground track.",
+      "steps": [
+        {"action": "add_text", "text": "LAYERED", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.12, "size": 17.0, "color_hex": "#38BDF8", "render_index": 14250},
+        {"action": "behind_subject_cutout", "enable_cutout": true, "max_width": 1080}
+      ]
+    },
+    "QyeBWUWEcqg-lyrics-behind-person": {
+      "status": "executable",
+      "note": "Tier 0 Lyrics Behind Person: soft glow title behind cutout overlay.",
+      "steps": [
+        {"action": "add_text", "text": "LYRICS", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.10, "size": 16.0, "color_hex": "#F4F4F5", "glow_color_hex": "#38BDF8", "render_index": 14250, "native_intro": "Fade In (渐显)"},
+        {"action": "behind_subject_cutout", "enable_cutout": true, "max_width": 1080}
+      ]
+    },
+    "BP2AxmLbjD4-text-behind-person-neon": {
+      "status": "executable",
+      "note": "Tier 0 Neon Text Behind Person: neon halo headline behind cutout track.",
+      "steps": [
+        {"action": "add_text", "text": "NEON", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.14, "size": 18.0, "color_hex": "#38BDF8", "glow_color_hex": "#38BDF8", "render_index": 14250},
+        {"action": "behind_subject_cutout", "enable_cutout": true, "max_width": 1080}
+      ]
+    },
+    "75o6BKkSWKc-kinetic-typography-overlay": {
+      "status": "executable",
+      "note": "Tier 0 Kinetic Typography Overlay: eased Rebound scale + position slide + pop SFX.",
+      "steps": [
+        {"action": "add_text", "save_as": "ktyp", "text": "KINETIC TYPE", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 14.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F"},
+        {"action": "set_keyframe", "layer_id": "$ktyp", "property_type": "scale", "points": [[0, 0.7], [340000, 1.0]], "rebound": true},
+        {"action": "add_sfx", "sound_id": "pop-medium-in", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "E6gz2yz5VG8-lyrics-text-animation": {
+      "status": "executable",
+      "note": "Tier 0 Lyrics Text Animation: Fade In + gentle Y rise keyframes.",
+      "steps": [
+        {"action": "add_text", "save_as": "lyr", "text": "Smooth Lyrics Line", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.32, "size": 9.5, "color_hex": "#FAFAFA", "native_intro": "Fade In (渐显)", "native_outro": "Fade Out (渐隐)"},
+        {"action": "set_keyframe", "layer_id": "$lyr", "property_type": "pos_y", "points": [[0, -0.38], [350000, -0.30]], "curve_profile": "Cubic Out"}
+      ]
+    },
+    "r6-Nidkgti0-typing-cursor-text-animation": {
+      "status": "executable",
+      "note": "Tier 0 Typing Cursor Text Animation: Typewriter native intro + keyboard typing SFX.",
+      "steps": [
+        {"action": "add_text", "text": "typing headline_", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.10, "size": 10.5, "color_hex": "#F4F4F5", "native_intro": "Typewriter (打字机)"},
+        {"action": "add_sfx", "sound_id": "keyboard-typing-steady-short", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "UgZstB-_w5Y-overlay-and-mask-tricks": {
+      "status": "executable",
+      "note": "Tier 0 Overlay + Circle Mask reveal on duplicated video track + whoosh SFX.",
+      "steps": [
+        {"action": "duplicate_layer", "save_as": "ov_dup", "track_type": "video", "track_index": 0, "clip_index": 0, "render_index_offset": 14100},
+        {"action": "add_mask", "layer_id": "$ov_dup", "mask_type_name": "Circle", "center_x": 0.0, "center_y": 0.0, "size": 0.56, "feather": 0.14},
+        {"action": "add_sfx", "sound_id": "whoosh-slow-soft", "moment_sec": "@start", "volume": 0.8}
+      ]
+    },
+    "Ah7lKs-n0xQ-two-clip-smooth-transition": {
+      "status": "executable",
+      "note": "Tier 0 Smooth Transition with 50-degree rotated Split/Linear mask across duplicated overlay.",
+      "steps": [
+        {"action": "duplicate_layer", "save_as": "rot_ov", "track_type": "video", "track_index": 0, "clip_index": 0, "render_index_offset": 14100},
+        {"action": "add_mask", "layer_id": "$rot_ov", "mask_type_name": "Linear", "center_x": 0.0, "center_y": 0.0, "rotation": 50.0, "feather": 0.16},
+        {"action": "add_sfx", "sound_id": "whoosh-fast-soft", "moment_sec": "@start", "volume": 0.85}
+      ]
+    },
+    "J10j5K73IV0-green-screen-portal": {
+      "status": "executable",
+      "note": "Tier 0 Green-Screen Portal: glowing portal ring around chroma-keyed inner circle.",
+      "steps": [
+        {"action": "add_shape", "save_as": "gsp_ring", "shape": "circle", "width": 440, "height": 440, "fill_hex": "#00FF00", "stroke_hex": "#38BDF8", "stroke_width": 16, "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "scale": 0.52},
+        {"action": "set_chroma_key", "layer_id": "$gsp_ring", "color_hex": "#00FF00", "intensity": 32.0, "edge_smooth": 6.0, "spill": 10.0},
+        {"action": "add_sfx", "sound_id": "digital-power-up", "moment_sec": "@start", "volume": 0.8}
+      ]
+    }
+  }
+}

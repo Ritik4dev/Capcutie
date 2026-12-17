@@ -1,0 +1,10 @@
+# EgsAWBrAzyM
+Cool Features inside Capcut
+
+[0:00] I didn't ever use CapCut as my primary [music] editing software if these three features didn't exist. First, grid lines
+[0:06] and rulers. By using grid lines and rulers, you can balance your frames properly and set clear boundaries for
+[0:12] your composition. Second, HSL and curves. Whenever I change a theme, I use HSL to get the exact color tone and
+[0:19] curves to adjust overall colors. This helps me create clean shadows, borders, and lines. And third, local captions.
+[0:25] This feature is super useful for freelancers because you can import an SRT subtitle files and drop it directly
+[0:31] into the timeline. So, you don't have to add caption manually and it will make your process faster and easier. So, if
+[0:37] you are curious to know how I use these feature in my videos, then comment the word tutorial and I will send it to you.

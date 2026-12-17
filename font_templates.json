@@ -1,0 +1,355 @@
+{
+  "schema": 1,
+  "name": "Viewcci font pairs",
+  "source": {
+    "account": "https://www.instagram.com/viewcci/",
+    "read_on": "2026-12-12",
+    "method": "downloaded the 3 reels with yt-dlp, took frames at 2 fps, read the on-screen font names from the frames",
+    "reels": {
+      "DeVKbIFOOy0": "Use this / With this, 4 pairs, Oct 10",
+      "DgrpXttuK_1": "Font 1 / Font 2, 4 pairs, Dec 8",
+      "Dg1PeiHuiSB": "Font 1 / Font 2, 4 pairs, Dec 11"
+    },
+    "names_are": "the font names as drawn on the video frames, not a DM list"
+  },
+  "rules": [
+    "One loud font for the hook, one quiet font for the support line.",
+    "The two fonts differ in width and weight. Never two heavy fonts with the same width.",
+    "One pair per video. No third font.",
+    "The script or serif goes on the short support line. The heavy font carries the big words.",
+    "Hook font is all caps and large. Support font is normal case and 20 to 30 percent smaller.",
+    "Both lines stay inside the safe zone: y from -0.55 to +0.60, x within +-0.75."
+  ],
+  "not_in_app": [
+    "No script font on disk. The app has serif italic only (PlayfairDisplay-Italic, InstrumentSerif-Italic).",
+    "No italic or oblique font. The Vanguard and Manis styles need a slanted copy.",
+    "No CapCut system fonts on this PC (no BebasNeue, SigmarOne, Bungee, DynaPuff, CapCutSansText-Bold, Montserrat-Bold).",
+    "So every template here points at one of the 9 fonts in repos/claude-video-effects/fonts."
+  ],
+  "templates": [
+    {
+      "id": "modern-contane",
+      "label": "MODERN + Contane",
+      "seen_in": "DeVKbIFOOy0 0:00-0:03",
+      "mood": [
+        "modern",
+        "agency",
+        "clean"
+      ],
+      "hook": {
+        "shown": "Modern",
+        "class": "wide grotesk, caps",
+        "our_font_file": "Montserrat.ttf",
+        "size": 8.4,
+        "border_width": 45.0
+      },
+      "support": {
+        "shown": "Contane",
+        "class": "thin script",
+        "our_font_file": "PlayfairDisplay-Italic.ttf",
+        "size": 6.6,
+        "border_width": 0.0
+      },
+      "bg_color": "#000000",
+      "kf_anim": "scale-in",
+      "use_for": "big hook word on top, small elegant sub line under it"
+    },
+    {
+      "id": "druk-helvetica",
+      "label": "DrukWide + Helvetica",
+      "seen_in": "DeVKbIFOOy0 0:03-0:06",
+      "mood": [
+        "bold",
+        "news",
+        "statement"
+      ],
+      "hook": {
+        "shown": "DrukWide",
+        "class": "ultra wide heavy, caps",
+        "our_font_file": "ArchivoBlack-Regular.ttf",
+        "size": 9.0,
+        "border_width": 52.0
+      },
+      "support": {
+        "shown": "Helvetica",
+        "class": "neutral grotesk",
+        "our_font_file": "Inter.ttf",
+        "size": 6.8,
+        "border_width": 0.0
+      },
+      "bg_color": null,
+      "kf_anim": "slam-in",
+      "use_for": "news, business, one hard claim"
+    },
+    {
+      "id": "optimes-alego",
+      "label": "Optimes + Alego",
+      "seen_in": "DeVKbIFOOy0 0:06-0:09",
+      "mood": [
+        "editorial",
+        "luxury",
+        "story"
+      ],
+      "hook": {
+        "shown": "Optimes",
+        "class": "display serif",
+        "our_font_file": "PlayfairDisplay.ttf",
+        "size": 8.2,
+        "border_width": 0.0
+      },
+      "support": {
+        "shown": "Alego",
+        "class": "script",
+        "our_font_file": "PlayfairDisplay-Italic.ttf",
+        "size": 6.6,
+        "border_width": 0.0
+      },
+      "bg_color": null,
+      "kf_anim": "fade-in",
+      "use_for": "quote, story beat, brand line"
+    },
+    {
+      "id": "vanguard-athelas",
+      "label": "Vanguard + Athelas",
+      "seen_in": "DeVKbIFOOy0 0:09-0:12",
+      "mood": [
+        "sporty",
+        "editorial",
+        "energy"
+      ],
+      "hook": {
+        "shown": "Vanguard",
+        "class": "condensed bold italic, caps",
+        "our_font_file": "Anton-Regular.ttf",
+        "size": 9.2,
+        "border_width": 55.0
+      },
+      "support": {
+        "shown": "Athelas",
+        "class": "serif text",
+        "our_font_file": "InstrumentSerif-Italic.ttf",
+        "size": 6.8,
+        "border_width": 0.0
+      },
+      "bg_color": null,
+      "kf_anim": "snap-in",
+      "use_for": "gym, sport, fast pace"
+    },
+    {
+      "id": "elegant-symphony",
+      "label": "ELEGANT + Symphony Pro",
+      "seen_in": "DgrpXttuK_1 0:00-0:03",
+      "mood": [
+        "luxury",
+        "wedding",
+        "slow"
+      ],
+      "hook": {
+        "shown": "Elegant",
+        "class": "wide tracked caps",
+        "our_font_file": "Montserrat.ttf",
+        "size": 7.6,
+        "border_width": 30.0
+      },
+      "support": {
+        "shown": "Symphony Pro",
+        "class": "calligraphic script",
+        "our_font_file": "PlayfairDisplay-Italic.ttf",
+        "size": 7.0,
+        "border_width": 0.0
+      },
+      "bg_color": null,
+      "kf_anim": "fade-in",
+      "use_for": "brand name, event, premium offer"
+    },
+    {
+      "id": "epicpro-arial",
+      "label": "EPIC PRO + Arial",
+      "seen_in": "DgrpXttuK_1 0:03-0:06",
+      "mood": [
+        "gaming",
+        "movie",
+        "hype"
+      ],
+      "hook": {
+        "shown": "EPIC PRO",
+        "class": "heavy display, caps",
+        "our_font_file": "ArchivoBlack-Regular.ttf",
+        "size": 9.4,
+        "border_width": 60.0
+      },
+      "support": {
+        "shown": "Arial",
+        "class": "neutral sans",
+        "our_font_file": "Inter.ttf",
+        "size": 6.8,
+        "border_width": 0.0
+      },
+      "bg_color": null,
+      "kf_anim": "pop-in",
+      "use_for": "game, trailer, big reveal"
+    },
+    {
+      "id": "abrame-impact",
+      "label": "Abrame + Impact",
+      "seen_in": "DgrpXttuK_1 0:06-0:09",
+      "mood": [
+        "raw",
+        "vlog",
+        "street"
+      ],
+      "hook": {
+        "shown": "Abrame",
+        "class": "signature hand",
+        "our_font_file": "PermanentMarker-Regular.ttf",
+        "size": 8.0,
+        "border_width": 0.0
+      },
+      "support": {
+        "shown": "Impact",
+        "class": "condensed heavy, caps",
+        "our_font_file": "Anton-Regular.ttf",
+        "size": 8.6,
+        "border_width": 50.0
+      },
+      "bg_color": null,
+      "kf_anim": "wobble-in",
+      "use_for": "personal vlog, behind the scenes"
+    },
+    {
+      "id": "recoleta-berthold",
+      "label": "recoleta + BERTHOLD",
+      "seen_in": "DgrpXttuK_1 0:09-0:12",
+      "mood": [
+        "soft",
+        "friendly",
+        "brand"
+      ],
+      "hook": {
+        "shown": "recoleta",
+        "class": "soft serif, lower case",
+        "our_font_file": "PlayfairDisplay.ttf",
+        "size": 8.2,
+        "border_width": 0.0
+      },
+      "support": {
+        "shown": "BERTHOLD",
+        "class": "heavy grotesk, caps",
+        "our_font_file": "ArchivoBlack-Regular.ttf",
+        "size": 8.4,
+        "border_width": 50.0
+      },
+      "bg_color": null,
+      "kf_anim": "rise-in",
+      "use_for": "friendly brand, product, calm tone"
+    },
+    {
+      "id": "vogue-contane",
+      "label": "VOGUE + Contane",
+      "seen_in": "Dg1PeiHuiSB 0:00-0:03",
+      "mood": [
+        "fashion",
+        "luxury",
+        "minimal"
+      ],
+      "hook": {
+        "shown": "VOGUE",
+        "class": "high contrast Didone serif, caps",
+        "our_font_file": "PlayfairDisplay.ttf",
+        "size": 8.8,
+        "border_width": 35.0
+      },
+      "support": {
+        "shown": "Contane",
+        "class": "thin script",
+        "our_font_file": "InstrumentSerif-Italic.ttf",
+        "size": 6.6,
+        "border_width": 0.0
+      },
+      "bg_color": null,
+      "kf_anim": "fade-in",
+      "use_for": "fashion, beauty, premium"
+    },
+    {
+      "id": "montserrat-truefate",
+      "label": "Montserrat + True Fate",
+      "seen_in": "Dg1PeiHuiSB 0:03-0:06",
+      "mood": [
+        "clean",
+        "tech",
+        "modern"
+      ],
+      "hook": {
+        "shown": "Montserrat",
+        "class": "geometric sans, bold",
+        "our_font_file": "Montserrat.ttf",
+        "size": 8.2,
+        "border_width": 42.0
+      },
+      "support": {
+        "shown": "True Fate",
+        "class": "elegant italic serif",
+        "our_font_file": "InstrumentSerif-Italic.ttf",
+        "size": 6.8,
+        "border_width": 0.0
+      },
+      "bg_color": null,
+      "kf_anim": "rise-in",
+      "use_for": "tech, app, explainer"
+    },
+    {
+      "id": "futura-manis",
+      "label": "Futura + Manis",
+      "seen_in": "Dg1PeiHuiSB 0:06-0:09",
+      "mood": [
+        "minimal",
+        "design",
+        "quiet"
+      ],
+      "hook": {
+        "shown": "Futura",
+        "class": "light geometric sans, caps",
+        "our_font_file": "Inter.ttf",
+        "size": 7.6,
+        "border_width": 0.0
+      },
+      "support": {
+        "shown": "Manis",
+        "class": "thin italic serif",
+        "our_font_file": "InstrumentSerif-Italic.ttf",
+        "size": 6.6,
+        "border_width": 0.0
+      },
+      "bg_color": null,
+      "kf_anim": "fade-in",
+      "use_for": "design, art, slow story"
+    },
+    {
+      "id": "elegant-impact",
+      "label": "ELEGANT + IMPACT",
+      "seen_in": "Dg1PeiHuiSB 0:09-0:12",
+      "mood": [
+        "hard",
+        "sale",
+        "punch"
+      ],
+      "hook": {
+        "shown": "Elegant",
+        "class": "narrow mono caps",
+        "our_font_file": "SpaceMono-Bold.ttf",
+        "size": 8.0,
+        "border_width": 35.0
+      },
+      "support": {
+        "shown": "IMPACT",
+        "class": "condensed heavy caps",
+        "our_font_file": "Anton-Regular.ttf",
+        "size": 8.0,
+        "border_width": 45.0
+      },
+      "bg_color": null,
+      "kf_anim": "snap-in",
+      "use_for": "two caps lines, same size, different width. Works because the widths differ."
+    }
+  ]
+}

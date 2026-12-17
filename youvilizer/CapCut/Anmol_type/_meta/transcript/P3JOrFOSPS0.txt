@@ -1,0 +1,130 @@
+# P3JOrFOSPS0
+Become a CAPCUT PRO in just 15 Minutes!
+
+[0:00] Are you guys wasting hours editing a single video in Cap Cut but is still not getting a professional finish?
+[0:05] Meanwhile, I'm here creating crazy effect and animations inside Cap Cut. So, if you are curious to know how I
+[0:10] create these cool effects inside Cap Cut, then I'm going to show you top 10 best effect and animations that will
+[0:16] completely change your perspective on Cap Cut. So, my name is Anmul. Yeah, Unmold type. And if you are new in this
+[0:22] channel, then hit the subscribe and also follow me on Instagram after completing this video. So let's jump on the first
+[0:27] effect which is text behind the subject. So guys, if you don't know how to place text behind the subject, then definitely
+[0:33] I'm going to show you how to do this. So what you need to do is simply open your
+[0:36] cap cut, then drag and drop the layer in the timeline. Then go to the text and drop the text in the timeline and
+[0:42] increase its size and you can type any text here and simply select any fonts like this. Then go to the timeline and
+[0:47] duplicate the first layer by holding alt and cursor in your keyboard. Then go to the remove background and select auto
+[0:53] removal. And as you can see here, our text got behind the person because I just removed the background of the first
+[0:58] layer. Then simply click on the text layer and increase the size little bit. Then again duplicate the text layer by
+[1:03] holding alt and cursor in your keyboard. Then go a little ahead in the timeline and click to the first text layer and
+[1:09] trim [music] it like this. And then click on the second text layer and delete right text like this by clicking
+[1:14] Q in your keyboard. Then simply go backward in the timeline and add a key frame here. Then go ahead in the
+[1:20] timeline and add a second key frame here. Then go backward in the timeline and increase the scale of the text like
+[1:25] [music] this. And here you can see your text behind person look like this. And to make it perfect just click on the
+[1:30] first tag and right click on the second key frame. Click on the show all preset and add here cubic out. Then go to the
+[1:36] animation and select here fade out. So your text look like this. Here you can see and you can customize it
+[1:43] accordingly. Like I'm just customizing according to me. And here is your text behind person effect is ready. So your this effect is
+[1:52] completed and I just forgot to tell you that keep practicing while watching these videos and maximize your
+[1:58] learnings. So let's dive on the second effect which is floating effect. So most probably you have seen these kind of
+[2:03] floating effect while scrolling [music] and lot of people was asking me that how I'm making this kind of floating effect
+[2:08] in my edits. So I'm going to tell you two ways to do this kind of floating effect in your cap cut and here is the
+[2:14] first way. So jump on the cap cut and simply drop the layer in the timeline and go to the effect panel. Simply
+[2:19] search here play pendulum and simply drop this play pendulum effect in timeline and increase the length and go over the effect details
+[2:28] and reduce the twist by zero and do same with the sharpen. And here you can see our circle is wavering on the side to
+[2:35] fix it. Simply click on the effect and go over the effect details and reduce the twist by zero and do same with the
+[2:41] sharpen. And we can adjust strength and speed [music] accordingly like this. And here you can see your smooth
+[2:49] floating effect is ready. And we can also make this floating effect by simply using key frames. Simply adjust your object like this. Add
+[2:58] a key frame on transform. Then go ahead in the timeline. Add second key frame and change the position like this. And
+[3:04] copy the first key frame by simply clicking Ctrl + C in your keyboard. And then go ahead in the timeline like
+[3:09] [music] this. And paste the key frame by holding Ctrl and V in your keyboard. So here you can see it seem fast. To make
+[3:16] it smoother, simply click on the layer and adjust it accordingly like this. [music] And click on the center key frame and
+[3:22] choose a out and click on the last key frame and choose a in and simply adjust it accordingly. And then again copy
+[3:30] second key frame by holding Ctrl + C in your keyboard [music] and move forward in the timeline and paste over here. And
+[3:38] here you can see your constant floating effect. And if you want to play it longer then simply copy the last two key frames like
+[3:47] this and paste like this. And here you can see our constant floating effect is ready. And here we get to jump on the next
+[3:58] effect which is color text gradient effect. So if you are making these kind of ad copies then this text effect is
+[4:04] very useful for you. So let me show you how you can create these kind of text gradient effect in cap cut. So to make
+[4:10] text gradient effect in cap cut, what you need to do is simply go over the text and drop the text in the timeline.
+[4:15] And here you can write any text like this. Then you can choose here any font and go to the animation and select slide
+[4:23] up and increase the duration like this. Then go over the timeline and duplicate the text like this and change the color
+[4:29] of the text. Then make it compound clip and go to the video go to the mask and
+[4:34] select here add mask. Select the split mask [music] and increase the feather little bit. And you can adjust it
+[4:40] accordingly like this. And here you can see your two text color gradient effect is ready. And you can also make it three
+[4:47] text gradient effect. Let me show you how. Simply go over the timeline and duplicate the second layer by holding
+[4:52] alt and cursor in your keyboard. Then double click on the compound clip and select the text. Change the color of the
+[4:57] text like this. And after choosing color, go back over the compound clip. And here you can see your blue color
+[5:03] gradient. But we need to make it three color text effect. So simply click on the video, go to the mask and simply
+[5:09] click here. Reverse or inverted mask like this. And you can adjust it accordingly like this. And here is your threecolor text
+[5:16] gradient effect is ready. So let's dive on the next effect. [music] So to make cinematic text effect just
+[5:27] drop the text in the timeline and you can write any text here like this because we are going to make it as a
+[5:33] background and increase the size of the text like this and simply change the color to black and then drop the second text in the
+[5:40] timeline and you can write any text here like this and go to the color and select the green color then go to the transform
+[5:47] and add a key frame at starting and go little ahead in the timeline. I'm just increasing the length of the layer. Then
+[5:53] go a little ahead in the timeline. Then add second key frame on the transform and go back on the first key frame and
+[5:58] select the first key frame and increase the size of text like this. Go to the scale and make it 9,000.
+[6:06] And you can see here our animation something look like this. But it's little slow. So simply adjust the key
+[6:11] frame like this. And go to the first key frame and copy the first key frame by simply pressing Ctrl + C in your
+[6:17] keyboard and go a little ahead in the timeline and paste it here. So your text looks something like this
+[6:24] and select both texts and make it compound clip and drop your video on the timeline. Then select the compound clip,
+[6:31] click on the video, select remove background and select chroma key. Then simply select the green color through
+[6:36] color picker and adjust it accordingly like this. Go to the adjust select HSL and select green color here and reduce
+[6:44] the color saturation to minus 100 like this. And your cinematic text look like this. And to make it perfect, simply click on
+[6:53] the second layer and trim it like this. And then again select the layer, go to the animation, go to the out and add
+[7:00] here fade out like this. And go to the in, add here fade in and adjust the duration like this.
+[7:08] So here you can see our cinematic effect is ready. And let's drive on the next effect. [music]
+[7:15] I'm sure you must have seen this type of videos in which only single color is highlighted. So let me tell you how you
+[7:21] can create this kind of color isolation effect in cap cut. Simply drag and drop the layer in the timeline. Then go to
+[7:26] adjust. Select the HSL and click on the first color and reduce the saturation of all colors like this.
+[7:41] And increase the saturation of the color that you wanted to highlight. So your video something look like this.
+[7:50] So your color isolation effect is completed and let's jump on the next effect which is moving border effect. So
+[7:56] if you are an editor and want to create something crazy in your client videos then definitely you can try this effect.
+[8:01] So let me show you how can you do this in cap cut. So let me tell you how you
+[8:05] can create this kind of [music] smooth moving border effect in cap cut. Simply drop the white background in the
+[8:09] timeline and go to the video and decrease the size like this. Then go to the mask, select here add
+[8:17] mask and choose the rectangle mask and adjust it like this. Then go to the round corners and increase the value
+[8:23] like this. This is perfect. Then simply go over the timeline and make it compound clip. Then again click on the
+[8:29] mask. Click here add mask and adjust it according to the white background. Then go here and click on the inverted or
+[8:36] reverse like this. Then here you can see your mask look like this. Then simply increase the size like this
+[8:43] and adjust it accordingly and go to the round corner and set the value accordingly like this. Go to the
+[8:51] basics. So here's your frame is ready. And to add motion on the frame, simply click on the first layer and make it
+[8:57] duplicate by holding alt and cursor in your keyboard like this. and click to the first layer and decrease the opacity
+[9:03] to 60. Then click on the second layer and make it compound clip like this and add here
+[9:10] mask again and select the flame strip. So this is how we are going to make movement in our frame. So what you need
+[9:16] to do simply add key frame on the mask like this. Then go ahead in the layer and rotate it like this.
+[9:25] Then go to the feather and increase the feather a little bit or you can adjust it accordingly like this. Then click on
+[9:32] the first layer and I'm just decreasing the opacity like this to 30. And here you can see your smooth moving border
+[9:39] effect is ready. And to make it perfect simply jump on the key frame, go to the mask and increase the feather like this.
+[9:46] And you can adjust it accordingly. Go to the first key frame and increase the feather like this. You can adjust it
+[9:52] accordingly like this. So here is your smooth moving border effect is ready. [music] And you can also change the
+[9:58] color of this border by simply clicking on the adjust. Click on the curves and and choose the blue color like this.
+[10:06] Like this. And adjust the mask like this. And increase the feather. And here is your colored version.
+[10:16] So this effect is completed. And let's dive on the next effect. I hope you have seen this kind of a smooth animations
+[10:22] while scrolling on Instagram and if you are struggling to create this kind of a smooth text animation in cap
+[10:28] cut then I'm going to show you the easiest way to do it. So let's jump on the cap cut and simply drop the text in
+[10:32] the timeline and you can write here any text accordingly and duplicate the layer and write another text
+[10:42] and I'm going to add here five text layer like this. After writing the text, select the all
+[10:53] layers and align your text like this. Then adjust it according to your sentence like this. Then select the all layers. Then again
+[11:04] align them like this. Then simply click on the first layer and add here key frame and click on the second and click
+[11:11] on the third. Add key frames in all the layers at the same frame like this. And here you can see all the key frames.
+[11:18] Then simply go backward in the timeline and select the all layers and change the position like this. So your text is
+[11:24] looking like this. And we are going to make it smoother. So simply right click on key frame and show all preset. Add
+[11:30] here quad out. Then simply click on the second text layer and add here quad out. And do the same with all the layers like
+[11:37] this. So here you can see your text got smoother but they are not appearing one by one. So let's fix that. Simply adjust
+[11:43] your text like this. and select all the text and go to the animation and choose fade in like this.
+[11:51] And here is your smooth text animation is ready. You can adjust it accordingly like this. So your this animation is completed and
+[12:02] here we get to jump on the next point. I have seen lot of people are struggling to make this kind of blink effect in
+[12:07] caps. So let me show you simple way to do it. Simply drop the text in the timeline and again you can write any
+[12:13] text here. Increase the length a little bit and go ahead in the timeline and simply click on the split. Let me zoom
+[12:19] it. So you can see the frames like this like this. Then go one frame ahead in the text by simply pressing arrow key in
+[12:26] your keyboard and split it again. Then again go one frame ahead and select delete left. Then go one frame ahead.
+[12:32] Then again click on delete left. So here you can see your blink or glitch effect is ready.
+[12:40] So let's dive on the next one which is shine effect. To make shine effect simply drop the text in the timeline and
+[12:45] again write any text here like this and adjust it accordingly. Then duplicate the first layer by simply holding alt
+[12:52] and cursor in your keyboard and make it compound clip and then click on the first layer and go over the blend option
+[12:58] and decrease the opacity to 30%. And here you can see our first text layer is looking like this. Then click on the
+[13:04] second text layer. Then go to the video. Then go to the mask add mask and select here flim strip and adjust it like this
+[13:11] and increase the feather little bit and place it here. Then go to the mask setting and add key frame here like
+[13:17] this. As you can see here the key frame has added. Then simply go ahead in the timeline and move the mask like this and
+[13:24] adjust the key frame accordingly like this and right click on the key frame. Click on the show preset and add a cord
+[13:30] out like this. And it's little bit faster. So simply adjust it accordingly like this. And as you can see here your
+[13:37] sign effect is ready. So your all effect and animations are completed. So guys if you learned anything from this video then yeah you
+[13:47] must like this video and also you can subscribe this channel because I have lot of thing to teach you and if you
+[13:52] want to see my edits then definitely you can check my personal brand on Instagram. So guys I will catch you on
+[13:57] the next video and bye for now. This is a mold type. [music]

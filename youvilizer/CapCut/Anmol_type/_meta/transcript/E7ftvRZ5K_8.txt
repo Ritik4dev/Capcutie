@@ -1,0 +1,11 @@
+# E7ftvRZ5K_8
+Smooth animation (motion graphics) in capcut pc
+
+[0:00] You can't say yourself an editor if you don't know how to do this cool smooth animation in CapCut. So, let me show you
+[0:05] how can you do this. Just drop the object in the timeline, elongate a little bit, and add keyframe at the
+[0:10] first, and move the object. Then go 1 second ahead in the timeline, and as I move this object like this, you can see
+[0:16] here the keyframe has added automatically, and your animation look like this. So, how to make it it
+[0:20] smoother? Simply go to the keyframe, right click on it. Don't click on show variable speed animation. Click on show
+[0:26] all preset, and you can [music] choose one in these three graphs. So, I'm choosing the first, and you can see this
+[0:31] smooth animation. And the longer you stretch the keyframe, the more smoother it will be. So, thanks for watching, and
+[0:36] subscribe the channel for more editing hacks like this.

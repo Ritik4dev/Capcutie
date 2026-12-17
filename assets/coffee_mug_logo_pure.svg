@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="cupBody" x1="15%" y1="10%" x2="90%" y2="95%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="cupRimShadow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#94A3B8" stop-opacity="0.35"/>
+      <stop offset="35%" stop-color="#FFFFFF" stop-opacity="0.0"/>
+      <stop offset="100%" stop-color="#0284C7" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="handleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+    <linearGradient id="coffeeLiquid" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3E1F14"/>
+      <stop offset="65%" stop-color="#7C4327"/>
+      <stop offset="100%" stop-color="#D99B72"/>
+    </linearGradient>
+    <linearGradient id="steamLine" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#D99B72"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Graceful separated rising steam wisps -->
+  <path d="M84 66 C74 52, 92 38, 82 22" fill="none" stroke="url(#steamLine)" stroke-width="11" stroke-linecap="round"/>
+  <path d="M116 62 C104 44, 126 30, 114 12" fill="none" stroke="url(#steamLine)" stroke-width="12" stroke-linecap="round"/>
+  <path d="M148 66 C138 52, 156 38, 146 22" fill="none" stroke="url(#steamLine)" stroke-width="11" stroke-linecap="round"/>
+
+  <!-- Ergonomic handle loop -->
+  <path d="M174 102 H200 C226 102, 240 120, 240 146 C240 172, 224 190, 198 190 H168"
+        fill="none" stroke="#0F172A" stroke-width="26" stroke-linecap="round"/>
+  <path d="M174 102 H200 C226 102, 240 120, 240 146 C240 172, 224 190, 198 190 H168"
+        fill="none" stroke="url(#handleGrad)" stroke-width="16" stroke-linecap="round"/>
+
+  <!-- Mug body -->
+  <path d="M36 88 H184 L170 202 C166 228, 144 242, 114 242 H106 C76 242, 54 228, 50 202 Z"
+        fill="url(#cupBody)" stroke="#0F172A" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M36 88 H184 L170 202 C166 228, 144 242, 114 242 H106 C76 242, 54 228, 50 202 Z"
+        fill="url(#cupRimShadow)"/>
+
+  <!-- Top coffee rim & rich roasted crema -->
+  <ellipse cx="110" cy="90" rx="74" ry="18" fill="#F8FAFC" stroke="#0F172A" stroke-width="6"/>
+  <ellipse cx="110" cy="91" rx="61" ry="12" fill="url(#coffeeLiquid)"/>
+  <ellipse cx="102" cy="90" rx="34" ry="5" fill="#FDE68A" opacity="0.55"/>
+
+  <!-- Sleek front specular highlight -->
+  <path d="M58 118 L66 198 C68 212, 76 220, 86 223"
+        fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" opacity="0.72"/>
+</svg>

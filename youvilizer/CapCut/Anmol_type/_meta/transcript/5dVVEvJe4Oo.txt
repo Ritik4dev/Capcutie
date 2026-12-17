@@ -1,0 +1,32 @@
+# 5dVVEvJe4Oo
+Here's how to Turn Flat Zoom Effect into Eye catch Hook
+
+[0:00] Here is how to turn a flat zoom effect into a premium retention driving hook. Um so you've probably heard this people
+[0:05] like, "Oh, this is industry standard. That's industry standard." And I'll tell you a real conversation that might shift
+[0:10] this for you. But first, let's identify what's wrong with this zoom effect. The zoom is completely flat. There's no
+[0:16] attention control, no sound design, no emotional build. It's completely flat. That's why it feels average. Now, here
+[0:22] is how to fix it. Step one, control the zoom initially. So, first of all, just click on these three lines. Here you
+[0:27] will see guides and rulers. Here add horizontal guide and also add the vertical guide, something like this. So,
+[0:33] right now simply hold the vertical guide and place it over the eyes. So, you will be able to see the alignment of the zoom
+[0:39] because we are going to track the eyes while zooming. So, simply go over the transform and add a key frame. Then go
+[0:45] backward in the timeline and increase the scale, something like this. So, right now what you need to do, simply
+[0:50] align these eyes. It's perfect. Right now it's completely flat. So, to make it smoother, what you need to do, simply right click on the
+[0:57] key frame and click on the show all preset. And here you will see the preset curve. Simply select on the cubic out or
+[1:03] quad out. It's looking smoother. &gt;&gt; People like, "Oh, this is industry standard. That's industry standard." And So, right now we can also add the zoom
+[1:09] when he is saying these words to grab the attention of the viewers. So, what you need to do, again go over the
+[1:14] transform and add a key frame. I just wanted to add little zoom, so I'm just increasing the value of the scale and
+[1:21] it's looking perfect right now. Obviously industry standard. That's Again add the key frame and go ahead. Again set the value to 60.
+[1:29] And just align the eyes. Right click on this key frame and choose quad out. This is industry standard. That's industry
+[1:35] standard. So, um so you've probably heard this people like, "Oh, this is industry standard. That's industry standard." And I'm going to add the zoom
+[1:41] out again. Just add the key frame again and go ahead and here set the value to 100, position Y value zero. And right
+[1:50] click on key frame, show all presets and select quad out. &gt;&gt; might shift this for you. And it's
+[1:56] looking perfect right now. Step second, add some sound effect to make it feel real. So, I have already added the sound
+[2:02] effect in this whoosh. I just decreased the speed. As you can see here, I decreased here speed because here you
+[2:08] can see our zoom is slow here. So, the sound effect will match with this zoom effect. Right? I mean, these are
+[2:13] neutrals because here you can see the gap between these key frames. And here you can see whoosh and I also decreased
+[2:19] the speed of this sound effect to 0.7 because here we added the slower zoom, so I just decreased [music] the speed in
+[2:26] this whoosh sound effect. So, here it's looking something like this. In third point, I'm going to add little blur at
+[2:32] the starting for depth. So, here is how you can turn a flat zoom into a premium retention driving hook.
+[2:39] And look, here is the thing. Most editors add zooms randomly, but the pro one add zoom with intentions, with
+[2:45] feelings. Right? So, don't try to add zoom randomly. Try to make it better and feel better. Thanks for watching. I will
+[2:52] catch you on the next week.
