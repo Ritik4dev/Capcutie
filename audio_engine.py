@@ -9,10 +9,16 @@ from __future__ import annotations
 
 import os
 import struct
+import tempfile
 import time
 from typing import Optional
 
 import numpy as np
+
+try:
+    import sounddevice as sd
+except Exception:
+    sd = None  # type: ignore[assignment]
 
 try:
     import winsound
@@ -81,23 +87,35 @@ class MemoryAudioEngine:
         return os.environ.get("QT_QPA_PLATFORM", "").lower() == "offscreen"
 
     def play_range(self, start_sec: float, end_sec: float | None = None) -> bool:
-        """Play `[start_sec, end_sec]` directly from RAM via SND_MEMORY."""
+        """Play `[start_sec, end_sec]` directly from RAM via PortAudio/sounddevice (or fallback)."""
         if self._muted or self._pcm.size == 0:
             return False
         s0 = max(0, int(round(max(0.0, float(start_sec)) * self.sr)))
         s1 = self._pcm.size if end_sec is None else min(self._pcm.size, int(round(float(end_sec) * self.sr)))
         if s1 <= s0:
             return False
-        wav_bytes = pack_pcm_wav_bytes(self._pcm[s0:s1], sr=self.sr)
-        # Keep strong reference while SND_ASYNC reads buffer in native winmm
+        arr = np.ascontiguousarray(np.clip(self._pcm[s0:s1], -1.0, 1.0), dtype=np.float32)
+        wav_bytes = pack_pcm_wav_bytes(arr, sr=self.sr)
         self._active_buf = wav_bytes
-        if winsound is None or self._is_headless():
+        if self._is_headless():
             return True
-        try:
-            winsound.PlaySound(wav_bytes, winsound.SND_MEMORY | winsound.SND_ASYNC)
-            return True
-        except Exception:
-            return False
+        if sd is not None:
+            try:
+                sd.stop()
+                sd.play(arr, int(self.sr), blocking=False)
+                return True
+            except Exception:
+                pass
+        if winsound is not None:
+            try:
+                tmp_wav = os.path.join(tempfile.gettempdir(), "coffee_preview_play.wav")
+                with open(tmp_wav, "wb") as fh:
+                    fh.write(wav_bytes)
+                winsound.PlaySound(tmp_wav, winsound.SND_FILENAME | winsound.SND_ASYNC)
+                return True
+            except Exception:
+                return False
+        return False
 
     def play_scrub_blip(self, center_sec: float, *, dur_sec: float = 0.065, min_interval_sec: float = 0.075) -> bool:
         """Audible playhead scrub snippet when dragging timeline cursor (CapCut parity)."""
@@ -110,7 +128,7 @@ class MemoryAudioEngine:
         half = max(0.02, float(dur_sec) * 0.5)
         s0 = max(0, int(round(max(0.0, float(center_sec) - half) * self.sr)))
         s1 = min(self._pcm.size, max(s0 + 1, int(round((float(center_sec) + half) * self.sr))))
-        seg = self._pcm[s0:s1].copy()
+        seg = np.ascontiguousarray(np.clip(self._pcm[s0:s1], -1.0, 1.0), dtype=np.float32)
         if seg.size >= 8:
             fade = min(seg.size // 4, int(self.sr * 0.008))
             if fade > 0:
@@ -119,22 +137,49 @@ class MemoryAudioEngine:
                 seg[-fade:] *= ramp[::-1]
         wav_bytes = pack_pcm_wav_bytes(seg, sr=self.sr)
         self._active_buf = wav_bytes
-        if winsound is None or self._is_headless():
+        if self._is_headless():
             return True
-        try:
-            winsound.PlaySound(wav_bytes, winsound.SND_MEMORY | winsound.SND_ASYNC | winsound.SND_NOSTOP)
-            return True
-        except Exception:
+        if sd is not None:
             try:
-                winsound.PlaySound(wav_bytes, winsound.SND_MEMORY | winsound.SND_ASYNC)
+                sd.stop()
+                sd.play(seg, int(self.sr), blocking=False)
+                return True
+            except Exception:
+                pass
+        if winsound is not None:
+            try:
+                tmp_wav = os.path.join(tempfile.gettempdir(), "coffee_preview_scrub.wav")
+                with open(tmp_wav, "wb") as fh:
+                    fh.write(wav_bytes)
+                winsound.PlaySound(tmp_wav, winsound.SND_FILENAME | winsound.SND_ASYNC)
                 return True
             except Exception:
                 return False
+        return False
+
+    def peak_at(self, sec: float, window_sec: float = 0.05) -> float:
+        """Return RMS [0..1] amplitude around ``sec`` for live stereo VU metering."""
+        if self._muted or self._pcm.size == 0:
+            return 0.0
+        half = max(0.01, float(window_sec) * 0.5)
+        s0 = max(0, int(round((float(sec) - half) * self.sr)))
+        s1 = min(self._pcm.size, max(s0 + 1, int(round((float(sec) + half) * self.sr))))
+        seg = self._pcm[s0:s1]
+        if seg.size == 0:
+            return 0.0
+        rms = float(np.sqrt(np.mean(seg * seg)))
+        return max(0.0, min(1.0, rms * 2.2))
 
     def stop(self) -> None:
-        if winsound is not None and not self._is_headless():
-            try:
-                winsound.PlaySound(None, winsound.SND_PURGE)
-            except Exception:
-                pass
+        if not self._is_headless():
+            if sd is not None:
+                try:
+                    sd.stop()
+                except Exception:
+                    pass
+            if winsound is not None:
+                try:
+                    winsound.PlaySound(None, winsound.SND_PURGE)
+                except Exception:
+                    pass
         self._active_buf = None

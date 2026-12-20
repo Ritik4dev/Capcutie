@@ -3384,9 +3384,17 @@ def apply_claude_effects_to_draft(
     eff_plan = [dict(e) for e in effects_plan]
     editable_text_layers = bool(editable_layers) if editable_text is None else bool(editable_text)
     anchors = None
+    COMPOSABLE_FX_IDS = {"over-the-shoulder-zoom"}
     anchor_items = [
         item for item in eff_plan
-        if bool(item.get("track_face", sync_face_anchors))
+        if (
+            bool(item.get("track_face", sync_face_anchors))
+            and str(item.get("fx") or "").lower() not in COMPOSABLE_FX_IDS
+        )
+        or (
+            str(item.get("fx") or "").lower() in COMPOSABLE_FX_IDS
+            and str(item.get("anchor_mode") or "").startswith("Follow")
+        )
         or (
             editable_layers
             and str(item.get("fx") or "").lower() in CARD_EDITABLE_FX
@@ -3428,7 +3436,8 @@ def apply_claude_effects_to_draft(
         if progress_cb:
             progress_cb(f"Timing: face analysis {time.perf_counter() - tracking_started:.2f}s")
 
-    # Partition plan into native editable CapCut photo/card tracks vs video-baked Claude FX
+    # Partition plan into composable AE layers, native editable photo/card tracks, or video-baked FX
+    composable_items: list[dict[str, Any]] = []
     native_card_items: list[dict[str, Any]] = []
     native_recipe_items: list[tuple[dict[str, Any], dict[str, Any]]] = []
     video_fx_items: list[dict[str, Any]] = []
@@ -3436,7 +3445,9 @@ def apply_claude_effects_to_draft(
     for item in eff_plan:
         fx_id = str(item.get("fx") or "").lower()
         delivery = str(item.get("delivery") or ("capcut_layers" if editable_layers else "baked"))
-        if editable_layers and delivery == "capcut_layers" and fx_id in CARD_EDITABLE_FX:
+        if editable_layers and delivery != "baked" and fx_id in COMPOSABLE_FX_IDS:
+            composable_items.append(item)
+        elif editable_layers and delivery == "capcut_layers" and fx_id in CARD_EDITABLE_FX:
             native_card_items.append(item)
         elif use_native_recipe_route and delivery == "capcut_layers":
             route = resolve_native_approximate_fx_route(item)
@@ -3617,6 +3628,26 @@ def apply_claude_effects_to_draft(
                     m["path"] = str(rendered_mp4.resolve())
                     m["material_name"] = rendered_mp4.name
 
+    composable_results: dict[int, dict[str, Any]] = {}
+    if composable_items:
+        import composable_fx as cfx
+
+        if progress_cb:
+            progress_cb(f"Composing editable AE layer rig for {len(composable_items)} effect(s)...")
+        for c_i, c_item in enumerate(composable_items):
+            fx_low = str(c_item.get("fx") or "").lower()
+            if fx_low == "over-the-shoulder-zoom":
+                composable_results[id(c_item)] = cfx.compose_over_the_shoulder_zoom(
+                    draft_dir,
+                    data,
+                    info,
+                    c_item,
+                    anchors=anchors,
+                    cutout_ready=False,
+                    replace_existing=replace_existing,
+                    progress_cb=progress_cb,
+                )
+
     # Build native editable CapCut keyframed photo clips & linked per-photo text tracks
     if native_card_items:
         need_cutout = any(
@@ -3671,7 +3702,7 @@ def apply_claude_effects_to_draft(
                 "caption-bar", "gradient-title", "kinetic-title", "lower-third",
                 "highlight-bar", "call-out-text",
             )
-            if txt_val and editable_text_layers and not is_baked_text_fx:
+            if txt_val and editable_text_layers and not is_baked_text_fx and item not in composable_items:
                 txt_trk = _ensure_non_overlapping_track(data, "studio_fx_text", "text", s_us, d_us)
                 col_hex = str(item.get("color") or "#FFD60A")
                 txt_transform = item.get("headline_transform") or {}
@@ -3754,9 +3785,12 @@ def apply_claude_effects_to_draft(
 
     existing_compounds = [] if replace_existing else load_compound_fx_groups(draft_dir)
     for item in eff_plan:
-        s_t = max(0.0, float(item.get("start", 0.0)))
-        e_t = max(s_t + 0.2, float(item.get("end", s_t + 2.0)))
-        if len(eff_plan) == 1:
+        comp_meta = composable_results.get(id(item))
+        s_t = float(comp_meta["start"]) if comp_meta else max(0.0, float(item.get("start", 0.0)))
+        e_t = float(comp_meta["end"]) if comp_meta else max(s_t + 0.2, float(item.get("end", s_t + 2.0)))
+        if comp_meta:
+            members = list(comp_meta.get("member_ids") or [])
+        elif len(eff_plan) == 1:
             members = [sid for sid, _ss, _ee in new_studio_segs]
         else:
             members = [
@@ -3766,22 +3800,24 @@ def apply_claude_effects_to_draft(
             ]
         if not members:
             continue
-        existing_compounds.append(
-            {
-                "id": f"cmp_{uuid.uuid4().hex[:10]}",
-                "name": str(item.get("name") or item.get("fx") or "Effect FX"),
-                "fx": str(item.get("fx") or "orbit"),
-                "start": round(s_t, 4),
-                "end": round(e_t, 4),
-                "member_ids": members,
-                "target_anchor": item.get("target_anchor"),
-                "relativity_scale": round(float(item.get("relativity_scale", 1.0) or 1.0), 4),
-                "master_size": round(float(item.get("master_size", 1.0) or 1.0), 4),
-                "time_scale": round(float(item.get("time_scale", 1.0) or 1.0), 4),
-                "color": str(item.get("color") or "#FFD60A"),
-                "text": str(item.get("text") or ""),
-            }
-        )
+        cmp_entry: dict[str, Any] = {
+            "id": f"cmp_{uuid.uuid4().hex[:10]}",
+            "name": str(item.get("name") or item.get("fx") or "Effect FX"),
+            "fx": str(item.get("fx") or "orbit"),
+            "start": round(s_t, 4),
+            "end": round(e_t, 4),
+            "member_ids": members,
+            "target_anchor": item.get("target_anchor"),
+            "relativity_scale": round(float((comp_meta or {}).get("params", {}).get("relativity_scale", item.get("relativity_scale", 1.0)) or 1.0), 4),
+            "master_size": round(float((comp_meta or {}).get("params", {}).get("master_size", item.get("master_size", 1.0)) or 1.0), 4),
+            "time_scale": round(float(item.get("time_scale", 1.0) or 1.0), 4),
+            "color": str((comp_meta or {}).get("params", {}).get("accent_color") or item.get("color") or "#FFD60A"),
+            "text": str(item.get("text") or ""),
+        }
+        if comp_meta:
+            cmp_entry["camera_rig"] = dict(comp_meta.get("params") or {})
+            cmp_entry["primary_ids"] = list(comp_meta.get("primary_ids") or [])
+        existing_compounds.append(cmp_entry)
     save_compound_fx_groups(draft_dir, existing_compounds)
     if progress_cb:
         progress_cb(f"Timing: snapshot + CapCut draft save {time.perf_counter() - draft_save_started:.2f}s")

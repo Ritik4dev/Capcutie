@@ -986,8 +986,14 @@ class SpatialCanvasMixin:
             cy = rect.top() + (1.0 - float(ov.get("y_norm", 0.0))) * 0.5 * rect.height()
             sx = max(0.05, float(ov.get("scale_x", 1.0)))
             sy = max(0.05, float(ov.get("scale_y", 1.0)))
-            tw = max(28.0, rect.width() * 0.34 * sx)
-            th = max(28.0, tw * (sy / sx))
+            mot = ov.get("dynamic_motion") if isinstance(ov.get("fx_card_spec"), dict) else None
+            if isinstance(mot, dict):
+                cw = float(getattr(st, "canvas_width", 1080) or 1080)
+                tw = max(36.0, rect.width() * (float(mot.get("w_px", 560)) / cw))
+                th = max(28.0, tw * (float(mot.get("h_px", 340)) / max(1.0, float(mot.get("w_px", 560)))))
+            else:
+                tw = max(28.0, rect.width() * 0.34 * sx)
+                th = max(28.0, tw * (sy / sx))
             entries.append({
                 "kind": "overlay",
                 "segment_id": sid,
@@ -1038,10 +1044,15 @@ class SpatialCanvasMixin:
         ly = -math.sin(ang) * dx + math.cos(ang) * dy
         if entry["kind"] != "video" and math.hypot(lx, ly + h * 0.5 + 18.0) <= 12.0:
             return "rotate"
-        # Four corners resize handle check (especially bottom-right & all corners for selected)
-        for hx, hy in ((-w * 0.5, -h * 0.5), (w * 0.5, -h * 0.5), (-w * 0.5, h * 0.5), (w * 0.5, h * 0.5)):
-            if math.hypot(lx - hx, ly - hy) <= 13.0:
-                return "scale"
+        # Four corners resize handle check (returns specific corner tag so opposite corner stays anchored)
+        for tag, hx, hy in (
+            ("scale:tl", -w * 0.5, -h * 0.5),
+            ("scale:tr", w * 0.5, -h * 0.5),
+            ("scale:bl", -w * 0.5, h * 0.5),
+            ("scale:br", w * 0.5, h * 0.5),
+        ):
+            if math.hypot(lx - hx, ly - hy) <= 15.0:
+                return tag
         if abs(lx) <= w * 0.5 + 4.0 and abs(ly) <= h * 0.5 + 4.0:
             return "move"
         return ""
@@ -1317,7 +1328,7 @@ class SpatialCanvasMixin:
                     for ent in entries:
                         if ent["segment_id"] == self._selected_layer_id:
                             hk = self._entry_hit_kind(pos, ent)
-                            if hk in ("scale", "rotate") or (ent["kind"] != "video" and hk == "move"):
+                            if hk.startswith("scale") or hk == "rotate" or (ent["kind"] != "video" and hk == "move"):
                                 chosen = ent
                                 chosen_kind = hk
                             break
@@ -1364,17 +1375,32 @@ class SpatialCanvasMixin:
                 nx = round(_clamp(float(snap.get("x_norm", 0.0)) + dx, -1.0, 1.0), 4)
                 ny = round(_clamp(float(snap.get("y_norm", 0.0)) + dy, -1.0, 1.0), 4)
                 patch = {"x": nx, "y": ny}
-            elif self._scene_drag_kind == "scale":
-                cx, cy = float(snap.get("cx", rect.center().x())), float(snap.get("cy", rect.center().y()))
-                rad = max(4.0, math.hypot(pos.x() - cx, pos.y() - cy))
-                ratio = max(0.25, min(3.5, rad / max(4.0, self._scene_drag_radius)))
+            elif self._scene_drag_kind.startswith("scale"):
+                # Corner-anchored resize: keep the opposite corner fixed while dragging chosen corner!
+                tag = self._scene_drag_kind.split(":", 1)[1] if ":" in self._scene_drag_kind else "br"
+                w0 = max(16.0, float(snap.get("w", 100.0)))
+                h0 = max(16.0, float(snap.get("h", 60.0)))
+                cx0 = float(snap.get("cx", rect.center().x()))
+                cy0 = float(snap.get("cy", rect.center().y()))
+                ang = math.radians(float(snap.get("rotation", 0.0)))
+                anchor_lx = w0 * 0.5 if "l" in tag else -w0 * 0.5
+                anchor_ly = h0 * 0.5 if "t" in tag else -h0 * 0.5
+                ax = cx0 + math.cos(ang) * anchor_lx - math.sin(ang) * anchor_ly
+                ay = cy0 + math.sin(ang) * anchor_lx + math.cos(ang) * anchor_ly
+                span_w = max(12.0, abs(pos.x() - ax))
+                span_h = max(12.0, abs(pos.y() - ay))
+                ratio = max(0.20, min(4.0, max(span_w / w0, span_h / h0)))
+                new_cx = ax + (0.5 * (-w0 if "l" in tag else w0) * ratio) * math.cos(ang) - (0.5 * (-h0 if "t" in tag else h0) * ratio) * math.sin(ang)
+                new_cy = ay + (0.5 * (-w0 if "l" in tag else w0) * ratio) * math.sin(ang) + (0.5 * (-h0 if "t" in tag else h0) * ratio) * math.cos(ang)
+                nx = round(_clamp(((new_cx - rect.left()) / max(1.0, rect.width())) * 2.0 - 1.0, -1.0, 1.0), 4)
+                ny = round(_clamp(1.0 - ((new_cy - rect.top()) / max(1.0, rect.height())) * 2.0, -1.0, 1.0), 4)
                 if kind == "caption":
                     new_fs = round(_clamp(float(snap.get("font_size", 8.5)) * ratio, 3.0, 48.0), 2)
-                    patch = {"font_size": new_fs}
+                    patch = {"font_size": new_fs, "x": nx, "y": ny}
                 else:
                     nsx = round(_clamp(float(snap.get("scale_x", 1.0)) * ratio, 0.1, 4.0), 3)
                     nsy = round(_clamp(float(snap.get("scale_y", 1.0)) * ratio, 0.1, 4.0), 3)
-                    patch = {"scale_x": nsx, "scale_y": nsy}
+                    patch = {"scale_x": nsx, "scale_y": nsy, "x": nx, "y": ny}
             elif self._scene_drag_kind == "rotate":
                 cx, cy = float(snap.get("cx", rect.center().x())), float(snap.get("cy", rect.center().y()))
                 ang = math.degrees(math.atan2(pos.y() - cy, pos.x() - cx))
@@ -1592,7 +1618,7 @@ class SpatialCanvasMixin:
             painter.setPen(QPen(QColor("#0F1117"), 1.0))
             painter.setBrush(QColor("#38BDF8"))
             for hx, hy in ((-w * 0.5, -h * 0.5), (w * 0.5, -h * 0.5), (-w * 0.5, h * 0.5), (w * 0.5, h * 0.5)):
-                painter.drawRect(QRectF(hx - 4.0, hy - 4.0, 8.0, 8.0))
+                painter.drawRect(QRectF(hx - 5.0, hy - 5.0, 10.0, 10.0))
             if ent["kind"] != "video":
                 painter.setPen(QPen(QColor("#38BDF8"), 1.3))
                 painter.drawLine(QPointF(0, -h * 0.5), QPointF(0, -h * 0.5 - 18.0))

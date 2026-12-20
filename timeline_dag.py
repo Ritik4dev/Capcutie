@@ -273,6 +273,8 @@ class EvaluatedFrameState:
     active_overlays: list[dict[str, Any]] = field(default_factory=list)
     subject_cutout_path: Path | None = None
     subject_cutout_start_sec: float = 0.0
+    cutout_transform: TransformUniforms | None = None
+    glass_rects: list[dict[str, Any]] = field(default_factory=list)
     canvas_width: int = 1080
     canvas_height: int = 1920
     active_effect_label: str = ""
@@ -468,7 +470,13 @@ class TimelineScene:
                     e0 = s0 + int(tr.get("duration", 0)) / 1_000_000.0
                     if (tname in ("subject_cutout_overlay", "studio_fx_subject_cutout") or tname.startswith("studio_fx_subject_cutout")) and vp.exists():
                         cutout_path = vp
-                        cutouts.append({"path": vp, "start_sec": s0, "end_sec": max(s0 + 0.1, e0)})
+                        cutouts.append({
+                            "path": vp,
+                            "start_sec": s0,
+                            "end_sec": max(s0 + 0.1, e0),
+                            "keyframes": list(s.get("common_keyframes") or []),
+                            "clip": dict(s.get("clip") or {}),
+                        })
                         continue
                     clip_cfg = s.get("clip") or {}
                     tf = clip_cfg.get("transform") or {}
@@ -490,6 +498,7 @@ class TimelineScene:
                         "render_index": int(s.get("render_index", 14200)),
                         "uniform_scale_on": bool((s.get("uniform_scale") or {}).get("on", True)),
                         "keyframes": list(s.get("common_keyframes") or []),
+                        "fx_card_spec": copy.deepcopy(s.get("fx_card_spec")) if isinstance(s.get("fx_card_spec"), dict) else None,
                     })
 
         return cls(
@@ -786,18 +795,66 @@ class TimelineScene:
                     merged["rotation_deg"] = float(patch["rotation"])
                 if "alpha" in patch:
                     merged["alpha"] = float(patch["alpha"])
+                if isinstance(merged.get("fx_card_spec"), dict):
+                    import chart_renderer as cr
+
+                    mot = cr.compute_card_layer_motion(merged, t, self.canvas_width, self.canvas_height)
+                    merged["x_norm"] = mot["x_norm"]
+                    merged["y_norm"] = mot["y_norm"]
+                    merged["scale_x"] = mot["scale_x"]
+                    merged["scale_y"] = mot["scale_y"]
+                    merged["alpha"] = mot["alpha"]
+                    merged["dynamic_motion"] = mot
                 active_ovs.append(merged)
         active_ovs.sort(key=lambda item: int(item.get("render_index", 14200)))
+        glass_rects = [
+            ov["dynamic_motion"]["glass_rect"]
+            for ov in active_ovs
+            if isinstance(ov.get("dynamic_motion"), dict) and "glass_rect" in ov["dynamic_motion"]
+        ]
 
         active_cutout_path: Path | None = None
         active_cutout_start = 0.0
+        cutout_tf: TransformUniforms | None = None
         for cu in self.cutouts:
             if float(cu["start_sec"]) <= t <= float(cu["end_sec"]):
                 active_cutout_path = Path(cu["path"])
                 active_cutout_start = float(cu["start_sec"])
+                c_cfg = cu.get("clip") or {}
+                c_tf_d = c_cfg.get("transform") or {}
+                c_sc_d = c_cfg.get("scale") or {}
+                cutout_tf = TransformUniforms(
+                    pos_x=float(c_tf_d.get("x", transform.pos_x)),
+                    pos_y=float(c_tf_d.get("y", transform.pos_y)),
+                    scale_x=float(c_sc_d.get("x", transform.scale_x)),
+                    scale_y=float(c_sc_d.get("y", transform.scale_y)),
+                    rotation_deg=float(c_cfg.get("rotation", transform.rotation_deg)),
+                    alpha=float(c_cfg.get("alpha", 1.0)),
+                )
+                c_kfs = cu.get("keyframes") or []
+                if c_kfs:
+                    local_us = max(0, int(round((t - active_cutout_start) * 1_000_000.0)))
+                    ck = evaluate_keyframe_list(c_kfs, local_us)
+                    if "KFTypePositionX" in ck:
+                        cutout_tf.pos_x = ck["KFTypePositionX"]
+                    if "KFTypePositionY" in ck:
+                        cutout_tf.pos_y = ck["KFTypePositionY"]
+                    if "KFTypeScaleX" in ck:
+                        cutout_tf.scale_x = ck["KFTypeScaleX"]
+                        if "KFTypeScaleY" not in ck:
+                            cutout_tf.scale_y = ck["KFTypeScaleX"]
+                    if "KFTypeScaleY" in ck:
+                        cutout_tf.scale_y = ck["KFTypeScaleY"]
+                    if "KFTypeRotation" in ck:
+                        cutout_tf.rotation_deg = ck["KFTypeRotation"]
+                    if "KFTypeAlpha" in ck:
+                        cutout_tf.alpha = ck["KFTypeAlpha"]
+                else:
+                    cutout_tf = transform
                 break
         if active_cutout_path is None and self.subject_cutout_path is not None and not self.cutouts:
             active_cutout_path = self.subject_cutout_path
+            cutout_tf = transform
 
         return EvaluatedFrameState(
             tl_sec=t,
@@ -814,6 +871,8 @@ class TimelineScene:
             active_overlays=active_ovs,
             subject_cutout_path=active_cutout_path,
             subject_cutout_start_sec=active_cutout_start,
+            cutout_transform=cutout_tf,
+            glass_rects=glass_rects,
             canvas_width=self.canvas_width,
             canvas_height=self.canvas_height,
             active_effect_label=effect_label,

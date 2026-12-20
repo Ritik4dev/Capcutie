@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QMouseEvent, QOpenGLContext, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetrics, QImage, QMouseEvent, QOpenGLContext, QPainter, QPen, QPixmap
 from PySide6.QtOpenGL import (
     QOpenGLBuffer,
     QOpenGLShader,
@@ -88,6 +88,7 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
         self._uniform_locs: dict[str, int] = {}
 
         self._overlay_pixmaps: dict[str, QPixmap] = {}
+        self._font_family_cache: dict[str, str] = {}
 
     def setText(self, text: str) -> None:
         self._placeholder_text = str(text or "")
@@ -219,11 +220,14 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
             self._tex.allocateStorage()
             self._tex_w, self._tex_h = w, h
 
-        fn.glPixelStorei(_GL_UNPACK_ALIGNMENT, 1)
+        rgba = np.empty((h, w, 4), dtype=np.uint8)
+        rgba[:, :, :3] = self._frame_rgb
+        rgba[:, :, 3] = 255
+        fn.glPixelStorei(_GL_UNPACK_ALIGNMENT, 4)
         self._tex.setData(
-            QOpenGLTexture.PixelFormat.RGB,
+            QOpenGLTexture.PixelFormat.RGBA,
             QOpenGLTexture.PixelType.UInt8,
-            self._frame_rgb.tobytes(),
+            rgba.tobytes(),
         )
         self._tex_dirty = False
 
@@ -246,6 +250,8 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
             prog.setUniformValue(loc, float(vals[0]), float(vals[1]))
         elif len(vals) == 3:
             prog.setUniformValue(loc, float(vals[0]), float(vals[1]), float(vals[2]))
+        elif len(vals) == 4:
+            prog.setUniformValue(loc, float(vals[0]), float(vals[1]), float(vals[2]), float(vals[3]))
 
     def _apply_uniforms(self, prog: QOpenGLShaderProgram, rect: QRectF) -> None:
         w = max(1.0, float(self.width()))
@@ -289,6 +295,7 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
             self._set_uniform(prog, "u_sharpen", 0.0)
             self._set_uniform(prog, "u_fx_mode", 0)
             self._set_uniform(prog, "u_fx_intensity", 0.5)
+            self._set_uniform(prog, "u_glass_count", 0)
             return
 
         tf = st.transform
@@ -328,6 +335,17 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
         self._set_uniform(prog, "u_fx_mode", int(fx.mode_id))
         self._set_uniform(prog, "u_fx_intensity", float(fx.intensity))
 
+        grects = list(getattr(st, "glass_rects", []) or [])
+        self._set_uniform(prog, "u_glass_count", min(2, len(grects)))
+        for idx, name_pair in enumerate((("u_glass_box0", "u_glass_param0"), ("u_glass_box1", "u_glass_param1"))):
+            if idx < len(grects):
+                gr = grects[idx]
+                self._set_uniform(prog, name_pair[0], gr["cx_uv"], gr["cy_uv"], gr["hw_uv"], gr["hh_uv"])
+                self._set_uniform(prog, name_pair[1], gr["radius_uv"], gr["blur_px"], gr["refract"], gr["alpha"])
+            else:
+                self._set_uniform(prog, name_pair[0], 0.0, 0.0, 0.0, 0.0)
+                self._set_uniform(prog, name_pair[1], 0.0, 0.0, 0.0, 0.0)
+
     def _get_cached_overlay_pixmap(self, path_str: str) -> QPixmap | None:
         if path_str in self._overlay_pixmaps:
             return self._overlay_pixmaps[path_str]
@@ -343,6 +361,22 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
         return pm
 
     def _overlay_to_pixmap(self, ov: dict[str, Any]) -> QPixmap | None:
+        if isinstance(ov.get("fx_card_spec"), dict) and isinstance(ov.get("dynamic_motion"), dict):
+            import chart_renderer as cr
+
+            mot = ov["dynamic_motion"]
+            rgba = np.ascontiguousarray(
+                cr.render_glass_card_fg_rgba(
+                    ov["fx_card_spec"],
+                    float(mot.get("prog", 1.0)),
+                    int(mot.get("w_px", 560)),
+                    int(mot.get("h_px", 360)),
+                ),
+                dtype=np.uint8,
+            )
+            h, w = int(rgba.shape[0]), int(rgba.shape[1])
+            qim = QImage(rgba.data, w, h, 4 * w, QImage.Format.Format_RGBA8888).copy()
+            return QPixmap.fromImage(qim)
         path_str = str(ov.get("path") or "")
         if not path_str:
             return None
@@ -352,6 +386,7 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
             rgba = tdag.sample_overlay_rgba(path_str, float(ov.get("local_sec", 0.0)))
             if rgba is None:
                 return None
+            rgba = np.ascontiguousarray(rgba, dtype=np.uint8)
             h, w = int(rgba.shape[0]), int(rgba.shape[1])
             qim = QImage(rgba.data, w, h, 4 * w, QImage.Format.Format_RGBA8888).copy()
             return QPixmap.fromImage(qim)
@@ -369,7 +404,11 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
         sx = max(0.05, float(ov.get("scale_x", 1.0)))
         sy = max(0.05, float(ov.get("scale_y", 1.0)))
         tname = str(ov.get("track_name") or "")
-        if tname.startswith("studio_claude_fx") or tname.startswith("studio_fx_subject_cutout") or tname == "subject_cutout_overlay":
+        if isinstance(ov.get("fx_card_spec"), dict) and isinstance(ov.get("dynamic_motion"), dict):
+            cw = float(getattr(st, "canvas_width", 1080) or 1080)
+            tw = max(16.0, rect.width() * (pm.width() / cw))
+            th = tw * (pm.height() / max(1.0, pm.width()))
+        elif tname.startswith("studio_claude_fx") or tname.startswith("studio_fx_subject_cutout") or tname == "subject_cutout_overlay":
             tw = rect.width() * sx
             th = rect.height() * sy
         elif int(ov.get("render_index", 14200)) >= 14200 and tname.startswith("studio_fx_photo"):
@@ -388,70 +427,102 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
         painter.drawPixmap(QRectF(-tw * 0.5, -th * 0.5, tw, th), pm, QRectF(pm.rect()))
         painter.restore()
 
+    def _resolve_font_family(self, font_path: str) -> str:
+        fp = str(font_path or "").strip()
+        if not fp:
+            return "Arial"
+        if fp in self._font_family_cache:
+            return self._font_family_cache[fp]
+        fam = ""
+        if Path(fp).exists():
+            fid = QFontDatabase.addApplicationFont(fp)
+            if fid >= 0:
+                fams = QFontDatabase.applicationFontFamilies(fid)
+                if fams:
+                    fam = str(fams[0])
+        if not fam:
+            fam = Path(fp).stem.split("-")[0] or "Arial"
+        self._font_family_cache[fp] = fam
+        return fam
+
     def _paint_active_layers_hud(self, painter: QPainter, rect: QRectF) -> None:
         st = self._state
         if st is None:
             return
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
         cutout_drawn = False
         cut_path = getattr(st, "subject_cutout_path", None)
         cut_start = float(getattr(st, "subject_cutout_start_sec", 0.0) or 0.0)
+        c_tf = getattr(st, "cutout_transform", None) or getattr(st, "transform", None)
+        cut_dict = (
+            {
+                "path": str(cut_path),
+                "is_video": Path(cut_path).suffix.lower() != ".png",
+                "local_sec": max(0.0, float(getattr(st, "tl_sec", 0.0)) - cut_start),
+                "track_name": "studio_fx_subject_cutout",
+                "render_index": 14500,
+                "x_norm": float(getattr(c_tf, "pos_x", 0.0)),
+                "y_norm": float(getattr(c_tf, "pos_y", 0.0)),
+                "scale_x": float(getattr(c_tf, "scale_x", 1.0)),
+                "scale_y": float(getattr(c_tf, "scale_y", 1.0)),
+                "rotation_deg": float(getattr(c_tf, "rotation_deg", 0.0)),
+                "alpha": float(getattr(c_tf, "alpha", 1.0)),
+            }
+            if cut_path is not None
+            else None
+        )
         for ov in st.active_overlays:
             r_idx = int(ov.get("render_index", 14200))
-            if (not cutout_drawn) and r_idx >= 14500 and cut_path is not None and Path(cut_path).exists():
-                self._paint_single_overlay(
-                    painter,
-                    rect,
-                    {
-                        "path": str(cut_path),
-                        "is_video": True,
-                        "local_sec": max(0.0, float(getattr(st, "tl_sec", 0.0)) - cut_start),
-                        "track_name": "studio_fx_subject_cutout",
-                        "render_index": 14500,
-                    },
-                    st,
-                )
+            if (not cutout_drawn) and r_idx >= 14500 and cut_dict is not None and Path(cut_path).exists():
+                self._paint_single_overlay(painter, rect, cut_dict, st)
                 cutout_drawn = True
             self._paint_single_overlay(painter, rect, ov, st)
-        if (not cutout_drawn) and cut_path is not None and Path(cut_path).exists() and any(
-            str(o.get("track_name") or "").startswith("studio_fx_photo") and int(o.get("render_index", 14200)) < 14500
+        if (not cutout_drawn) and cut_dict is not None and Path(cut_path).exists() and any(
+            int(o.get("render_index", 14200)) < 14500
             for o in st.active_overlays
         ):
-            self._paint_single_overlay(
-                painter,
-                rect,
-                {
-                    "path": str(cut_path),
-                    "is_video": True,
-                    "local_sec": max(0.0, float(getattr(st, "tl_sec", 0.0)) - cut_start),
-                    "track_name": "studio_fx_subject_cutout",
-                    "render_index": 14500,
-                },
-                st,
-            )
+            self._paint_single_overlay(painter, rect, cut_dict, st)
 
         for cap in st.active_captions:
             cx = rect.left() + (float(cap.x_norm) + 1.0) * 0.5 * rect.width()
             cy = rect.top() + (1.0 - float(cap.y_norm)) * 0.5 * rect.height()
-            px = max(11, int(round(rect.height() * 0.052 * max(0.35, float(cap.size) * float(getattr(cap, "scale", 1.0)) / 8.5))))
-            fnt = QFont("Anton" if not cap.font_path else Path(cap.font_path).stem, px)
-            fnt.setPixelSize(px)
+            px = max(12, int(round(rect.height() * 0.052 * max(0.35, float(cap.size) * float(getattr(cap, "scale", 1.0)) / 8.5))))
+            # Render 2x supersampled crisp caption bitmap so OpenGL painter never smears glyphs
+            ss = 2
+            fam = self._resolve_font_family(cap.font_path)
+            fnt = QFont(fam)
+            fnt.setPixelSize(px * ss)
+            fnt.setBold(True)
+            fm = QFontMetrics(fnt)
+            tw_ss = fm.horizontalAdvance(cap.text) + 28 * ss
+            th_ss = fm.height() + 14 * ss
+            buf = QImage(max(4, tw_ss), max(4, th_ss), QImage.Format.Format_RGBA8888)
+            buf.fill(Qt.GlobalColor.transparent)
+            tp = QPainter(buf)
+            tp.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            tp.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+            tp.setFont(fnt)
+            tbox = QRectF(0, 0, tw_ss, th_ss)
+            if cap.bg_hex:
+                tp.setPen(Qt.PenStyle.NoPen)
+                tp.setBrush(QColor(cap.bg_hex))
+                tp.drawRoundedRect(tbox, 12.0, 12.0)
+            tp.setPen(QColor(cap.stroke_hex or "#0F0F0F"))
+            for ox, oy in ((-2, -2), (2, -2), (-2, 2), (2, 2), (0, 3)):
+                tp.drawText(tbox.translated(ox, oy), Qt.AlignmentFlag.AlignCenter, cap.text)
+            tp.setPen(QColor(cap.color_hex or "#FFFFFF"))
+            tp.drawText(tbox, Qt.AlignmentFlag.AlignCenter, cap.text)
+            tp.end()
+
+            tw, th = tw_ss / ss, th_ss / ss
+            box = QRectF(-tw * 0.5, -th * 0.5, tw, th)
             painter.save()
             painter.translate(cx, cy)
             painter.rotate(float(getattr(cap, "rotation_deg", 0.0)))
             painter.setOpacity(max(0.0, min(1.0, float(getattr(cap, "alpha", 1.0)))))
-            painter.setFont(fnt)
-            fm = QFontMetrics(fnt)
-            tw = fm.horizontalAdvance(cap.text) + 16
-            th = fm.height() + 8
-            box = QRectF(-tw * 0.5, -th * 0.5, tw, th)
-            if cap.bg_hex:
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(cap.bg_hex))
-                painter.drawRoundedRect(box, 6.0, 6.0)
-            painter.setPen(QColor("#0F0F0F"))
-            painter.drawText(box.translated(1.5, 1.5), Qt.AlignmentFlag.AlignCenter, cap.text)
-            painter.setPen(QColor(cap.color_hex or "#FFFFFF"))
-            painter.drawText(box, Qt.AlignmentFlag.AlignCenter, cap.text)
+            painter.drawImage(box, buf)
             painter.restore()
 
     def paintGL(self) -> None:
@@ -478,6 +549,9 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
                 self._vao.release()
 
         painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
         if self._frame_rgb is None:
             painter.fillRect(self.rect(), QColor("#0E121B"))
             painter.setPen(QColor("#CBD5E1"))

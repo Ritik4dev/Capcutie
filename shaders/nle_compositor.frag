@@ -48,6 +48,13 @@ uniform float u_sharpen;
 uniform int u_fx_mode;
 uniform float u_fx_intensity;
 
+// Live GPU Liquid Glass Card Slots (matching fx.py SDF refraction + specular rim)
+uniform int u_glass_count;
+uniform vec4 u_glass_box0;    // (cx_uv, cy_uv, hw_uv, hh_uv)
+uniform vec4 u_glass_param0;  // (radius_uv, blur_px, refract_amt, alpha)
+uniform vec4 u_glass_box1;
+uniform vec4 u_glass_param1;
+
 float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
     p3 += dot(p3, p3.yzx + 33.33);
@@ -179,6 +186,49 @@ vec3 rgb_to_ycbcr(vec3 c) {
     return vec3(y, cb, cr);
 }
 
+vec3 apply_single_liquid_glass(vec3 base_col, vec4 box, vec4 gp) {
+    float alp_eff = clamp(gp.w, 0.0, 1.0);
+    if (alp_eff <= 0.005 || box.z <= 0.005 || box.w <= 0.005) {
+        return base_col;
+    }
+    vec2 p = vec2((v_screen_uv.x - box.x) * u_aspect, v_screen_uv.y - box.y);
+    vec2 h_sz = vec2(box.z * u_aspect, box.w);
+    float rad = min(gp.x * max(1.0, u_aspect), min(h_sz.x, h_sz.y) * 0.48);
+    vec2 q = abs(p) - (h_sz - vec2(rad));
+    float sdf = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - rad;
+    if (sdf > 0.02) {
+        return base_col;
+    }
+
+    float d_norm = max(-sdf, 0.0) / max(0.002, min(h_sz.x, h_sz.y));
+    float d_scaled = d_norm * 450.0;
+    vec2 dir = p / max(length(p), 0.001);
+    float k_ref = (0.018 * exp(-d_scaled / 14.0) + 0.009 * exp(-d_scaled / 70.0) + 0.0025 * exp(-d_scaled / 260.0)) * gp.z;
+    vec2 blur_off = u_texel_size * clamp(gp.y, 1.0, 14.0);
+
+    vec3 glass_rgb = vec3(0.0);
+    for (int ch = 0; ch < 3; ++ch) {
+        float fr = (ch == 0) ? 1.10 : ((ch == 1) ? 1.00 : 0.90);
+        vec2 suv = transform_uv(clamp(v_screen_uv + dir * k_ref * fr, vec2(0.001), vec2(0.999)));
+        vec3 s = texture(u_tex, suv).rgb * 0.36;
+        s += texture(u_tex, clamp(suv + vec2( blur_off.x, 0.0), vec2(0.001), vec2(0.999))).rgb * 0.16;
+        s += texture(u_tex, clamp(suv - vec2( blur_off.x, 0.0), vec2(0.001), vec2(0.999))).rgb * 0.16;
+        s += texture(u_tex, clamp(suv + vec2(0.0,  blur_off.y), vec2(0.001), vec2(0.999))).rgb * 0.16;
+        s += texture(u_tex, clamp(suv - vec2(0.0,  blur_off.y), vec2(0.001), vec2(0.999))).rgb * 0.16;
+        if (ch == 0) glass_rgb.r = s.r;
+        else if (ch == 1) glass_rgb.g = s.g;
+        else glass_rgb.b = s.b;
+    }
+
+    float v_grad = clamp((v_screen_uv.y - (box.y - box.w)) / max(0.01, box.w * 2.0), 0.0, 1.0);
+    glass_rgb = glass_rgb * 0.86 + 0.06 * (1.0 - 0.30 * v_grad) - 0.05;
+    float spec = exp(-d_scaled / 5.0) * clamp(0.55 - 0.45 * (dir.x * 0.6 + dir.y * 0.8), 0.0, 1.0);
+    glass_rgb = clamp(glass_rgb + vec3(spec * 0.85 + exp(-d_scaled / 30.0) * 0.10), 0.0, 1.0);
+
+    float edge_a = (1.0 - smoothstep(-0.003, 0.003, sdf)) * alp_eff;
+    return mix(base_col, glass_rgb, edge_a);
+}
+
 void main() {
     vec2 uv = transform_uv(v_uv);
     bool in_bounds = (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0);
@@ -229,6 +279,13 @@ void main() {
     if (u_fx_mode == 9) { // film grain
         float gn = (hash12(v_screen_uv * 512.0 + vec2(u_time * 37.0)) - 0.5) * 0.16 * u_fx_intensity;
         col = clamp(col + vec3(gn), 0.0, 1.0);
+    }
+
+    if (u_glass_count >= 1) {
+        col = apply_single_liquid_glass(col, u_glass_box0, u_glass_param0);
+    }
+    if (u_glass_count >= 2) {
+        col = apply_single_liquid_glass(col, u_glass_box1, u_glass_param1);
     }
 
     // Chroma Key matte

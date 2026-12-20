@@ -172,10 +172,11 @@ def test_dock_v3_ui_and_tutorials(tmp: Path) -> None:
     tl = win.pro_timeline.canvas
     tl.resize(800, 220)
     x_mid = tl._GUTTER + (tl.width() - tl._GUTTER) * 0.5
+    empty_y = min(float(tl.height()) - 10.0, float(tl._RULER_H) + len(tl._tracks) * float(tl._row_h) + 16.0)
     ev = QMouseEvent(
         QMouseEvent.Type.MouseButtonPress,
-        QPointF(x_mid, tl._RULER_H + 20),
-        QPointF(x_mid, tl._RULER_H + 20),
+        QPointF(x_mid, empty_y),
+        QPointF(x_mid, empty_y),
         Qt.MouseButton.LeftButton,
         Qt.MouseButton.LeftButton,
         Qt.KeyboardModifier.NoModifier,

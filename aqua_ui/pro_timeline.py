@@ -102,6 +102,7 @@ class _ProTimelineCanvas(QWidget):
         self._delta_badge_txt: str = ""
         self._compounds: list[dict[str, Any]] = []
         self._breakdown_compound_id: str | None = None
+        self._breakdown_offset_sec: float = 0.0
         self._last_draft_data: dict[str, Any] | None = None
 
     def _default_placeholder_tracks(self) -> list[dict[str, Any]]:
@@ -156,12 +157,23 @@ class _ProTimelineCanvas(QWidget):
         self._filmstrip_frames = [pm for pm in (pixmaps or []) if not pm.isNull()]
         self.update()
 
+    def _viewport_span_w(self) -> float:
+        p = self.parentWidget()
+        while p is not None and not isinstance(p, QScrollArea):
+            p = p.parentWidget()
+        vp_w = float(p.viewport().width()) if isinstance(p, QScrollArea) and p.viewport() else float(self.width())
+        return max(320.0, vp_w - self._GUTTER - 16.0)
+
     def set_zoom(self, zoom_factor: float) -> None:
-        self._zoom = max(0.5, min(5.0, float(zoom_factor)))
+        self._zoom = max(0.5, min(8.0, float(zoom_factor)))
+        span_w = self._viewport_span_w() * self._zoom
+        self.setMinimumWidth(int(round(self._GUTTER + span_w + 18.0)))
+        self.updateGeometry()
         self.update()
 
     def set_playhead(self, sec: float) -> None:
-        self._playhead = max(0.0, min(self._duration, float(sec)))
+        local_sec = float(sec) - self._breakdown_offset_sec
+        self._playhead = max(0.0, min(self._duration, local_sec))
         self.update()
 
     def set_selected_segment(self, segment_id: str) -> None:
@@ -221,10 +233,60 @@ class _ProTimelineCanvas(QWidget):
         a_tracks: list[tuple[str, list[dict[str, Any]]]] = []
         present_cmp_ids: set[str] = set()
 
-        # Breakdown Sub-Timeline mode: display only member layers of the double-clicked Compound FX
+        # Breakdown Sub-Timeline mode: left-aligned to 0:00 local reference for clean precision editing
         if active_cmp is not None:
             allowed_ids = {str(m) for m in (active_cmp.get("member_ids") or [])}
+            c_s = max(0.0, float(active_cmp.get("start", 0.0)))
+            c_e = max(c_s + 0.5, float(active_cmp.get("end", c_s + 3.2)))
+            self._breakdown_offset_sec = c_s
+            self._duration = max(0.5, c_e - c_s)
+            self._playhead = max(0.0, min(self._duration, self._playhead))
+
+            def _extract_kfs_in_window(seg_dict: dict[str, Any], s_off_base: float, win_s: float, win_e: float) -> list[float]:
+                seg_s_tl = float((seg_dict.get("target_timerange") or {}).get("start", 0)) / 1_000_000.0
+                pts: set[float] = set()
+                for kf_t in seg_dict.get("common_keyframes") or []:
+                    for pt in kf_t.get("keyframe_list") or []:
+                        abs_t = seg_s_tl + float(pt.get("time_offset", 0)) / 1_000_000.0
+                        if win_s - 0.02 <= abs_t <= win_e + 0.02:
+                            pts.add(round(abs_t - s_off_base, 3))
+                return sorted(pts)
+
             bd_tracks: list[dict[str, Any]] = []
+            if isinstance(active_cmp.get("camera_rig"), dict):
+                cam_kfs: list[float] = []
+                prim_ids = {str(pid) for pid in (active_cmp.get("primary_ids") or [])}
+                for trk_v in data.get("tracks") or []:
+                    if trk_v.get("type") != "video":
+                        continue
+                    for seg_v in trk_v.get("segments") or []:
+                        if not prim_ids or str(seg_v.get("id") or "") in prim_ids:
+                            cam_kfs.extend(_extract_kfs_in_window(seg_v, c_s, c_s, c_e))
+                cam_kfs = sorted({round(k, 3) for k in cam_kfs})
+                bd_tracks.append({
+                    "code": "CAM",
+                    "name": "Camera Rig (Zoom)",
+                    "raw_name": "camera_rig",
+                    "kind": "overlay",
+                    "segments": [{
+                        "id": f"{active_cmp['id']}::camera_rig",
+                        "start": 0.0,
+                        "end": round(c_e - c_s, 3),
+                        "label": f"Camera Rig ({len(cam_kfs)} KFs)",
+                        "kind": "overlay",
+                        "_studio_color_hex": "#22C55E",
+                        "kf_times": cam_kfs,
+                    }],
+                    "locked": False,
+                    "hidden": False,
+                    "muted": False,
+                })
+            pretty_names = {
+                "studio_fx_subject_cutout": "Speaker Depth",
+                "studio_fx_ots_card1": "Card 1 · Line Stat",
+                "studio_fx_ots_card2": "Card 2 · Bars Stat",
+                "studio_fx_ots_sfx": "Motion SFX",
+            }
             for idx_t, trk in enumerate(data.get("tracks") or []):
                 ttype = str(trk.get("type") or "")
                 tname = str(trk.get("name") or f"Layer {idx_t + 1}")
@@ -234,13 +296,15 @@ class _ProTimelineCanvas(QWidget):
                     if sid not in allowed_ids:
                         continue
                     tr = seg.get("target_timerange") or {}
-                    s0 = float(tr.get("start", 0)) / 1_000_000.0
-                    e0 = s0 + max(0.08, float(tr.get("duration", 0)) / 1_000_000.0)
+                    s0_abs = float(tr.get("start", 0)) / 1_000_000.0
+                    e0_abs = s0_abs + max(0.08, float(tr.get("duration", 0)) / 1_000_000.0)
+                    s0 = max(0.0, s0_abs - c_s)
+                    e0 = max(s0 + 0.08, e0_abs - c_s)
                     if e0 > self._duration:
                         self._duration = e0
                     if ttype == "text":
                         tm = text_mats.get(str(seg.get("material_id") or ""), {})
-                        lbl = str(tm.get("base_content") or tname or f"Text {idx_s + 1}").strip()
+                        lbl = str(seg.get("name") or tm.get("base_content") or tname or f"Text {idx_s + 1}").strip()
                         kind = "caption"
                     elif ttype in ("effect", "filter"):
                         lbl = str(seg.get("name") or tname or ("FX" if ttype == "effect" else "Filter"))
@@ -249,7 +313,7 @@ class _ProTimelineCanvas(QWidget):
                         lbl = str(seg.get("name") or tname)
                         kind = "audio"
                     else:
-                        lbl = tname.replace("studio_fx_", "").replace("_", " ").title()
+                        lbl = str(seg.get("name") or pretty_names.get(tname) or tname.replace("studio_fx_", "").replace("_", " ").title())
                         kind = "overlay"
                     segs_out.append({
                         "id": sid,
@@ -258,11 +322,13 @@ class _ProTimelineCanvas(QWidget):
                         "label": lbl,
                         "kind": kind,
                         "_studio_color_hex": "#A855F7" if "cutout" in tname else "#38BDF8",
+                        "kf_times": _extract_kfs_in_window(seg, c_s, c_s, c_e),
                     })
                 if segs_out:
+                    disp_name = pretty_names.get(tname, tname.replace("studio_fx_", "").replace("studio_", "")[:16])
                     bd_tracks.append({
                         "code": f"L{len(bd_tracks) + 1}",
-                        "name": tname.replace("studio_fx_", "").replace("studio_", "")[:16],
+                        "name": disp_name[:18],
                         "raw_name": tname,
                         "kind": "caption" if ttype == "text" else ("audio" if ttype == "audio" else "overlay"),
                         "segments": segs_out,
@@ -272,8 +338,10 @@ class _ProTimelineCanvas(QWidget):
                     })
             self._tracks = bd_tracks or [{"code": "L1", "name": "Empty FX", "kind": "overlay", "segments": [], "locked": False, "hidden": False, "muted": False}]
             self.setMinimumHeight(int(self._RULER_H + len(self._tracks) * self._row_h + 12))
-            self.update()
+            self.set_zoom(self._zoom)
             return
+
+        self._breakdown_offset_sec = 0.0
 
         for trk in data.get("tracks") or []:
             ttype = str(trk.get("type") or "")
@@ -301,6 +369,11 @@ class _ProTimelineCanvas(QWidget):
                     cc_segs.append({"id": sid, "start": s0, "end": e0, "label": lbl, "kind": "caption", "words": words})
                 elif ttype == "video":
                     is_primary = not tname.startswith("studio_") and tname != "subject_cutout_overlay"
+                    seg_kfs = sorted({
+                        round(s0 + float(pt.get("time_offset", 0)) / 1_000_000.0, 3)
+                        for kft in (seg.get("common_keyframes") or [])
+                        for pt in (kft.get("keyframe_list") or [])
+                    })
                     item = {
                         "id": sid,
                         "start": s0,
@@ -308,6 +381,7 @@ class _ProTimelineCanvas(QWidget):
                         "label": str(seg.get("name") or tname or f"Clip {idx_s + 1}"),
                         "kind": "video" if is_primary else "overlay",
                         "transition": extra_tr,
+                        "kf_times": seg_kfs,
                     }
                     if is_primary:
                         v_main.append(item)
@@ -372,15 +446,15 @@ class _ProTimelineCanvas(QWidget):
 
         self._tracks = dyn_tracks
         self.setMinimumHeight(int(self._RULER_H + len(self._tracks) * self._row_h + 12))
-        self.update()
+        self.set_zoom(self._zoom)
 
     def _time_to_x(self, sec: float) -> float:
-        span_w = max(40.0, float(self.width() - self._GUTTER - 12.0)) * self._zoom
+        span_w = self._viewport_span_w() * self._zoom
         return self._GUTTER + (max(0.0, float(sec)) / max(0.1, self._duration)) * span_w
 
     def _x_to_time(self, x: float) -> float:
-        span_w = max(40.0, float(self.width() - self._GUTTER - 12.0)) * self._zoom
-        return max(0.0, min(self._duration, ((x - self._GUTTER) / span_w) * self._duration))
+        span_w = self._viewport_span_w() * self._zoom
+        return max(0.0, min(self._duration, ((x - self._GUTTER) / max(1.0, span_w)) * self._duration))
 
     def _snap_time(self, sec: float, ignore_id: str = "") -> float:
         if not self._snap_enabled:
@@ -482,21 +556,21 @@ class _ProTimelineCanvas(QWidget):
             self._drag_mode = "scrub"
             self._playhead = t
             self.update()
-            self.playheadMoved.emit(t)
+            self.playheadMoved.emit(t + self._breakdown_offset_sec)
             event.accept()
             return
 
-        # 4. Clip hit test (Razor split vs Trim vs Move)
+        # 4. Clip hit test (Razor split vs Trim vs Move) — selecting a clip does NOT teleport playhead!
         row, seg, hit_kind = self._hit_segment(pos)
         if seg is not None:
             sid = str(seg["id"])
             if self._tool_mode == "razor":
-                self.clipActionRequested.emit("split_at", sid, t)
+                self.clipActionRequested.emit("split_at", sid, t + self._breakdown_offset_sec)
                 event.accept()
                 return
             self._selected_seg_id = sid
             self._selected_seg_ids = [sid]
-            self.segmentSelected.emit(str(seg["kind"]), sid, float(seg["start"]))
+            self.segmentSelected.emit(str(seg["kind"]), sid, float(seg["start"]) + self._breakdown_offset_sec)
             if not self._tracks[row].get("locked", False):
                 self._drag_mode = hit_kind
                 self._drag_seg = seg
@@ -504,13 +578,11 @@ class _ProTimelineCanvas(QWidget):
                 self._drag_orig_start = float(seg["start"])
                 self._drag_orig_end = float(seg["end"])
                 self._drag_press_t = t
-            self._playhead = t
-            self.playheadMoved.emit(t)
             self.update()
             event.accept()
             return
 
-        # 5. Shift+Drag -> Marquee box selection; Plain click/drag on empty timeline -> Scrub Playhead
+        # 5. Shift+Drag -> Marquee box selection; Plain click/drag on empty timeline -> Move & Scrub Playhead
         if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
             self._drag_mode = "marquee"
             self._marquee_start = pos
@@ -518,7 +590,7 @@ class _ProTimelineCanvas(QWidget):
         else:
             self._drag_mode = "scrub"
         self._playhead = t
-        self.playheadMoved.emit(t)
+        self.playheadMoved.emit(t + self._breakdown_offset_sec)
         self.update()
         event.accept()
 
@@ -561,7 +633,7 @@ class _ProTimelineCanvas(QWidget):
             t = self._x_to_time(pos.x())
             self._playhead = t
             self.update()
-            self.playheadMoved.emit(t)
+            self.playheadMoved.emit(t + self._breakdown_offset_sec)
             return
 
         if self._drag_mode in ("move", "trim_l", "trim_r") and self._drag_seg is not None and (event.buttons() & Qt.MouseButton.LeftButton):
@@ -633,8 +705,8 @@ class _ProTimelineCanvas(QWidget):
             trk_code = str(self._tracks[self._drag_row]["code"]) if 0 <= self._drag_row < len(self._tracks) else "V1"
             self.segmentEdited.emit(
                 str(self._drag_seg["id"]),
-                float(self._drag_seg["start"]),
-                float(self._drag_seg["end"]),
+                float(self._drag_seg["start"]) + self._breakdown_offset_sec,
+                float(self._drag_seg["end"]) + self._breakdown_offset_sec,
                 trk_code,
             )
         elif self._drag_mode == "marquee" and len(self._selected_seg_ids) > 1:
@@ -650,18 +722,23 @@ class _ProTimelineCanvas(QWidget):
 
     def _show_clip_context_menu(self, seg: dict[str, Any], t: float, global_pt: Any) -> None:
         sid = str(seg["id"])
+        kind = str(seg.get("kind") or "")
         menu = QMenu(self)
-        for act_id, lbl in (
+        actions: list[tuple[str, str]] = [
             ("split_at", "Split at Cursor"),
             ("ripple_delete", "Ripple Delete (Close Gap)"),
-            ("detach_audio", "Detach Audio to Audio Track"),
+        ]
+        if kind in ("video", ""):
+            actions.append(("detach_audio", "Detach Audio to Audio Track"))
+        actions.extend([
             ("freeze_frame", "Insert Freeze Frame"),
             ("reverse", "Reverse Clip"),
             ("compound", "Compound / Group Selection"),
             ("link_toggle", "Link / Unlink Group"),
             ("copy_attrs", "Copy Clip Attributes"),
             ("paste_attrs", "Paste Clip Attributes..."),
-        ):
+        ])
+        for act_id, lbl in actions:
             a = menu.addAction(lbl)
             a.triggered.connect(lambda _c=False, aid=act_id: self.clipActionRequested.emit(aid, sid, t))
         menu.exec(global_pt)
@@ -896,6 +973,23 @@ class _ProTimelineCanvas(QWidget):
                     elided = QFontMetrics(font_clip).elidedText(lbl, Qt.TextElideMode.ElideRight, int(cw - 10.0))
                     p.drawText(cr.adjusted(6.0, 0, -4.0, 0), Qt.AlignmentFlag.AlignVCenter, elided)
 
+                # Visible CapCut-style diamond keyframe markers on V1 / CAM / Overlay bars
+                kf_times = seg.get("kf_times") or []
+                if kf_times and cw > 14.0:
+                    ky = cr.bottom() - 6.0
+                    p.setBrush(QColor("#FBBF24"))
+                    p.setPen(QPen(QColor("#0F172A"), 0.8))
+                    for kft in kf_times:
+                        kx = self._time_to_x(float(kft))
+                        if cr.left() + 2.0 <= kx <= cr.right() - 2.0:
+                            dia = QPainterPath()
+                            dia.moveTo(kx, ky - 4.0)
+                            dia.lineTo(kx + 4.0, ky)
+                            dia.lineTo(kx, ky + 4.0)
+                            dia.lineTo(kx - 4.0, ky)
+                            dia.closeSubpath()
+                            p.drawPath(dia)
+
                 if is_v1 and idx_s < len(trk["segments"]) - 1:
                     next_s = trk["segments"][idx_s + 1]
                     tr_name = str(next_s.get("transition") or seg.get("transition") or "").strip()
@@ -1027,6 +1121,7 @@ class MultiTrackProTimelineWidget(QFrame):
         self.razor_mode_btn = _tbtn("Razor (C)", "Toggle Razor cut tool (C) vs Select tool (V)", self._toggle_razor_mode, checkable=True)
         self.rev_btn = _tbtn("Reverse", "Reverse active clip", self.reverseRequested.emit)
         self.split_btn = _tbtn("Split", "Split clip at playhead", self.splitRequested.emit, icon_name="razor-cut")
+        self.detach_btn = _tbtn("Detach Audio", "Extract audio from selected video clip onto A-track", lambda: self.clipActionRequested.emit("detach_audio", self.canvas._selected_seg_id, self.canvas._playhead))
         self.snap_btn = _tbtn("Snap (S)", "Toggle magnet snapping", self._toggle_snap, icon_name="magnet-snap", checkable=True, checked=True)
         self.cut_btn = _tbtn("Silence Cut", "Cut silent pauses", self.cutSilencesRequested.emit)
         self.marker_btn = _tbtn("Marker (M)", "Add marker at playhead (M)", lambda: self.canvas.add_marker())
@@ -1035,7 +1130,7 @@ class MultiTrackProTimelineWidget(QFrame):
         self.del_btn = _tbtn("Delete", "Delete selected clip/layer", self.deleteLayerRequested.emit)
         self.follow_btn = _tbtn("Follow", "Auto-scroll timeline to follow playhead", lambda: setattr(self, "_follow_playhead", self.follow_btn.isChecked()), checkable=True, checked=True)
 
-        for b in (self.razor_mode_btn, self.split_btn, self.snap_btn, self.rev_btn, self.cut_btn, self.marker_btn, self.add_trk_btn, self.gaps_btn, self.del_btn, self.follow_btn):
+        for b in (self.razor_mode_btn, self.split_btn, self.detach_btn, self.snap_btn, self.rev_btn, self.cut_btn, self.marker_btn, self.add_trk_btn, self.gaps_btn, self.del_btn, self.follow_btn):
             hlay.addWidget(b)
 
         self.tc_jump_edit = QLineEdit()
@@ -1047,12 +1142,12 @@ class MultiTrackProTimelineWidget(QFrame):
         hlay.addWidget(self.tc_jump_edit)
         hlay.addStretch(1)
 
-        zoom_out_b = _tbtn("−", "Zoom out timeline", lambda: self.zoom_slider.setValue(max(50, self.zoom_slider.value() - 25)))
-        zoom_in_b = _tbtn("+", "Zoom in timeline", lambda: self.zoom_slider.setValue(min(500, self.zoom_slider.value() + 25)))
+        zoom_out_b = _tbtn("−", "Zoom out timeline", lambda: self.zoom_slider.setValue(max(50, self.zoom_slider.value() - 35)))
+        zoom_in_b = _tbtn("+", "Zoom in timeline", lambda: self.zoom_slider.setValue(min(800, self.zoom_slider.value() + 35)))
         zoom_out_b.setFixedWidth(24)
         zoom_in_b.setFixedWidth(24)
         self.zoom_slider = QSlider(Qt.Orientation.Horizontal)
-        self.zoom_slider.setRange(50, 500)
+        self.zoom_slider.setRange(50, 800)
         self.zoom_slider.setValue(100)
         self.zoom_slider.setFixedWidth(88)
         self.zoom_slider.setToolTip("Timeline horizontal zoom (Ctrl+Scroll or Pinch)")

@@ -1271,7 +1271,7 @@ class LiveVideoPlayerWidget(QFrame):
                 pass
 
     def play(self) -> None:
-        if self._total_frames <= 0:
+        if self._total_frames <= 0 or (self._live_scene is None and self._total_frames <= 1):
             self.preview_draft_requested.emit()
             return
         if self._frame_idx >= self._total_frames - 1:
@@ -1928,6 +1928,9 @@ class CapCutStudioDock(QWidget):
         self.inspector_panel.keyframeToggleRequested.connect(self._on_inspector_keyframe_toggled)
         self.inspector_panel.audioParamChanged.connect(self._on_inspector_audio_changed)
         self.inspector_panel.trackingRequested.connect(self._on_inspector_tracking_requested)
+        self.inspector_panel.otsCompoundChanged.connect(self._on_ots_compound_changed)
+        self.inspector_panel.otsSaveDefaultRequested.connect(self._on_ots_save_default)
+        self.inspector_panel.otsAutoFillRequested.connect(self._on_ots_auto_fill)
         self.inspector_panel.openFontBrowserRequested.connect(lambda: (self._switch_aqua_workspace("Text"), self.resource_browser.select_subtopic("fonts")))
 
         self.effect_controls = SourceEffectControlsPanel(self.inspector_panel)
@@ -1972,7 +1975,7 @@ class CapCutStudioDock(QWidget):
         self.pro_timeline.cutSilencesRequested.connect(self._run_auto_editor)
         self.pro_timeline.deleteLayerRequested.connect(lambda: self._on_inspector_delete_layer(self.inspector_panel._kind, self.inspector_panel._segment_id))
         self.pro_timeline.playheadChanged.connect(lambda t: self._on_applied_layer_time_selected(t, "Timeline", ""))
-        self.pro_timeline.segmentSelected.connect(lambda k, sid, t: self._on_applied_layer_time_selected(t, k, sid))
+        self.pro_timeline.segmentSelected.connect(self._on_timeline_segment_selected)
         self.pro_timeline.multiSegmentSelected.connect(self._on_timeline_multi_selected)
         self.pro_timeline.captionDoubleClicked.connect(self._on_timeline_caption_double_clicked)
         self.pro_timeline.segmentEdited.connect(self._on_timeline_segment_edited)
@@ -4946,7 +4949,9 @@ class CapCutStudioDock(QWidget):
             if hasattr(self, "aqua_timecode_lbl"):
                 self.aqua_timecode_lbl.setText(tc)
             if hasattr(self, "aqua_monitor_panel"):
-                self.aqua_monitor_panel.update_timecode(abs_t, tot_t, bool(self.studio_monitor._playing))
+                eng = self.studio_monitor._audio_engine
+                lvl = eng.peak_at(abs_t) if eng.duration_sec() > 0.0 else None
+                self.aqua_monitor_panel.update_timecode(abs_t, tot_t, bool(self.studio_monitor._playing), level_rms=lvl)
             if hasattr(self, "pro_timeline"):
                 self.pro_timeline.set_playhead(abs_t)
             if hasattr(self, "effect_controls"):
@@ -5424,12 +5429,17 @@ class CapCutStudioDock(QWidget):
             try:
                 from capcut_pro_audio import extract_audio_to_separate_track
 
-                res = extract_audio_to_separate_track(d, sid or None)
+                auto = self._auto_reload_enabled()
+                res = ops.run_with_safe_capcut_reload(
+                    d,
+                    lambda: extract_audio_to_separate_track(d, sid or None),
+                    auto_reload=auto,
+                )
                 self._refresh_drafts()
-                self.status_label.setText(f"✓ Detached audio onto track '{res['track_name']}'.")
-            except Exception:
-                self.pro_timeline.canvas.add_blank_track("audio")
-                self.status_label.setText("✓ Audio track added for detached clip audio.")
+                self._refresh_monitor_audio_mix(d)
+                self.status_label.setText(f"✓ Detached audio onto '{res['track_name']}' ({res.get('detached_count', 1)} clip muted -> A-track synced).")
+            except Exception as exc:
+                self.status_label.setText(f"Detach Audio failed: {exc}")
         elif action == "close_gaps":
             self._close_timeline_gaps_now()
         elif action == "compound":
@@ -5628,6 +5638,7 @@ class CapCutStudioDock(QWidget):
                 )
                 if hasattr(self, "studio_monitor") and self.studio_monitor._live_scene is not None:
                     self.studio_monitor._live_scene = tdag_reload(d, self.studio_monitor._live_scene)
+                    self._refresh_monitor_audio_mix(d)
                     self.studio_monitor._render_frame()
                 self._refresh_timeline_strip()
                 self._update_history_buttons()
@@ -10534,7 +10545,81 @@ class CapCutStudioDock(QWidget):
         )
 
     def _on_timeline_compound_double_clicked(self, compound_id: str) -> None:
-        self.status_label.setText(f"Opened Compound FX Breakdown ({compound_id}) — double-click layers or click '← Back to Main Timeline'.")
+        d = self._current_draft()
+        if d:
+            cmps = ops.load_compound_fx_groups(d)
+            hit = next((c for c in cmps if str(c.get("id") or "") == str(compound_id)), None)
+            if hit and isinstance(hit.get("camera_rig"), dict):
+                if hasattr(self, "inspector_panel"):
+                    self.inspector_panel.load_ots_compound(hit)
+                if hasattr(self, "effect_controls"):
+                    self.effect_controls.show_layer_inspector_for_selection()
+                self._show_context_inspector(True, "OTS Breakdown Rig")
+            if hit and hasattr(self, "studio_monitor") and self.studio_monitor._live_scene is not None:
+                cs = float(hit.get("start", 0.0))
+                mon = self.studio_monitor
+                if (not mon._playing) and mon._frame_server is not None:
+                    ev = mon._live_scene.evaluate_at(cs)
+                    rgb, _ = mon._frame_server.get_frame(ev.src_sec)
+                    mon.seek_live_time(cs, rgb, ev)
+        self.status_label.setText(f"Opened Compound FX Breakdown ({compound_id}) — left-aligned 0:00 reference, click any layer to edit.")
+
+    def _on_ots_compound_changed(self, compound_id: str, patch: dict[str, Any]) -> None:
+        d = self._current_draft()
+        if not d or not compound_id:
+            return
+        try:
+            import composable_fx as cfx
+
+            updated = ops.run_with_safe_capcut_reload(
+                d,
+                lambda: cfx.rebuild_ots_compound(d, compound_id, patch),
+                auto_reload=self._auto_reload_enabled(),
+            )
+            self._refresh_timeline_strip()
+            self._update_history_buttons()
+            if hasattr(self, "studio_monitor") and self.studio_monitor._live_scene is not None:
+                mon = self.studio_monitor
+                was_playing = bool(mon._playing)
+                cur_idx = int(mon._frame_idx)
+                mon._live_scene = tdag_reload(d, mon._live_scene)
+                mon._frame_idx = max(0, min(max(0, mon._total_frames - 1), cur_idx))
+                if not was_playing:
+                    mon._render_frame()
+            if hasattr(self, "inspector_panel"):
+                self.inspector_panel.load_ots_compound(updated)
+            self.status_label.setText(f"✓ Updated OTS Rig & Card Layers ({updated.get('start', 0):.2f}s–{updated.get('end', 0):.2f}s) live.")
+        except Exception as exc:
+            self.status_label.setText(f"OTS update failed: {exc}")
+
+    def _on_ots_save_default(self, fx_id: str, params: dict[str, Any]) -> None:
+        try:
+            import composable_fx as cfx
+
+            p = cfx.save_effect_defaults(fx_id, params)
+            self.status_label.setText(f"✓ Saved default preset for '{fx_id}' -> {p.name}.")
+        except Exception as exc:
+            self.status_label.setText(f"Save default failed: {exc}")
+
+    def _on_ots_auto_fill(self, compound_id: str) -> None:
+        d = self._current_draft()
+        if not d or not compound_id:
+            return
+        try:
+            import composable_fx as cfx
+
+            cmps = ops.load_compound_fx_groups(d)
+            hit = next((c for c in cmps if str(c.get("id") or "") == str(compound_id)), None)
+            if not hit:
+                return
+            ctx = cfx.extract_context_for_fx(d, float(hit.get("start", 0.0)), float(hit.get("end", 3.2)))
+            patch = {k: ctx[k] for k in ("card1_title", "card1_value", "card2_title", "card2_value") if ctx.get(k)}
+            if not patch:
+                self.status_label.setText("No numbers or caption cues found in this window — keeping current values.")
+                return
+            self._on_ots_compound_changed(compound_id, patch)
+        except Exception as exc:
+            self.status_label.setText(f"Auto-fill: {exc}")
 
     def _on_fx_gallery_selected(self, _item_id: str, meta: dict[str, Any]) -> None:
         self._active_fx_source = "claude"
@@ -10858,6 +10943,14 @@ class CapCutStudioDock(QWidget):
         except Exception:
             pass
 
+    def _on_timeline_segment_selected(self, kind: str, segment_id: str, start_sec: float) -> None:
+        """Select clip/layer & open Inspector WITHOUT moving the timeline playhead stick."""
+        if segment_id:
+            if hasattr(self, "pro_timeline"):
+                self.pro_timeline.set_selected_segment(segment_id)
+            self._on_canvas_layer_selected(kind, segment_id)
+        self.status_label.setText(f"Selected {kind or 'layer'} ({start_sec:.2f}s) — Inspector ready (playhead kept steady).")
+
     def _on_applied_layer_time_selected(self, t_sec: float, layer_name: str, segment_id: str) -> None:
         t_sec = max(0.0, float(t_sec))
         if hasattr(self, "timeline_strip"):
@@ -10903,13 +10996,32 @@ class CapCutStudioDock(QWidget):
         d = self._current_draft()
         if not d or not segment_id:
             return
+        if str(segment_id).endswith("::camera_rig"):
+            cmp_id = str(segment_id).split("::camera_rig")[0]
+            cmps = ops.load_compound_fx_groups(d)
+            hit = next((c for c in cmps if str(c.get("id") or "") == cmp_id), None)
+            if hit and isinstance(hit.get("camera_rig"), dict):
+                if hasattr(self, "inspector_panel"):
+                    self.inspector_panel.load_ots_compound(hit)
+                if hasattr(self, "effect_controls"):
+                    self.effect_controls.show_layer_inspector_for_selection()
+                if hasattr(self, "pro_timeline"):
+                    self.pro_timeline.set_selected_segment(segment_id)
+                self._show_context_inspector(True, "OTS Camera Rig")
+            return
         try:
             details = ops.get_draft_layer_details(d, segment_id)
             if details:
                 eff_kind = str(details.get("kind") or kind or "video")
                 if hasattr(self, "studio_monitor"):
                     self.studio_monitor.set_selected_layer(eff_kind, segment_id)
-                if hasattr(self, "inspector_panel"):
+                tname_d = str(details.get("track_name") or "")
+                cmps = ops.load_compound_fx_groups(d)
+                ots_parent = next((c for c in cmps if str(segment_id) in (c.get("member_ids") or []) and isinstance(c.get("camera_rig"), dict)), None)
+                if ots_parent is not None and tname_d.startswith("studio_fx_ots_card"):
+                    if hasattr(self, "inspector_panel"):
+                        self.inspector_panel.load_ots_compound(ots_parent)
+                elif hasattr(self, "inspector_panel"):
                     self.inspector_panel.load_layer(details)
                 if hasattr(self, "effect_controls") and eff_kind in ("caption", "overlay"):
                     self.effect_controls.show_layer_inspector_for_selection()
@@ -10940,6 +11052,7 @@ class CapCutStudioDock(QWidget):
                     self.inspector_panel.load_layer(updated)
                 if hasattr(self, "studio_monitor") and self.studio_monitor._live_scene is not None:
                     self.studio_monitor._live_scene = tdag_reload(d, self.studio_monitor._live_scene)
+                    self._refresh_monitor_audio_mix(d)
                     self.studio_monitor._render_frame()
                 self.status_label.setText(f"✓ Saved changes to {kind or 'layer'} ({segment_id[:8]}).")
             except Exception as exc:
@@ -10949,10 +11062,36 @@ class CapCutStudioDock(QWidget):
         menu = QMenu(self)
         menu.addAction("Inspect / Edit Credentials", lambda: self._on_canvas_layer_selected(kind, segment_id))
         menu.addAction("Reset Transform", lambda: self._on_canvas_layer_edited(kind, segment_id, {"x": 0.0, "y": -0.52 if kind == "caption" else 0.0, "scale_x": 1.0, "scale_y": 1.0, "rotation": 0.0}, True))
+        if kind in ("video", ""):
+            menu.addSeparator()
+            menu.addAction("Detach Audio to Audio Track", lambda: self._on_timeline_clip_action("detach_audio", segment_id, self.pro_timeline.canvas._playhead if hasattr(self, "pro_timeline") else 0.0))
         if kind in ("caption", "overlay"):
             menu.addSeparator()
             menu.addAction("Delete Layer", lambda: self._on_inspector_delete_layer(kind, segment_id))
         menu.exec(global_pos if isinstance(global_pos, QPoint) else QCursor.pos())
+
+    def _refresh_monitor_audio_mix(self, draft_dir: Path | None) -> None:
+        if draft_dir is None or not hasattr(self, "studio_monitor"):
+            return
+        try:
+            info = ops.get_primary_video_info(draft_dir)
+            mp = info.get("media_path")
+            if not mp or not Path(mp).exists():
+                return
+            pdir = pcache.draft_proxy_dir(draft_dir)
+            segs = info.get("segments") or []
+            tl_dur = max(0.5, float(info.get("duration_sec") or 5.0))
+            a_clips = sprev._collect_draft_audio_clips(draft_dir)
+            pcm = pcache.build_timeline_audio_mix(Path(mp), segs, pdir, total_dur_sec=tl_dur, sr=22050, audio_clips=a_clips or None)
+            self.studio_monitor._audio_engine.set_pcm(pcm, sr=22050)
+            if hasattr(self, "pro_timeline") and pcm.size > 0:
+                buckets = min(220, max(24, int(tl_dur * 4)))
+                step = max(1, pcm.size // buckets)
+                trimmed = pcm[: buckets * step].reshape(buckets, step)
+                peaks = [float(pcache.np.max(pcache.np.abs(row))) for row in trimmed]
+                self.pro_timeline.set_audio_peaks(peaks)
+        except Exception:
+            pass
 
     def _on_inspector_global_override(self, bucket: str, patch: dict[str, Any]) -> None:
         if hasattr(self, "studio_monitor"):
@@ -11019,6 +11158,8 @@ class CapCutStudioDock(QWidget):
             return
         try:
             mon = self.studio_monitor
+            if mon._playing:
+                return
             if mon._live_scene is not None and mon._frame_server is not None:
                 ev = mon._live_scene.evaluate_at(t_sec)
                 rgb, _ = mon._frame_server.get_frame(ev.src_sec)
@@ -11041,8 +11182,11 @@ class CapCutStudioDock(QWidget):
                     srv.close()
                 srv = fserv.FrameServer(src_to_read, max_cache_frames=120)
                 self._scrub_frame_server = srv
+            if mon._audio_engine.duration_sec() <= 0.0:
+                self._refresh_monitor_audio_mix(d)
             rgb, _ = srv.get_frame(t_sec)
             mon.show_still_rgb(rgb, f"Playhead {t_sec:.2f}s")
+            mon._audio_engine.play_scrub_blip(t_sec)
         except Exception:
             pass
 

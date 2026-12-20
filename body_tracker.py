@@ -46,6 +46,10 @@ class SubjectAnchorSample:
     mouth_open: float = 0.0
     shoulder_y: float = -0.15
     has_hand: bool = False
+    left_shoulder_x: float = -0.34
+    right_shoulder_x: float = 0.34
+    shoulder_w: float = 0.68
+    face_scale_rel: float = 1.0
 
 
 def _norm_to_capcut_x(nx: float) -> float:
@@ -187,7 +191,7 @@ def track_subject_anchors(
     dt = 1.0 / max(2.0, min(15.0, sample_fps))
     raw: list[SubjectAnchorSample] = []
     prev_small_gray: np.ndarray | None = None
-    last_good = (0.0, 0.42, 0.0, 0.0, 0.15, 0.25, -0.35, 0.0, -0.15)
+    last_good = (0.0, 0.42, 0.0, 0.0, 0.15, 0.25, -0.35, 0.0, -0.15, -0.34, 0.34, 1.0)
 
     try:
         requested_windows = list(time_windows or ([time_window] if time_window else [(0.0, total_tl)]))
@@ -248,6 +252,7 @@ def track_subject_anchors(
             head_cx, head_top_y, tilt_deg = last_good[0], last_good[1], last_good[2]
             mouth_x, mouth_y = last_good[3], last_good[4]
             mouth_open, shoulder_y = last_good[7], last_good[8]
+            left_sh_x, right_sh_x, face_scale_rel = last_good[9], last_good[10], last_good[11]
             has_face = False
             has_hand = False
             hand_x, hand_y = last_good[5], last_good[6]
@@ -330,7 +335,8 @@ def track_subject_anchors(
                 except Exception:
                     pass
 
-            # 3) MediaPipe 33-joint PoseLandmarker (shoulder line + wrist fallback)
+            # 3) MediaPipe 33-joint PoseLandmarker (shoulder line + L/R shoulder X + wrist fallback)
+            has_pose_shoulders = False
             if pose_lm is not None and mp_img is not None:
                 try:
                     p_res = pose_lm.detect(mp_img)
@@ -338,6 +344,11 @@ def track_subject_anchors(
                         pl = p_res.pose_landmarks[0]
                         if len(pl) > 16:
                             shoulder_y = _norm_to_capcut_y(0.5 * (pl[11].y + pl[12].y))
+                            sx_a = _norm_to_capcut_x(pl[11].x)
+                            sx_b = _norm_to_capcut_x(pl[12].x)
+                            left_sh_x = min(sx_a, sx_b)
+                            right_sh_x = max(sx_a, sx_b)
+                            has_pose_shoulders = True
                             if not has_hand:
                                 lw, rw = pl[15], pl[16]
                                 cand = lw if lw.y <= rw.y else rw
@@ -348,6 +359,14 @@ def track_subject_anchors(
                 except Exception:
                     pass
 
+            if face_box is not None:
+                face_scale_rel = round(max(0.55, min(1.75, float(face_box[2]) / max(1.0, sdw * 0.24))), 3)
+            if not has_pose_shoulders and has_face:
+                half_sh = 0.34 * face_scale_rel
+                left_sh_x = round(max(-0.92, head_cx - half_sh), 4)
+                right_sh_x = round(min(0.92, head_cx + half_sh), 4)
+            shoulder_w = round(max(0.24, abs(right_sh_x - left_sh_x)), 4)
+
             # 4) Optical skin-motion fallback if neither Hand nor Pose found hand
             if not has_hand:
                 hp = _detect_hand_point(small, prev_small_gray, face_box)
@@ -356,7 +375,11 @@ def track_subject_anchors(
                     hand_y = _px_to_capcut_y(hp[1], sdh)
 
             prev_small_gray = small_gray
-            last_good = (head_cx, head_top_y, tilt_deg, mouth_x, mouth_y, hand_x, hand_y, mouth_open, shoulder_y)
+            last_good = (
+                head_cx, head_top_y, tilt_deg, mouth_x, mouth_y,
+                hand_x, hand_y, mouth_open, shoulder_y,
+                left_sh_x, right_sh_x, face_scale_rel,
+            )
             raw.append(
                 SubjectAnchorSample(
                     t_sec=round(t_tl, 3),
@@ -371,6 +394,10 @@ def track_subject_anchors(
                     mouth_open=mouth_open,
                     shoulder_y=shoulder_y,
                     has_hand=has_hand,
+                    left_shoulder_x=left_sh_x,
+                    right_shoulder_x=right_sh_x,
+                    shoulder_w=shoulder_w,
+                    face_scale_rel=face_scale_rel,
                 )
             )
             t_tl += dt
@@ -728,6 +755,101 @@ def render_subject_cutout_overlay(
             raise RuntimeError(f"FFmpeg cutout encode failed:\n{err}")
 
     return out_mov_path, round(total_tl_dur, 3)
+
+
+def resolve_single_frame_anchors(
+    video_path: Path,
+    segments: list[dict[str, Any]],
+    target_tl_sec: float = 0.0,
+) -> SubjectAnchorSample:
+    """Decode and track ONLY ONE frame near `target_tl_sec` (<50 ms) for 1-frame Effect Maps."""
+    t_tl = max(0.0, float(target_tl_sec))
+    samples = track_subject_anchors(
+        video_path,
+        segments,
+        sample_fps=2.0,
+        time_windows=[(max(0.0, t_tl - 0.05), t_tl + 0.48)],
+    )
+    if samples:
+        return min(samples, key=lambda s: abs(s.t_sec - t_tl))
+    return SubjectAnchorSample(
+        t_sec=t_tl, head_cx=0.0, head_top_y=0.42, head_tilt_deg=0.0,
+        mouth_x=0.0, mouth_y=0.15, hand_x=0.25, hand_y=-0.35, has_face=False,
+    )
+
+
+def render_single_frame_cutout_png(
+    video_path: Path,
+    segments: list[dict[str, Any]],
+    out_png_path: Path,
+    target_tl_sec: float = 0.0,
+    *,
+    max_width: int = 720,
+) -> Path:
+    """Segment ONE single frame near `target_tl_sec` into a transparent RGBA cutout PNG (~50 ms)."""
+    try:
+        import mediapipe as mp
+        from mediapipe.tasks import python as mp_py
+        from mediapipe.tasks.python import vision
+    except Exception as exc:
+        raise RuntimeError(f"mediapipe unavailable for cutout segmentation: {exc}") from exc
+
+    seg_model = MODELS_DIR / "selfie_segmenter.tflite"
+    if not seg_model.exists():
+        raise FileNotFoundError(f"Missing selfie segmenter model: {seg_model}")
+
+    out_png_path = Path(out_png_path)
+    out_png_path.parent.mkdir(parents=True, exist_ok=True)
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        raise RuntimeError(f"Could not open video for cutout: {video_path}")
+    try:
+        t_src = max(0.0, float(target_tl_sec))
+        for seg in segments or []:
+            tr = seg.get("target_timerange") or {}
+            sr = seg.get("source_timerange") or tr
+            tl0 = int(tr.get("start", 0)) / 1_000_000.0
+            tdur = int(tr.get("duration", 0)) / 1_000_000.0
+            s0 = int(sr.get("start", 0)) / 1_000_000.0
+            sdur = int(sr.get("duration", 0)) / 1_000_000.0
+            if tdur > 0 and tl0 <= t_src <= tl0 + tdur:
+                t_src = s0 + (t_src - tl0) * (sdur / tdur)
+                break
+        cap.set(cv2.CAP_PROP_POS_MSEC, t_src * 1000.0)
+        ok, frame = cap.read()
+        if not ok or frame is None:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+            ok, frame = cap.read()
+        if not ok or frame is None:
+            raise RuntimeError("Could not decode frame for 1-frame cutout.")
+
+        fh, fw = frame.shape[:2]
+        scale = min(1.0, float(max_width) / max(1.0, float(fw)))
+        out_w = max(2, int(round(fw * scale)) // 2 * 2)
+        out_h = max(2, int(round(fh * scale)) // 2 * 2)
+        if frame.shape[1] != out_w or frame.shape[0] != out_h:
+            frame = cv2.resize(frame, (out_w, out_h))
+        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        opts = vision.ImageSegmenterOptions(
+            base_options=mp_py.BaseOptions(model_asset_path=str(seg_model)),
+            output_category_mask=False,
+            output_confidence_masks=True,
+        )
+        segmenter = vision.ImageSegmenter.create_from_options(opts)
+        try:
+            res = segmenter.segment(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb))
+        finally:
+            segmenter.close()
+        conf = res.confidence_masks[0].numpy_view() if res.confidence_masks else np.zeros((out_h, out_w), dtype=np.float32)
+        if conf.shape[0] != out_h or conf.shape[1] != out_w:
+            conf = cv2.resize(conf, (out_w, out_h))
+        alpha_f = np.clip((conf - 0.35) / 0.35, 0.0, 1.0)
+        alpha_u8 = cv2.GaussianBlur((alpha_f * 255.0).astype(np.uint8), (5, 5), 0)
+        bgra = np.dstack([frame[:, :, 0], frame[:, :, 1], frame[:, :, 2], alpha_u8])
+        cv2.imwrite(str(out_png_path), bgra)
+        return out_png_path
+    finally:
+        cap.release()
 
 
 def track_object_roi(

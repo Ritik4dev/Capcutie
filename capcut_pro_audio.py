@@ -393,32 +393,121 @@ def append_audio_file_to_draft(
 
 
 def extract_audio_to_separate_track(draft_dir: Path, segment_id: str | None = None) -> dict[str, Any]:
-    """Extract primary video clip audio -> WAV, mute video clip, and attach linked A-track segment (#130)."""
-    info = ops.get_primary_video_info(draft_dir)
-    mp = info.get("media_path")
+    """Detach audio from a video clip -> synced A-track AudioSegment + mute source video clip (#130)."""
+    data = ops._load_draft_json(draft_dir)
+    mats = data.setdefault("materials", {})
+    vid_mats = {str(m.get("id") or ""): m for m in (mats.get("videos") or [])}
+    spd_mats = {str(m.get("id") or ""): float(m.get("speed") or 1.0) for m in (mats.get("speeds") or [])}
+
+    target_segs: list[dict[str, Any]] = []
+    for trk in data.get("tracks") or []:
+        if trk.get("type") != "video":
+            continue
+        tname = str(trk.get("name") or "")
+        for seg in trk.get("segments") or []:
+            sid = str(seg.get("id") or seg.get("segment_id") or "")
+            if segment_id is not None:
+                if sid == str(segment_id):
+                    target_segs = [seg]
+                    break
+            elif not tname.startswith("studio_") and tname != "subject_cutout_overlay":
+                target_segs.append(seg)
+        if segment_id is not None and target_segs:
+            break
+
+    if not target_segs:
+        info = ops.get_primary_video_info(draft_dir)
+        tracks = data.get("tracks") or []
+        if 0 <= int(info.get("track_index", -1)) < len(tracks):
+            target_segs = list(tracks[int(info["track_index"])].get("segments") or [])
+
+    if not target_segs:
+        raise ValueError("No target video segment found to detach audio from.")
+
+    first_seg = target_segs[0]
+    mat_obj = vid_mats.get(str(first_seg.get("material_id") or ""), {})
+    mp = str(mat_obj.get("path") or ops.get_primary_video_info(draft_dir).get("media_path") or "")
     if not mp or not Path(mp).exists():
         raise FileNotFoundError(f"Source video file not found: {mp}")
+
     bdir = ops._backup_dir(draft_dir) / "extracted_audio"
     bdir.mkdir(parents=True, exist_ok=True)
     out_wav = bdir / f"{Path(mp).stem}_extracted.wav"
-    proc = subprocess.run(
-        ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(mp), "-vn", "-acodec", "pcm_s16le", "-ar", "44100", str(out_wav)],
-        capture_output=True,
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        check=False,
-    )
-    if proc.returncode != 0 or not out_wav.exists():
-        raise RuntimeError("Video has no extractable audio stream.")
+    if not out_wav.exists() or out_wav.stat().st_size < 512 or Path(mp).stat().st_mtime > out_wav.stat().st_mtime:
+        proc = subprocess.run(
+            ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error", "-i", str(mp), "-vn", "-acodec", "pcm_s16le", "-ar", "44100", str(out_wav)],
+            capture_output=True,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            check=False,
+        )
+        if proc.returncode != 0 or not out_wav.exists():
+            raise RuntimeError("Video has no extractable audio stream.")
 
     ops.save_snapshot(draft_dir, "before_extract_audio")
     data = ops._load_draft_json(draft_dir)
-    v_track = data["tracks"][info["track_index"]]
-    for seg in v_track.get("segments") or []:
-        if segment_id is None or seg.get("id") == segment_id:
-            seg["volume"] = 0.0
+    mats = data.setdefault("materials", {})
+    spd_mats = {str(m.get("id") or ""): float(m.get("speed") or 1.0) for m in (mats.get("speeds") or [])}
+    vid_mats = {str(m.get("id") or ""): m for m in (mats.get("videos") or [])}
+
+    wanted_ids = {str(s.get("id") or s.get("segment_id") or "") for s in target_segs}
+    muted_segs: list[dict[str, Any]] = []
+    for trk in data.get("tracks") or []:
+        if trk.get("type") != "video":
+            continue
+        for seg in trk.get("segments") or []:
+            sid = str(seg.get("id") or seg.get("segment_id") or "")
+            if sid in wanted_ids:
+                muted_segs.append(seg)
+
+    amat = cc.AudioMaterial(str(out_wav))
+    mats.setdefault("audios", []).append(amat.export_json())
+
+    created_ids: list[str] = []
+    track_used = "extracted_dialogue"
+    for seg in muted_segs:
+        orig_vol_raw = seg.get("volume")
+        orig_vol = 1.0 if orig_vol_raw is None else float(orig_vol_raw)
+        audio_vol = orig_vol if orig_vol > 0.01 else 1.0
+        seg["volume"] = 0.0
+
+        t_rng = dict(seg.get("target_timerange") or {})
+        s_rng = dict(seg.get("source_timerange") or {})
+        t_start = max(0, int(t_rng.get("start", 0)))
+        t_dur = max(50_000, int(t_rng.get("duration", int(amat.duration))))
+        src_start = max(0, int(s_rng.get("start", 0)))
+        src_dur = max(50_000, int(s_rng.get("duration", t_dur)))
+
+        spd_val = 1.0
+        for rid in seg.get("extra_material_refs") or []:
+            if str(rid) in spd_mats:
+                spd_val = max(0.1, min(10.0, float(spd_mats[str(rid)])))
+                break
+
+        aseg = cc.AudioSegment(amat, trange(t_start, t_dur), volume=max(0.0, min(2.0, audio_vol)))
+        spd_json = aseg.speed.export_json()
+        spd_json["speed"] = spd_val
+        mats.setdefault("speeds", []).append(spd_json)
+
+        seg_json = aseg.export_json()
+        seg_json["target_timerange"] = {"start": t_start, "duration": t_dur}
+        seg_json["source_timerange"] = {"start": src_start, "duration": src_dur}
+        seg_json["render_index"] = 0
+        seg_json["name"] = f"Audio · {Path(mp).stem}"
+
+        trk = ops._ensure_non_overlapping_track(data, "extracted_dialogue", "audio", t_start, t_dur)
+        trk.setdefault("segments", []).append(seg_json)
+        created_ids.append(str(seg_json["id"]))
+        track_used = str(trk.get("name") or track_used)
+
     ops._save_draft_json(draft_dir, data)
-    added = append_audio_file_to_draft(draft_dir, out_wav, 0.0, track_name="extracted_dialogue", volume=1.0)
-    return {"ok": True, "wav_path": str(out_wav), **added}
+    return {
+        "ok": True,
+        "wav_path": str(out_wav),
+        "segment_id": created_ids[0] if created_ids else "",
+        "segment_ids": created_ids,
+        "track_name": track_used,
+        "detached_count": len(created_ids),
+    }
 
 
 def set_audio_volume_envelope(

@@ -332,7 +332,7 @@ def prepare_live_scene_bundle(
                 "tl_dur_sec": tdur_s,
                 "src_start_sec": int(sr_tr.get("start", 0)) / 1_000_000.0,
                 "src_dur_sec": max(0.02, int(sr_tr.get("duration", 0)) / 1_000_000.0),
-                "volume": float(seg.get("volume", 0.85) or 0.85),
+                "volume": 0.85 if seg.get("volume") is None else float(seg.get("volume")),
             })
 
     pcm = pcache.build_timeline_audio_mix(
@@ -350,6 +350,34 @@ def prepare_live_scene_bundle(
         "sr": int(sr),
         "cache_dir": cdir,
     }
+
+
+def _collect_draft_audio_clips(draft_dir: Path, data: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Collect active non-SFX audio track segments (detached dialogue, voiceover, music) for timeline mixing."""
+    d_obj = data if isinstance(data, dict) else ops._load_draft_json(draft_dir)
+    audio_mats = {
+        str(m.get("id") or ""): str(m.get("path") or "")
+        for m in ((d_obj.get("materials") or {}).get("audios") or [])
+    }
+    clips: list[dict[str, Any]] = []
+    for trk in d_obj.get("tracks") or []:
+        if trk.get("type") != "audio" or str(trk.get("name") or "").startswith("sfx_"):
+            continue
+        for seg in trk.get("segments") or []:
+            ap = audio_mats.get(str(seg.get("material_id") or ""), "")
+            tr = seg.get("target_timerange") or {}
+            sr_r = seg.get("source_timerange") or {}
+            vol_raw = seg.get("volume")
+            if ap and Path(ap).exists():
+                clips.append({
+                    "path": ap,
+                    "tl_start_sec": float(tr.get("start", 0)) / 1_000_000.0,
+                    "tl_dur_sec": float(tr.get("duration", 0)) / 1_000_000.0,
+                    "src_start_sec": float(sr_r.get("start", 0)) / 1_000_000.0,
+                    "src_dur_sec": float(sr_r.get("duration", tr.get("duration", 0))) / 1_000_000.0,
+                    "volume": 0.85 if vol_raw is None else float(vol_raw),
+                })
+    return clips
 
 
 def extract_timeline_slice(
@@ -403,7 +431,15 @@ def extract_timeline_slice(
         writer.release()
 
     if include_audio:
-        full_pcm = pcache.build_timeline_audio_mix(media_p, segs, pdir, total_dur_sec=max(s_tl + eff_dur, tl_dur), sr=22050)
+        a_clips = _collect_draft_audio_clips(draft_dir)
+        full_pcm = pcache.build_timeline_audio_mix(
+            media_p,
+            segs,
+            pdir,
+            total_dur_sec=max(s_tl + eff_dur, tl_dur),
+            sr=22050,
+            audio_clips=a_clips or None,
+        )
         i0 = max(0, int(round(s_tl * 22050)))
         i1 = min(full_pcm.size, int(round((s_tl + eff_dur) * 22050)))
         slice_pcm = full_pcm[i0:i1]
@@ -1910,45 +1946,67 @@ def export_draft_to_mp4(
                 col = st.color
                 if abs(col.contrast - 1.0) > 1e-2 or abs(col.brightness) > 1e-2:
                     rgb = np.clip(rgb.astype(np.float32) * col.contrast + col.brightness * 255.0, 0, 255).astype(np.uint8)
+                grects = list(getattr(st, "glass_rects", []) or [])
+                if grects:
+                    import chart_renderer as cr
+
+                    for gr in grects:
+                        rgb = cr.apply_liquid_glass_roi_rgb(rgb, gr)
                 canvas_bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
 
             if st.active_overlays or st.active_captions or st.subject_cutout_path:
                 pil_base = Image.fromarray(cv2.cvtColor(canvas_bgr, cv2.COLOR_BGR2RGBA))
 
                 def _composite_export_ov(ov_item: dict[str, Any]) -> None:
-                    op_s = str(ov_item.get("path") or "")
-                    if not op_s or not Path(op_s).exists():
-                        return
                     alp = max(0.0, min(1.0, float(ov_item.get("alpha", 1.0))))
                     if alp <= 0.005:
                         return
-                    if ov_item.get("is_video") or Path(op_s).suffix.lower() in (".mp4", ".mov", ".mkv", ".webm", ".avi"):
-                        rgba_arr = tdag.sample_overlay_rgba(op_s, float(ov_item.get("local_sec", 0.0)))
-                        if rgba_arr is None:
-                            return
-                        im_ov = Image.fromarray(rgba_arr, "RGBA")
-                    else:
-                        if op_s not in overlay_cache:
-                            try:
-                                overlay_cache[op_s] = Image.open(op_s).convert("RGBA")
-                            except Exception:
-                                return
-                        im_ov = overlay_cache[op_s]
                     sx = max(0.05, float(ov_item.get("scale_x", 1.0)))
                     sy = max(0.05, float(ov_item.get("scale_y", 1.0)))
                     tname = str(ov_item.get("track_name") or "")
-                    if tname.startswith("studio_claude_fx") or tname.startswith("studio_fx_subject_cutout") or tname == "subject_cutout_overlay":
-                        ow, oh = max(8, int(round(tw * sx))), max(8, int(round(th * sy)))
-                    elif int(ov_item.get("render_index", 14200)) >= 14200 and tname.startswith("studio_fx_photo"):
+                    if isinstance(ov_item.get("fx_card_spec"), dict) and isinstance(ov_item.get("dynamic_motion"), dict):
+                        import chart_renderer as cr
+
+                        mot = ov_item["dynamic_motion"]
+                        rgba_fg = cr.render_glass_card_fg_rgba(
+                            ov_item["fx_card_spec"],
+                            float(mot.get("prog", 1.0)),
+                            int(mot.get("w_px", 560)),
+                            int(mot.get("h_px", 360)),
+                        )
+                        im_ov = Image.fromarray(rgba_fg, "RGBA")
                         cw_d = float(getattr(st, "canvas_width", 1080) or 1080)
-                        ch_d = float(getattr(st, "canvas_height", 1920) or 1920)
-                        fit_scale = min(cw_d / max(1.0, im_ov.width), ch_d / max(1.0, im_ov.height))
-                        ow = max(8, int(round(tw * ((im_ov.width * fit_scale * sx) / cw_d))))
-                        oh = max(8, int(round(ow * (im_ov.height / max(1, im_ov.width)) * (sy / sx))))
+                        ow = max(8, int(round(tw * (im_ov.width / cw_d))))
+                        oh = max(8, int(round(ow * (im_ov.height / max(1, im_ov.width)))))
+                        resized = im_ov.resize((ow, oh), Image.Resampling.BILINEAR)
                     else:
-                        ow = max(8, int(round(tw * 0.34 * sx)))
-                        oh = max(8, int(round(ow * (im_ov.height / max(1, im_ov.width)) * (sy / sx))))
-                    resized = im_ov.resize((ow, oh), Image.Resampling.BILINEAR)
+                        op_s = str(ov_item.get("path") or "")
+                        if not op_s or not Path(op_s).exists():
+                            return
+                        if ov_item.get("is_video") or Path(op_s).suffix.lower() in (".mp4", ".mov", ".mkv", ".webm", ".avi"):
+                            rgba_arr = tdag.sample_overlay_rgba(op_s, float(ov_item.get("local_sec", 0.0)))
+                            if rgba_arr is None:
+                                return
+                            im_ov = Image.fromarray(rgba_arr, "RGBA")
+                        else:
+                            if op_s not in overlay_cache:
+                                try:
+                                    overlay_cache[op_s] = Image.open(op_s).convert("RGBA")
+                                except Exception:
+                                    return
+                            im_ov = overlay_cache[op_s]
+                        if tname.startswith("studio_claude_fx") or tname.startswith("studio_fx_subject_cutout") or tname == "subject_cutout_overlay":
+                            ow, oh = max(8, int(round(tw * sx))), max(8, int(round(th * sy)))
+                        elif int(ov_item.get("render_index", 14200)) >= 14200 and tname.startswith("studio_fx_photo"):
+                            cw_d = float(getattr(st, "canvas_width", 1080) or 1080)
+                            ch_d = float(getattr(st, "canvas_height", 1920) or 1920)
+                            fit_scale = min(cw_d / max(1.0, im_ov.width), ch_d / max(1.0, im_ov.height))
+                            ow = max(8, int(round(tw * ((im_ov.width * fit_scale * sx) / cw_d))))
+                            oh = max(8, int(round(ow * (im_ov.height / max(1, im_ov.width)) * (sy / sx))))
+                        else:
+                            ow = max(8, int(round(tw * 0.34 * sx)))
+                            oh = max(8, int(round(ow * (im_ov.height / max(1, im_ov.width)) * (sy / sx))))
+                        resized = im_ov.resize((ow, oh), Image.Resampling.BILINEAR)
                     rot = float(ov_item.get("rotation_deg", 0.0))
                     if abs(rot) > 0.25:
                         resized = resized.rotate(-rot, expand=True, resample=Image.Resampling.BICUBIC)
@@ -1962,28 +2020,34 @@ def export_draft_to_mp4(
                 cutout_drawn = False
                 cut_p = getattr(st, "subject_cutout_path", None)
                 cut_s = float(getattr(st, "subject_cutout_start_sec", 0.0) or 0.0)
-                for ov in st.active_overlays:
-                    if (not cutout_drawn) and int(ov.get("render_index", 14200)) >= 14500 and cut_p is not None and Path(cut_p).exists():
-                        _composite_export_ov({
-                            "path": str(cut_p),
-                            "is_video": True,
-                            "local_sec": max(0.0, float(getattr(st, "tl_sec", 0.0)) - cut_s),
-                            "track_name": "studio_fx_subject_cutout",
-                            "render_index": 14500,
-                        })
-                        cutout_drawn = True
-                    _composite_export_ov(ov)
-                if (not cutout_drawn) and cut_p is not None and Path(cut_p).exists() and any(
-                    str(o.get("track_name") or "").startswith("studio_fx_photo") and int(o.get("render_index", 14200)) < 14500
-                    for o in st.active_overlays
-                ):
-                    _composite_export_ov({
+                c_tf = getattr(st, "cutout_transform", None) or getattr(st, "transform", None)
+                cut_exp = (
+                    {
                         "path": str(cut_p),
-                        "is_video": True,
+                        "is_video": Path(cut_p).suffix.lower() != ".png",
                         "local_sec": max(0.0, float(getattr(st, "tl_sec", 0.0)) - cut_s),
                         "track_name": "studio_fx_subject_cutout",
                         "render_index": 14500,
-                    })
+                        "x_norm": float(getattr(c_tf, "pos_x", 0.0)),
+                        "y_norm": float(getattr(c_tf, "pos_y", 0.0)),
+                        "scale_x": float(getattr(c_tf, "scale_x", 1.0)),
+                        "scale_y": float(getattr(c_tf, "scale_y", 1.0)),
+                        "rotation_deg": float(getattr(c_tf, "rotation_deg", 0.0)),
+                        "alpha": float(getattr(c_tf, "alpha", 1.0)),
+                    }
+                    if cut_p is not None
+                    else None
+                )
+                for ov in st.active_overlays:
+                    if (not cutout_drawn) and int(ov.get("render_index", 14200)) >= 14500 and cut_exp is not None and Path(cut_p).exists():
+                        _composite_export_ov(cut_exp)
+                        cutout_drawn = True
+                    _composite_export_ov(ov)
+                if (not cutout_drawn) and cut_exp is not None and Path(cut_p).exists() and any(
+                    int(o.get("render_index", 14200)) < 14500
+                    for o in st.active_overlays
+                ):
+                    _composite_export_ov(cut_exp)
 
                 if st.active_captions:
                     txt_layer = Image.new("RGBA", pil_base.size, (0, 0, 0, 0))
@@ -2012,7 +2076,15 @@ def export_draft_to_mp4(
     if progress_cb:
         progress_cb(84, "Mixing timeline audio & encoding H.264 MP4...")
     pdir = pcache.draft_proxy_dir(dp)
-    pcm = pcache.build_timeline_audio_mix(Path(scene.media_path), scene.primary_segments, pdir, total_dur_sec=dur_s, sr=22050)
+    a_clips = _collect_draft_audio_clips(dp)
+    pcm = pcache.build_timeline_audio_mix(
+        Path(scene.media_path),
+        scene.primary_segments,
+        pdir,
+        total_dur_sec=dur_s,
+        sr=22050,
+        audio_clips=a_clips or None,
+    )
     _write_wav_stereo_or_mono(wav_path, pcm, sr=22050)
 
     cmd = [

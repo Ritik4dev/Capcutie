@@ -227,13 +227,15 @@ class AquaProgramMonitorPanel(QFrame):
             self.pip_combo.setCurrentIndex(0)
             self.pip_combo.blockSignals(False)
 
-    def update_timecode(self, cur_sec: float, dur_sec: float, is_playing: bool = False) -> None:
+    def update_timecode(self, cur_sec: float, dur_sec: float, is_playing: bool = False, level_rms: float | None = None) -> None:
         self.tc_cur_lbl.setText(format_smpte_timecode(cur_sec))
         self.tc_dur_lbl.setText(f"/ {format_smpte_timecode(dur_sec)}")
         if is_playing:
-            import math
-            # Dynamic realistic meter motion synchronized to scrub time when PCM peak unavailable
-            lvl = 0.25 + 0.45 * abs(math.sin(cur_sec * 7.3) * math.cos(cur_sec * 3.1))
-            self.vu_meter.set_level_rms(lvl)
+            if level_rms is not None:
+                self.vu_meter.set_level_rms(max(0.02, float(level_rms)))
+            else:
+                import math
+                lvl = 0.25 + 0.45 * abs(math.sin(cur_sec * 7.3) * math.cos(cur_sec * 3.1))
+                self.vu_meter.set_level_rms(lvl)
         else:
             self.vu_meter.set_levels_db(-52.0, -54.0)

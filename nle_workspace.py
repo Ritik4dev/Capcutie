@@ -378,6 +378,9 @@ class ContextualInspectorPanel(QFrame):
     trackingRequested = Signal(str, str)              # segment_id, mode ('head'|'hand'|'roi')
     fxStackUpdated = Signal(str, object)              # segment_id, reordered/filtered fx list
     openFontBrowserRequested = Signal()               # opens Left Browser Text -> Unlimited Fonts tab
+    otsCompoundChanged = Signal(str, object)          # compound_id, patch dict
+    otsSaveDefaultRequested = Signal(str, object)     # fx_id, params dict
+    otsAutoFillRequested = Signal(str)                # compound_id
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -391,6 +394,8 @@ class ContextualInspectorPanel(QFrame):
         self._border_hex: str = "#0F0F0F"
         self._glow_hex: str = ""
         self._fx_stack_items: list[dict[str, Any]] = []
+        self._active_ots_cmp_id: str = ""
+        self._ots_accent_hex: str = "#38BDF8"
 
         root = QVBoxLayout(self)
         root.setContentsMargins(6, 6, 6, 6)
@@ -797,6 +802,129 @@ class ContextualInspectorPanel(QFrame):
         blay.addWidget(self.effect_group)
         self.effect_group.hide()
 
+        # 6. After Effects–Grade Composable OTS Camera, Glass & Chart Inspector
+        self.ots_rig_group = QFrame()
+        self.ots_rig_group.setObjectName("Card")
+        ots_lay = QVBoxLayout(self.ots_rig_group)
+        ots_lay.setContentsMargins(8, 8, 8, 8)
+        ots_lay.setSpacing(6)
+
+        ots_sec_cam = QLabel("1 · 1-Frame Map & Camera Rig")
+        ots_sec_cam.setStyleSheet("color: #34D366; font-weight: 600; font-size: 11px;")
+        ots_lay.addWidget(ots_sec_cam)
+        cam_grid = QGridLayout()
+        cam_grid.setSpacing(6)
+        self.ots_anchor_combo = QComboBox(); self.ots_anchor_combo.addItems(["Single Frame (Fast)", "Follow Subject (Track)"])
+        self.ots_cutout_combo = QComboBox(); self.ots_cutout_combo.addItems(["Live Video (No Freeze)", "Dynamic Video (.mov)", "1-Frame Cutout"])
+        self.ots_zl_spin = QDoubleSpinBox(); self.ots_zl_spin.setRange(1.05, 2.60); self.ots_zl_spin.setSingleStep(0.05); self.ots_zl_spin.setSuffix("×")
+        self.ots_zr_spin = QDoubleSpinBox(); self.ots_zr_spin.setRange(1.05, 2.60); self.ots_zr_spin.setSingleStep(0.05); self.ots_zr_spin.setSuffix("×")
+        self.ots_lx_spin = QDoubleSpinBox(); self.ots_lx_spin.setRange(-0.8, 0.0); self.ots_lx_spin.setSingleStep(0.02)
+        self.ots_rx_spin = QDoubleSpinBox(); self.ots_rx_spin.setRange(0.0, 0.8); self.ots_rx_spin.setSingleStep(0.02)
+        self.ots_curve_combo = QComboBox()
+        self.ots_curve_combo.addItems(["Ease In-Out", "Snap Out (Smooth Settle)", "Slow Start (Whip In)", "Whip (Steep Snappy)", "Cubic Out", "Linear"])
+        self.ots_msz_spin = QDoubleSpinBox(); self.ots_msz_spin.setRange(0.45, 1.60); self.ots_msz_spin.setSingleStep(0.05); self.ots_msz_spin.setSuffix("×")
+        cam_grid.addWidget(QLabel("Tracking:"), 0, 0); cam_grid.addWidget(self.ots_anchor_combo, 0, 1)
+        cam_grid.addWidget(QLabel("Depth:"), 0, 2); cam_grid.addWidget(self.ots_cutout_combo, 0, 3)
+        cam_grid.addWidget(QLabel("Zoom L:"), 1, 0); cam_grid.addWidget(self.ots_zl_spin, 1, 1)
+        cam_grid.addWidget(QLabel("Zoom R:"), 1, 2); cam_grid.addWidget(self.ots_zr_spin, 1, 3)
+        cam_grid.addWidget(QLabel("Shoulder L:"), 2, 0); cam_grid.addWidget(self.ots_lx_spin, 2, 1)
+        cam_grid.addWidget(QLabel("Shoulder R:"), 2, 2); cam_grid.addWidget(self.ots_rx_spin, 2, 3)
+        cam_grid.addWidget(QLabel("Curve:"), 3, 0); cam_grid.addWidget(self.ots_curve_combo, 3, 1)
+        cam_grid.addWidget(QLabel("Card Scale:"), 3, 2); cam_grid.addWidget(self.ots_msz_spin, 3, 3)
+        ots_lay.addLayout(cam_grid)
+
+        ots_sec_c1 = QLabel("2 · Card 1 (Liquid Glass + Line Stat)")
+        ots_sec_c1.setStyleSheet("color: #34D366; font-weight: 600; font-size: 11px;")
+        ots_lay.addWidget(ots_sec_c1)
+        c1_grid = QGridLayout()
+        c1_grid.setSpacing(6)
+        self.ots_c1_title = QLineEdit(); self.ots_c1_title.setPlaceholderText("Views · this reel")
+        self.ots_c1_val = QLineEdit(); self.ots_c1_val.setPlaceholderText("197K")
+        self.ots_c1_data = QLineEdit(); self.ots_c1_data.setPlaceholderText("0.04,0.07,0.10,0.22,0.52,1.0")
+        self.ots_c1_ent = QComboBox(); self.ots_c1_ent.addItems(["Popup Spring", "Open Unfold", "Drop In", "Slide Left", "Blur Resolve", "None"])
+        self.ots_c1_ex = QComboBox(); self.ots_c1_ex.addItems(["Fade Shrink", "Slide Out", "Collapse", "None"])
+        self.ots_c1_delay = QDoubleSpinBox(); self.ots_c1_delay.setRange(0.0, 1.5); self.ots_c1_delay.setSingleStep(0.02); self.ots_c1_delay.setSuffix(" s")
+        self.ots_c1_spd = QDoubleSpinBox(); self.ots_c1_spd.setRange(0.25, 3.0); self.ots_c1_spd.setSingleStep(0.1); self.ots_c1_spd.setSuffix("×")
+        c1_grid.addWidget(QLabel("Label:"), 0, 0); c1_grid.addWidget(self.ots_c1_title, 0, 1)
+        c1_grid.addWidget(QLabel("Target:"), 0, 2); c1_grid.addWidget(self.ots_c1_val, 0, 3)
+        c1_grid.addWidget(QLabel("Points:"), 1, 0); c1_grid.addWidget(self.ots_c1_data, 1, 1, 1, 3)
+        c1_grid.addWidget(QLabel("Entrance:"), 2, 0); c1_grid.addWidget(self.ots_c1_ent, 2, 1)
+        c1_grid.addWidget(QLabel("Exit:"), 2, 2); c1_grid.addWidget(self.ots_c1_ex, 2, 3)
+        c1_grid.addWidget(QLabel("Delay:"), 3, 0); c1_grid.addWidget(self.ots_c1_delay, 3, 1)
+        c1_grid.addWidget(QLabel("Speed:"), 3, 2); c1_grid.addWidget(self.ots_c1_spd, 3, 3)
+        ots_lay.addLayout(c1_grid)
+
+        ots_sec_c2 = QLabel("3 · Card 2 (Liquid Glass + Bars Stat)")
+        ots_sec_c2.setStyleSheet("color: #34D366; font-weight: 600; font-size: 11px;")
+        ots_lay.addWidget(ots_sec_c2)
+        c2_grid = QGridLayout()
+        c2_grid.setSpacing(6)
+        self.ots_c2_title = QLineEdit(); self.ots_c2_title.setPlaceholderText("Top reels · total")
+        self.ots_c2_val = QLineEdit(); self.ots_c2_val.setPlaceholderText("672K")
+        self.ots_c2_data = QLineEdit(); self.ots_c2_data.setPlaceholderText("1.0,0.71,0.63,0.42,0.25,0.20,0.19")
+        self.ots_c2_ent = QComboBox(); self.ots_c2_ent.addItems(["Popup Spring", "Open Unfold", "Drop In", "Slide Left", "Blur Resolve", "None"])
+        self.ots_c2_ex = QComboBox(); self.ots_c2_ex.addItems(["Fade Shrink", "Slide Out", "Collapse", "None"])
+        self.ots_bar_order = QComboBox(); self.ots_bar_order.addItems(["Left -> Right", "Right -> Left", "Center Out", "All Together"])
+        self.ots_bar_stag = QDoubleSpinBox(); self.ots_bar_stag.setRange(0.0, 0.25); self.ots_bar_stag.setSingleStep(0.02); self.ots_bar_stag.setSuffix(" s")
+        self.ots_sweep_chk = QCheckBox("White → Green Bar Grow")
+        c2_grid.addWidget(QLabel("Label:"), 0, 0); c2_grid.addWidget(self.ots_c2_title, 0, 1)
+        c2_grid.addWidget(QLabel("Target:"), 0, 2); c2_grid.addWidget(self.ots_c2_val, 0, 3)
+        c2_grid.addWidget(QLabel("Bars:"), 1, 0); c2_grid.addWidget(self.ots_c2_data, 1, 1, 1, 3)
+        c2_grid.addWidget(QLabel("Entrance:"), 2, 0); c2_grid.addWidget(self.ots_c2_ent, 2, 1)
+        c2_grid.addWidget(QLabel("Exit:"), 2, 2); c2_grid.addWidget(self.ots_c2_ex, 2, 3)
+        c2_grid.addWidget(QLabel("Order:"), 3, 0); c2_grid.addWidget(self.ots_bar_order, 3, 1)
+        c2_grid.addWidget(QLabel("Stagger:"), 3, 2); c2_grid.addWidget(self.ots_bar_stag, 3, 3)
+        c2_grid.addWidget(self.ots_sweep_chk, 4, 0, 1, 4)
+        ots_lay.addLayout(c2_grid)
+
+        tm_grid = QGridLayout()
+        tm_grid.setSpacing(6)
+        self.ots_start_spin = QDoubleSpinBox(); self.ots_start_spin.setRange(0.0, 3600.0); self.ots_start_spin.setSingleStep(0.1); self.ots_start_spin.setSuffix(" s")
+        self.ots_end_spin = QDoubleSpinBox(); self.ots_end_spin.setRange(0.8, 3600.0); self.ots_end_spin.setSingleStep(0.1); self.ots_end_spin.setSuffix(" s")
+        self.ots_accent_btn = QPushButton("Glow #34D366")
+        self.ots_accent_btn.clicked.connect(self._pick_ots_accent)
+        self.ots_sfx_chk = QCheckBox("Sync SFX")
+        tm_grid.addWidget(QLabel("Start:"), 0, 0); tm_grid.addWidget(self.ots_start_spin, 0, 1)
+        tm_grid.addWidget(QLabel("End:"), 0, 2); tm_grid.addWidget(self.ots_end_spin, 0, 3)
+        tm_grid.addWidget(self.ots_accent_btn, 1, 0, 1, 2)
+        tm_grid.addWidget(self.ots_sfx_chk, 1, 2, 1, 2)
+        ots_lay.addLayout(tm_grid)
+
+        ots_btn_row = QHBoxLayout()
+        self.ots_autofill_btn = QPushButton("Auto-Fill Speech")
+        self.ots_autofill_btn.clicked.connect(lambda: self._active_ots_cmp_id and self.otsAutoFillRequested.emit(self._active_ots_cmp_id))
+        self.ots_savedef_btn = QPushButton("Save Default")
+        self.ots_savedef_btn.clicked.connect(lambda: self.otsSaveDefaultRequested.emit("over-the-shoulder-zoom", self._collect_ots_patch()))
+        self.ots_rebuild_btn = QPushButton("Update OTS")
+        self.ots_rebuild_btn.setObjectName("PrimaryBtn")
+        self.ots_rebuild_btn.clicked.connect(self._emit_ots_rebuild)
+        ots_btn_row.addWidget(self.ots_autofill_btn)
+        ots_btn_row.addWidget(self.ots_savedef_btn)
+        ots_btn_row.addWidget(self.ots_rebuild_btn)
+        ots_lay.addLayout(ots_btn_row)
+
+        for w_sig in (
+            self.ots_anchor_combo.currentTextChanged, self.ots_cutout_combo.currentTextChanged,
+            self.ots_zl_spin.valueChanged, self.ots_zr_spin.valueChanged,
+            self.ots_lx_spin.valueChanged, self.ots_rx_spin.valueChanged,
+            self.ots_msz_spin.valueChanged, self.ots_curve_combo.currentTextChanged,
+            self.ots_c1_ent.currentTextChanged, self.ots_c1_ex.currentTextChanged,
+            self.ots_c1_delay.valueChanged, self.ots_c1_spd.valueChanged,
+            self.ots_c2_ent.currentTextChanged, self.ots_c2_ex.currentTextChanged,
+            self.ots_bar_order.currentTextChanged, self.ots_bar_stag.valueChanged,
+            self.ots_sweep_chk.toggled, self.ots_sfx_chk.toggled,
+        ):
+            w_sig.connect(lambda *_a: (not self._syncing) and self._emit_ots_rebuild())
+        for le_sig in (
+            self.ots_c1_title.editingFinished, self.ots_c1_val.editingFinished, self.ots_c1_data.editingFinished,
+            self.ots_c2_title.editingFinished, self.ots_c2_val.editingFinished, self.ots_c2_data.editingFinished,
+            self.ots_start_spin.editingFinished, self.ots_end_spin.editingFinished,
+        ):
+            le_sig.connect(lambda *_a: (not self._syncing) and self._emit_ots_rebuild())
+
+        blay.addWidget(self.ots_rig_group)
+        self.ots_rig_group.hide()
+
         blay.addStretch(1)
         scroll.setWidget(body)
         root.addWidget(scroll, 1)
@@ -854,6 +982,7 @@ class ContextualInspectorPanel(QFrame):
         self.sub_lbl.setText("Changes here apply across all selected timeline items.")
         self.tf_group.show()
         self.effect_group.hide()
+        self.ots_rig_group.hide()
         self.audio_group.hide()
         self._footer.show()
         self.save_btn.show()
@@ -892,6 +1021,101 @@ class ContextualInspectorPanel(QFrame):
         self._syncing = False
         self._emit_prop({"x": float(self.x_spin.value()), "y": float(self.y_spin.value())}, commit=True)
 
+    def _collect_ots_patch(self) -> dict[str, Any]:
+        return {
+            "anchor_mode": self.ots_anchor_combo.currentText(),
+            "cutout_mode": self.ots_cutout_combo.currentText(),
+            "zoom_left": round(float(self.ots_zl_spin.value()), 3),
+            "zoom_right": round(float(self.ots_zr_spin.value()), 3),
+            "lx_norm": round(float(self.ots_lx_spin.value()), 4),
+            "rx_norm": round(float(self.ots_rx_spin.value()), 4),
+            "master_size": round(float(self.ots_msz_spin.value()), 3),
+            "curve_profile": self.ots_curve_combo.currentText(),
+            "card1_title": self.ots_c1_title.text().strip() or "Views · this reel",
+            "card1_value": self.ots_c1_val.text().strip() or "197K",
+            "card1_data": self.ots_c1_data.text().strip() or "0.04,0.07,0.10,0.16,0.22,0.35,0.52,0.74,1.0",
+            "card1_entrance": self.ots_c1_ent.currentText(),
+            "card1_exit": self.ots_c1_ex.currentText(),
+            "card1_delay": round(float(self.ots_c1_delay.value()), 3),
+            "card1_speed": round(float(self.ots_c1_spd.value()), 2),
+            "card2_title": self.ots_c2_title.text().strip() or "Top reels · total",
+            "card2_value": self.ots_c2_val.text().strip() or "672K",
+            "card2_data": self.ots_c2_data.text().strip() or "1.0,0.71,0.63,0.42,0.25,0.20,0.19",
+            "card2_entrance": self.ots_c2_ent.currentText(),
+            "card2_exit": self.ots_c2_ex.currentText(),
+            "bar_order": self.ots_bar_order.currentText(),
+            "bar_stagger": round(float(self.ots_bar_stag.value()), 3),
+            "bar_color_sweep": bool(self.ots_sweep_chk.isChecked()),
+            "accent_color": self._ots_accent_hex,
+            "start": round(float(self.ots_start_spin.value()), 3),
+            "end": round(max(float(self.ots_start_spin.value()) + 0.8, float(self.ots_end_spin.value())), 3),
+            "include_sfx": bool(self.ots_sfx_chk.isChecked()),
+        }
+
+    def _emit_ots_rebuild(self) -> None:
+        if self._syncing or not self._active_ots_cmp_id:
+            return
+        self.otsCompoundChanged.emit(self._active_ots_cmp_id, self._collect_ots_patch())
+
+    def _pick_ots_accent(self) -> None:
+        col = QColorDialog.getColor(QColor(self._ots_accent_hex), self, "Select Chart Glow Accent Color")
+        if col.isValid():
+            self._ots_accent_hex = col.name().upper()
+            self.ots_accent_btn.setText(f"Glow {self._ots_accent_hex}")
+            self._emit_ots_rebuild()
+
+    def load_ots_compound(self, cmp_d: dict[str, Any]) -> None:
+        """Load editable After Effects Camera Rig + Liquid Glass Card parameters."""
+        self._syncing = True
+        try:
+            self._kind = "ots_rig"
+            self._active_ots_cmp_id = str(cmp_d.get("id") or "")
+            self._segment_id = f"{self._active_ots_cmp_id}::camera_rig"
+            rig = dict(cmp_d.get("camera_rig") or {})
+            self.header_lbl.setText(f"OTS Rig · {cmp_d.get('name', 'Over the Shoulder Zoom')}")
+            self.sub_lbl.setText(
+                f"{float(cmp_d.get('start', 0.0)):.2f}s → {float(cmp_d.get('end', 3.2)):.2f}s · {len(cmp_d.get('member_ids') or [])} sub-layers"
+            )
+            for grp in (self.text_group, self.tf_group, self.overlay_group, self.video_group, self.mask_group, self.audio_group, self.anim_group, self.track_group, self.fx_stack_group, self.effect_group):
+                grp.hide()
+            self.ots_rig_group.show()
+            self.save_btn.hide()
+            self.reset_btn.hide()
+            self.del_btn.hide()
+            self.apply_fx_btn.hide()
+            self._footer.hide()
+
+            self.ots_anchor_combo.setCurrentText(str(rig.get("anchor_mode") or "Single Frame (Fast)"))
+            self.ots_cutout_combo.setCurrentText(str(rig.get("cutout_mode") or "Live Video (No Freeze)"))
+            self.ots_zl_spin.setValue(float(rig.get("zoom_left", 2.00)))
+            self.ots_zr_spin.setValue(float(rig.get("zoom_right", 2.00)))
+            self.ots_lx_spin.setValue(float(rig.get("lx_norm", -0.17)))
+            self.ots_rx_spin.setValue(float(rig.get("rx_norm", 0.19)))
+            self.ots_msz_spin.setValue(float(rig.get("master_size", 1.0)))
+            self.ots_curve_combo.setCurrentText(str(rig.get("curve_profile") or "Ease In-Out"))
+            self.ots_c1_title.setText(str(rig.get("card1_title") or "Views · this reel"))
+            self.ots_c1_val.setText(str(rig.get("card1_value") or "197K"))
+            self.ots_c1_data.setText(str(rig.get("card1_data") or "0.04,0.07,0.10,0.16,0.22,0.35,0.52,0.74,1.0"))
+            self.ots_c1_ent.setCurrentText(str(rig.get("card1_entrance") or "Popup Spring"))
+            self.ots_c1_ex.setCurrentText(str(rig.get("card1_exit") or "Fade Shrink"))
+            self.ots_c1_delay.setValue(float(rig.get("card1_delay", 0.06)))
+            self.ots_c1_spd.setValue(float(rig.get("card1_speed", 1.0)))
+            self.ots_c2_title.setText(str(rig.get("card2_title") or "Top reels · total"))
+            self.ots_c2_val.setText(str(rig.get("card2_value") or "672K"))
+            self.ots_c2_data.setText(str(rig.get("card2_data") or "1.0,0.71,0.63,0.42,0.25,0.20,0.19"))
+            self.ots_c2_ent.setCurrentText(str(rig.get("card2_entrance") or "Popup Spring"))
+            self.ots_c2_ex.setCurrentText(str(rig.get("card2_exit") or "Fade Shrink"))
+            self.ots_bar_order.setCurrentText(str(rig.get("bar_order") or "Left -> Right"))
+            self.ots_bar_stag.setValue(float(rig.get("bar_stagger", 0.10)))
+            self.ots_sweep_chk.setChecked(bool(rig.get("bar_color_sweep", True)))
+            self._ots_accent_hex = str(rig.get("accent_color") or cmp_d.get("color") or "#34D366").upper()
+            self.ots_accent_btn.setText(f"Glow {self._ots_accent_hex}")
+            self.ots_start_spin.setValue(float(cmp_d.get("start", 0.0)))
+            self.ots_end_spin.setValue(float(cmp_d.get("end", 3.2)))
+            self.ots_sfx_chk.setChecked(bool(rig.get("include_sfx", True)))
+        finally:
+            self._syncing = False
+
     def load_effect_recipe(self, fx_meta: dict[str, Any], params: dict[str, Any] | None = None) -> None:
         """Display editable parameters for a single clicked effect in the center inspector."""
         self._syncing = True
@@ -908,6 +1132,7 @@ class ContextualInspectorPanel(QFrame):
             self.overlay_group.hide()
             self.video_group.hide()
             self.mask_group.hide()
+            self.ots_rig_group.hide()
             self.effect_group.show()
 
             p = dict(params or {})
@@ -936,6 +1161,7 @@ class ContextualInspectorPanel(QFrame):
             self._kind = kind
             self._segment_id = sid
             self.effect_group.hide()
+            self.ots_rig_group.hide()
             self.apply_fx_btn.hide()
             if not sid:
                 self.header_lbl.setText("Inspector — No item selected")

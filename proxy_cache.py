@@ -299,8 +299,10 @@ def build_timeline_audio_mix(
                 d0 = max(0, int(round(tl0 * sr)))
                 copy_n = min(chunk.size, n_tot - d0)
                 if copy_n > 0:
-                    vol = float(seg.get("volume", 1.0) or 1.0)
-                    out[d0 : d0 + copy_n] += chunk[:copy_n] * vol
+                    vol_raw = seg.get("volume")
+                    vol = 1.0 if vol_raw is None else float(vol_raw)
+                    if vol > 0.0:
+                        out[d0 : d0 + copy_n] += chunk[:copy_n] * vol
 
     if sfx_cues:
         eff_sfx_dir = Path(sfx_dir or ops.SFX_KIT_DIR)
