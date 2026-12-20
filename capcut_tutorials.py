@@ -368,9 +368,17 @@ def preview_automation_recipe(
     speed_steps = [step for step in visual_recipe if str(step.get("action", "")).lower() == "set_speed"]
     effect_steps = [step for step in visual_recipe if str(step.get("action", "")).lower() == "add_effect"]
     visual_steps = [step for step in visual_recipe if str(step.get("action", "")).lower() in ("add_filter", "add_mask")]
-    if speed_steps:
-        if len(speed_steps) != 1 or len(visual_recipe) != 1:
-            raise ValueError("Speed previews currently require a single constant-speed step.")
+    tier02_actions = {
+        "add_text", "add_shape", "add_image_layer", "add_image_overlay", "add_overlay_image",
+        "set_blend_mode", "set_chroma_key", "duplicate_layer", "create_compound",
+        "behind_subject_cutout", "set_clip_behind_subject", "set_keyframe",
+        "set_mask_keyframe", "set_speed_curve", "freeze_frame", "reverse_clip",
+        "add_audio_track", "add_hsl", "add_hsl_adjustment", "track_object",
+    }
+    supported_preview_actions = tier02_actions | {"add_filter", "add_mask", "add_effect", "set_speed", "zoom"}
+    has_tier02 = any(str(s.get("action", "")).lower() in tier02_actions for s in visual_recipe)
+
+    if len(visual_recipe) == 1 and speed_steps:
         step = speed_steps[0]
         speed = float(step.get("speed", 1.0))
         if not 0.25 <= speed <= 4.0:
@@ -400,9 +408,7 @@ def preview_automation_recipe(
             str(step.get("execution_note") or ""),
         ]
         return video, audio, "; ".join(note for note in notes if note) + "; confirm timing in CapCut."
-    if effect_steps:
-        if len(effect_steps) != 1 or len(visual_recipe) != 1:
-            raise ValueError("Effect previews currently need one effect step on its own.")
+    if len(visual_recipe) == 1 and effect_steps:
         step = effect_steps[0]
         eff_name = str(step.get("effect_key") or step.get("effect") or step.get("name") or "")
         if not eff_name:
@@ -422,9 +428,7 @@ def preview_automation_recipe(
         )
         return video, audio, "; ".join(notes) + "; confirm in CapCut."
 
-    if zoom_steps and (len(zoom_steps) != 1 or len(visual_recipe) != 1):
-        raise ValueError("Zoom previews currently require a single zoom step.")
-    if zoom_steps:
+    if len(visual_recipe) == 1 and zoom_steps:
         step = zoom_steps[0]
         moments = [
             ZoomMoment(
@@ -459,15 +463,7 @@ def preview_automation_recipe(
         )
         return video, audio, "Coffee source-footage motion proxy, not a full timeline render; confirm framing in CapCut."
 
-    tier02_actions = {
-        "add_text", "add_shape", "add_image_layer", "add_image_overlay", "add_overlay_image",
-        "set_blend_mode", "set_chroma_key", "duplicate_layer", "create_compound",
-        "behind_subject_cutout", "set_clip_behind_subject", "set_keyframe",
-        "set_mask_keyframe", "set_speed_curve", "freeze_frame", "reverse_clip",
-        "add_audio_track", "add_hsl", "add_hsl_adjustment", "track_object",
-    }
-    supported_preview_actions = tier02_actions | {"add_filter", "add_mask", "add_effect", "set_speed", "zoom"}
-    if any(str(s.get("action", "")).lower() in tier02_actions for s in visual_recipe):
+    if has_tier02 or len(visual_recipe) > 1:
         unknown_acts = sorted({
             str(s.get("action") or "(missing action)")
             for s in visual_recipe

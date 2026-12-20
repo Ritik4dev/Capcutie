@@ -389,6 +389,7 @@ class ContextualInspectorPanel(QFrame):
         self._color_hex: str = "#FFFFFF"
         self._bg_hex: str = ""
         self._border_hex: str = "#0F0F0F"
+        self._glow_hex: str = ""
         self._fx_stack_items: list[dict[str, Any]] = []
 
         root = QVBoxLayout(self)
@@ -486,6 +487,31 @@ class ContextualInspectorPanel(QFrame):
         c_row.addWidget(self.bg_clear_btn)
         c_row.addWidget(self.stk_btn)
         t_lay.addLayout(c_row, 3, 1, 1, 2)
+
+        t_lay.addWidget(QLabel("Stroke & Glow:"), 4, 0)
+        sg_row = QHBoxLayout()
+        self.border_width_spin = ScrubSpinBox()
+        self.border_width_spin.setRange(0.0, 0.50)
+        self.border_width_spin.setSingleStep(0.02)
+        self.border_width_spin.setValue(0.08)
+        self.border_width_spin.setToolTip("Text outline stroke width (0 = no stroke)")
+        self.border_width_spin.valueChanged.connect(lambda v: self._emit_prop({"border_width": float(v)}, commit=False))
+        sg_row.addWidget(self.border_width_spin, 1)
+        self.glow_btn = QPushButton("Glow")
+        self.glow_btn.setToolTip("Pick neon outer glow color")
+        self.glow_btn.clicked.connect(lambda: self._pick_color("glow_hex"))
+        self.glow_clear_btn = QPushButton("✕")
+        self.glow_clear_btn.setFixedWidth(26)
+        self.glow_clear_btn.setToolTip("Disable outer glow")
+        self.glow_clear_btn.clicked.connect(lambda: self._clear_color("glow_hex"))
+        self.kf_text_btn = QPushButton("◆")
+        self.kf_text_btn.setFixedSize(22, 20)
+        self.kf_text_btn.setToolTip("Keyframe text Position at playhead")
+        self.kf_text_btn.clicked.connect(lambda: self.keyframeToggleRequested.emit("Position", float(self.x_spin.value())))
+        sg_row.addWidget(self.glow_btn)
+        sg_row.addWidget(self.glow_clear_btn)
+        sg_row.addWidget(self.kf_text_btn)
+        t_lay.addLayout(sg_row, 4, 1, 1, 2)
         blay.addWidget(self.text_group)
         self.text_group.hide()
 
@@ -611,23 +637,49 @@ class ContextualInspectorPanel(QFrame):
             v_lay.addWidget(QLabel(lbl_t), row_i, 0)
             v_lay.addWidget(sl, row_i, 1)
             v_lay.setRowMinimumHeight(row_i, 24)
+        blay.addWidget(self.video_group)
+        self.video_group.hide()
 
-        v_lay.addWidget(QLabel("Live Mask:"), 7, 0)
+        # 4A-2. Deep Masking Card (Video & Overlay)
+        self.mask_group = QFrame()
+        self.mask_group.setObjectName("Card")
+        m_lay = QGridLayout(self.mask_group)
+        m_lay.setContentsMargins(8, 8, 8, 8)
+        m_lay.setHorizontalSpacing(8)
+        m_lay.setVerticalSpacing(6)
+        m_lay.addWidget(QLabel("Mask Shape:"), 0, 0)
         self.mask_combo = QComboBox()
         self.mask_combo.addItems(["none", "linear", "mirror", "circle", "rectangle", "split", "heart", "star"])
         self.mask_combo.currentTextChanged.connect(lambda m: self._emit_global("mask", {"shape_name": m}))
-        v_lay.addWidget(self.mask_combo, 7, 1)
+        m_lay.addWidget(self.mask_combo, 0, 1, 1, 3)
+
         self.mask_feather_slider = self._make_slider(0, 50, 5, lambda v: self._emit_global("mask", {"feather": v / 100.0}))
-        v_lay.addWidget(QLabel("Feather:"), 8, 0)
-        v_lay.addWidget(self.mask_feather_slider, 8, 1)
+        m_lay.addWidget(QLabel("Feather:"), 1, 0)
+        m_lay.addWidget(self.mask_feather_slider, 1, 1, 1, 3)
+
+        self.mask_round_slider = self._make_slider(0, 50, 6, lambda v: self._emit_global("mask", {"round_corner": v / 100.0}))
+        m_lay.addWidget(QLabel("Roundness:"), 2, 0)
+        m_lay.addWidget(self.mask_round_slider, 2, 1, 1, 3)
+
+        self.mask_cx_spin = ScrubSpinBox(); self.mask_cx_spin.setRange(-1.0, 1.0); self.mask_cx_spin.setSingleStep(0.05)
+        self.mask_cx_spin.valueChanged.connect(lambda v: self._emit_global("mask", {"center_x": float(v)}))
+        self.mask_cy_spin = ScrubSpinBox(); self.mask_cy_spin.setRange(-1.0, 1.0); self.mask_cy_spin.setSingleStep(0.05)
+        self.mask_cy_spin.valueChanged.connect(lambda v: self._emit_global("mask", {"center_y": float(v)}))
+        m_lay.addWidget(QLabel("Center X:"), 3, 0); m_lay.addWidget(self.mask_cx_spin, 3, 1)
+        m_lay.addWidget(QLabel("Y:"), 3, 2); m_lay.addWidget(self.mask_cy_spin, 3, 3)
+
+        m_bot = QHBoxLayout()
         self.mask_invert_chk = QCheckBox("Invert Mask")
         self.mask_invert_chk.toggled.connect(lambda c: self._emit_global("mask", {"invert": bool(c)}))
-        v_lay.addWidget(self.mask_invert_chk, 9, 0, 1, 2)
-        v_lay.setRowMinimumHeight(7, 26)
-        v_lay.setRowMinimumHeight(8, 24)
-        v_lay.setRowMinimumHeight(9, 22)
-        blay.addWidget(self.video_group)
-        self.video_group.hide()
+        m_bot.addWidget(self.mask_invert_chk, 1)
+        self.kf_mask_btn = QPushButton("◆ Mask KF")
+        self.kf_mask_btn.setFixedHeight(20)
+        self.kf_mask_btn.setToolTip("Set Mask Feather keyframe at playhead")
+        self.kf_mask_btn.clicked.connect(lambda: self.keyframeToggleRequested.emit("MaskFeather", self.mask_feather_slider.value() / 100.0))
+        m_bot.addWidget(self.kf_mask_btn)
+        m_lay.addLayout(m_bot, 4, 0, 1, 4)
+        blay.addWidget(self.mask_group)
+        self.mask_group.hide()
 
         # 4B. Audio Clip Inspector (#40)
         self.audio_group = QFrame()
@@ -855,6 +907,7 @@ class ContextualInspectorPanel(QFrame):
             self.tf_group.hide()
             self.overlay_group.hide()
             self.video_group.hide()
+            self.mask_group.hide()
             self.effect_group.show()
 
             p = dict(params or {})
@@ -891,6 +944,7 @@ class ContextualInspectorPanel(QFrame):
                 self.tf_group.hide()
                 self.overlay_group.hide()
                 self.video_group.hide()
+                self.mask_group.hide()
                 self.audio_group.hide()
                 self.anim_group.hide()
                 self.track_group.hide()
@@ -934,8 +988,10 @@ class ContextualInspectorPanel(QFrame):
                 self.text_group.show()
                 self.overlay_group.hide()
                 self.video_group.hide()
+                self.mask_group.hide()
                 self.txt_edit.setText(str(details.get("text") or ""))
                 self.font_size_spin.setValue(float(details.get("font_size", 8.5)))
+                self.border_width_spin.setValue(float(details.get("border_width", 0.08)))
                 fp = str(details.get("font_path") or "")
                 idx = self.font_combo.findData(fp)
                 if idx < 0 and fp:
@@ -945,21 +1001,25 @@ class ContextualInspectorPanel(QFrame):
                 self._color_hex = str(details.get("color_hex") or "#FFFFFF")
                 self._bg_hex = str(details.get("bg_hex") or "")
                 self._border_hex = str(details.get("border_hex") or "#0F0F0F")
+                self._glow_hex = str(details.get("glow_hex") or "")
                 self._refresh_color_buttons()
             elif kind == "audio":
                 self.text_group.hide()
                 self.overlay_group.hide()
                 self.video_group.hide()
+                self.mask_group.hide()
             elif kind == "overlay":
                 self.text_group.hide()
                 self.overlay_group.show()
                 self.video_group.hide()
+                self.mask_group.show()
                 bm = str(details.get("blend_mode") or "normal")
                 self.blend_combo.setCurrentText(bm)
             else:
                 self.text_group.hide()
                 self.overlay_group.hide()
                 self.video_group.show()
+                self.mask_group.show()
         finally:
             self._syncing = False
 
@@ -1033,7 +1093,12 @@ class ContextualInspectorPanel(QFrame):
         self.font_combo.setCurrentIndex(idx)
 
     def _pick_color(self, field: str) -> None:
-        cur = {"color_hex": self._color_hex, "bg_hex": self._bg_hex or "#141824", "border_hex": self._border_hex}.get(field, "#FFFFFF")
+        cur = {
+            "color_hex": self._color_hex,
+            "bg_hex": self._bg_hex or "#141824",
+            "border_hex": self._border_hex,
+            "glow_hex": self._glow_hex or "#38BDF8",
+        }.get(field, "#FFFFFF")
         chosen = QColorDialog.getColor(QColor(cur), self, "Pick Color")
         if not chosen.isValid():
             return
@@ -1042,6 +1107,8 @@ class ContextualInspectorPanel(QFrame):
             self._color_hex = hx
         elif field == "bg_hex":
             self._bg_hex = hx
+        elif field == "glow_hex":
+            self._glow_hex = hx
         else:
             self._border_hex = hx
         self._refresh_color_buttons()
@@ -1050,6 +1117,8 @@ class ContextualInspectorPanel(QFrame):
     def _clear_color(self, field: str) -> None:
         if field == "bg_hex":
             self._bg_hex = ""
+        elif field == "glow_hex":
+            self._glow_hex = ""
         self._refresh_color_buttons()
         self._emit_prop({field: ""}, commit=True)
 
@@ -1057,6 +1126,8 @@ class ContextualInspectorPanel(QFrame):
         self.col_btn.setStyleSheet(f"border-left: 6px solid {self._color_hex or '#FFFFFF'};")
         self.bg_btn.setStyleSheet(f"border-left: 6px solid {self._bg_hex or '#334155'};")
         self.stk_btn.setStyleSheet(f"border-left: 6px solid {self._border_hex or '#0F0F0F'};")
+        if hasattr(self, "glow_btn"):
+            self.glow_btn.setStyleSheet(f"border-left: 6px solid {self._glow_hex or '#334155'};")
 
     def _reset_transform(self) -> None:
         if not self._segment_id:
@@ -1094,6 +1165,8 @@ class ContextualInspectorPanel(QFrame):
                 "color_hex": self._color_hex,
                 "bg_hex": self._bg_hex,
                 "border_hex": self._border_hex,
+                "border_width": float(self.border_width_spin.value()) if hasattr(self, "border_width_spin") else 0.08,
+                "glow_hex": self._glow_hex,
             })
         elif self._kind == "overlay":
             patch["blend_mode"] = self.blend_combo.currentText()

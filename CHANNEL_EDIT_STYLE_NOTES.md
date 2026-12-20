@@ -9,6 +9,8 @@ Zoom + editing tips from **@sharad_chauhann**: see `CHANNEL_SHARAD_CHAUHAN_NOTES
 
 CapCut effect/transition + sound combos from **@cutswithmilo**: see `CHANNEL_CUTSWITHMILO_NOTES.md` and `CUTSWITHMILO_TUTORIALS.md` (8 new `milo-*` presets).
 
+Viral Hindi reels CapCut tutorials from **@ShaileshTutorials**: see `CHANNEL_SHAILESH_NOTES.md` and `SHAILESH_CAPCUT_TUTORIALS.md` (machine plans in `shailesh_tutorials.json`).
+
 ---
 
 ## 1. What works now

@@ -197,8 +197,11 @@ class ProTextDialog(QDialog):
         if not self.draft_dir:
             self.status_lbl.setText("Load an active draft first.")
             return
-        res = ptxt.add_tts_voice_and_caption_to_draft(self.draft_dir, self.tts_edit.text(), 0.0, rate=int(self.tts_rate.value()))
-        self.status_lbl.setText(f"✓ Added TTS WAV ({res['duration_sec']}s) + synced caption.")
+        try:
+            res = ptxt.add_tts_voice_and_caption_to_draft(self.draft_dir, self.tts_edit.text(), 0.0, rate=int(self.tts_rate.value()))
+            self.status_lbl.setText(f"✓ Added TTS WAV ({res['duration_sec']}s) + synced caption.")
+        except Exception as exc:
+            self.status_lbl.setText(f"Error: {exc}")
 
     def _scan_fillers(self) -> None:
         if not self.draft_dir:
@@ -295,44 +298,59 @@ class ProAudioMixerDialog(QDialog):
 
     def _extract_audio(self) -> None:
         if not self.draft_dir:
+            self.status_lbl.setText("Load an active draft first.")
             return
-        res = paud.extract_audio_to_separate_track(self.draft_dir)
-        badge = paud.check_audio_copyright_status(Path(res["wav_path"]))
-        self.status_lbl.setText(f"✓ Extracted audio ({res['duration_sec']}s) • Rights: {badge['status']}")
+        try:
+            res = paud.extract_audio_to_separate_track(self.draft_dir)
+            badge = paud.check_audio_copyright_status(Path(res["wav_path"]))
+            self.status_lbl.setText(f"✓ Extracted audio ({res['duration_sec']}s) • Rights: {badge['status']}")
+        except Exception as exc:
+            self.status_lbl.setText(f"Error: {exc}")
 
     def _process_extracted(self, mode: str) -> None:
         if not self.draft_dir:
+            self.status_lbl.setText("Load an active draft first.")
             return
-        ext = paud.extract_audio_to_separate_track(self.draft_dir)
-        src = Path(ext["wav_path"])
-        out = src.with_name(f"{src.stem}_{mode}.wav")
-        if mode == "isolate":
-            paud.isolate_vocals_wav(src, out, mode="keep_vocal")
-        paud.normalize_loudness_wav(out, out, target_lufs=float(self.lufs_combo.currentData() or -14.0))
-        paud.append_audio_file_to_draft(self.draft_dir, out, 0.0, track_name="studio_vocal_isolated")
-        self.status_lbl.setText(f"✓ Isolated & LUFS-normalized vocals appended ({out.name}).")
+        try:
+            ext = paud.extract_audio_to_separate_track(self.draft_dir)
+            src = Path(ext["wav_path"])
+            out = src.with_name(f"{src.stem}_{mode}.wav")
+            if mode == "isolate":
+                paud.isolate_vocals_wav(src, out, mode="keep_vocal")
+            paud.normalize_loudness_wav(out, out, target_lufs=float(self.lufs_combo.currentData() or -14.0))
+            paud.append_audio_file_to_draft(self.draft_dir, out, 0.0, track_name="studio_vocal_isolated")
+            self.status_lbl.setText(f"✓ Isolated & LUFS-normalized vocals appended ({out.name}).")
+        except Exception as exc:
+            self.status_lbl.setText(f"Error: {exc}")
 
     def _detect_beats(self) -> None:
         if not self.draft_dir:
             return
-        mp = ops.get_primary_video_info(self.draft_dir).get("media_path")
-        if not mp or not Path(mp).exists():
-            return
-        beats = paud.detect_audio_beats(Path(mp))
-        self.status_lbl.setText(f"✓ Detected {len(beats)} beat transients (first 3: {[b['time_sec'] for b in beats[:3]]}).")
+        try:
+            mp = ops.get_primary_video_info(self.draft_dir).get("media_path")
+            if not mp or not Path(mp).exists():
+                self.status_lbl.setText("No source video audio found in this project.")
+                return
+            beats = paud.detect_audio_beats(Path(mp))
+            self.status_lbl.setText(f"✓ Detected {len(beats)} beat transients (first 3: {[b['time_sec'] for b in beats[:3]]}).")
+        except Exception as exc:
+            self.status_lbl.setText(f"Error: {exc}")
 
     def _apply_mix(self) -> None:
         if not self.draft_dir:
             return
-        paud.apply_audio_bus_submix(
-            self.draft_dir,
-            voice_db=float(self.voice_db.value()),
-            music_db=float(self.music_db.value()),
-            sfx_db=float(self.sfx_db.value()),
-        )
-        if self.seg_id:
-            paud.set_clip_speed_pitch_lock(self.draft_dir, self.seg_id, speed=float(self.speed_spin.value()), preserve_pitch=self.pitch_lock_chk.isChecked())
-        self.status_lbl.setText("✓ Applied multi-bus audio gains & clip pitch lock.")
+        try:
+            paud.apply_audio_bus_submix(
+                self.draft_dir,
+                voice_db=float(self.voice_db.value()),
+                music_db=float(self.music_db.value()),
+                sfx_db=float(self.sfx_db.value()),
+            )
+            if self.seg_id:
+                paud.set_clip_speed_pitch_lock(self.draft_dir, self.seg_id, speed=float(self.speed_spin.value()), preserve_pitch=self.pitch_lock_chk.isChecked())
+            self.status_lbl.setText("✓ Applied multi-bus audio gains & clip pitch lock.")
+        except Exception as exc:
+            self.status_lbl.setText(f"Error: {exc}")
 
 
 class ProColorGradeDialog(QDialog):
@@ -488,24 +506,34 @@ class ProVisionCutoutDialog(QDialog):
     def _run_freeze(self) -> None:
         if not self.draft_dir:
             return
-        res = pvis.apply_auto_freeze_snapshot_fx(self.draft_dir, float(self.freeze_sec.value()), headline=self.freeze_lbl.text().strip() or "FREEZE")
-        self.status_lbl.setText(f"✓ Created Auto-Freeze Snapshot ({Path(res['snapshot_png']).name}).")
+        try:
+            res = pvis.apply_auto_freeze_snapshot_fx(self.draft_dir, float(self.freeze_sec.value()), headline=self.freeze_lbl.text().strip() or "FREEZE")
+            self.status_lbl.setText(f"✓ Created Auto-Freeze Snapshot ({Path(res['snapshot_png']).name}).")
+        except Exception as exc:
+            self.status_lbl.setText(f"Error: {exc}")
 
     def _run_stabilize(self) -> None:
         if not self.draft_dir:
             return
-        mp = ops.get_primary_video_info(self.draft_dir).get("media_path")
-        if not mp or not Path(mp).exists():
-            return
-        out = ops._backup_dir(self.draft_dir) / "stabilized" / f"{Path(mp).stem}_stab.mp4"
-        pvis.stabilize_video_smooth(Path(mp), out, mode=self.stab_mode.currentText())
-        self.status_lbl.setText(f"✓ Stabilized clip exported ({out.name}).")
+        try:
+            mp = ops.get_primary_video_info(self.draft_dir).get("media_path")
+            if not mp or not Path(mp).exists():
+                self.status_lbl.setText("No source video found in this project.")
+                return
+            out = ops._backup_dir(self.draft_dir) / "stabilized" / f"{Path(mp).stem}_stab.mp4"
+            pvis.stabilize_video_smooth(Path(mp), out, mode=self.stab_mode.currentText())
+            self.status_lbl.setText(f"✓ Stabilized clip exported ({out.name}).")
+        except Exception as exc:
+            self.status_lbl.setText(f"Error: {exc}")
 
     def _run_rev_flow(self) -> None:
         if not self.draft_dir:
             return
-        res = ptl.apply_reverse_plus_optical_flow(self.draft_dir, slow_factor=int(self.flow_factor.currentData() or 2))
-        self.status_lbl.setText(f"✓ Generated optical-flow clip & reversed primary track ({Path(res['flow_clip']).name}).")
+        try:
+            res = ptl.apply_reverse_plus_optical_flow(self.draft_dir, slow_factor=int(self.flow_factor.currentData() or 2))
+            self.status_lbl.setText(f"✓ Generated optical-flow clip & reversed primary track ({Path(res['flow_clip']).name}).")
+        except Exception as exc:
+            self.status_lbl.setText(f"Error: {exc}")
 
 
 class ProWorkflowExportDialog(QDialog):
@@ -558,8 +586,11 @@ class ProWorkflowExportDialog(QDialog):
     def _precache(self) -> None:
         if not self.draft_dir:
             return
-        res = pout.precache_selection_range(self.draft_dir, 0.0, 10.0)
-        self.status_lbl.setText(f"✓ Pre-cached proxy: {Path(res['proxy_path']).name}")
+        try:
+            res = pout.precache_selection_range(self.draft_dir, 0.0, 10.0)
+            self.status_lbl.setText(f"✓ Pre-cached proxy: {Path(res['proxy_path']).name}")
+        except Exception as exc:
+            self.status_lbl.setText(f"Error: {exc}")
 
     def _add_watermark(self) -> None:
         if not self.draft_dir:
@@ -572,12 +603,16 @@ class ProWorkflowExportDialog(QDialog):
     def _make_cover(self) -> None:
         if not self.draft_dir:
             return
-        mp = ops.get_primary_video_info(self.draft_dir).get("media_path")
-        if not mp or not Path(mp).exists():
-            return
-        out_jpg = ops.ROOT / "output" / self.draft_dir.name / "cover.jpg"
-        pout.generate_short_cover_jpg(Path(mp), 0.5, self.draft_dir.name.upper(), out_jpg)
-        self.status_lbl.setText(f"✓ Saved Short Cover -> {out_jpg}")
+        try:
+            mp = ops.get_primary_video_info(self.draft_dir).get("media_path")
+            if not mp or not Path(mp).exists():
+                self.status_lbl.setText("No source video found in this project.")
+                return
+            out_jpg = ops.ROOT / "output" / self.draft_dir.name / "cover.jpg"
+            pout.generate_short_cover_jpg(Path(mp), 0.5, self.draft_dir.name.upper(), out_jpg)
+            self.status_lbl.setText(f"✓ Saved Short Cover -> {out_jpg}")
+        except Exception as exc:
+            self.status_lbl.setText(f"Error: {exc}")
 
     def _run_batch(self) -> None:
         if not self.draft_dir:

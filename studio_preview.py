@@ -206,6 +206,31 @@ def _preview_cache_dir(draft_dir: Path) -> Path:
     return d
 
 
+def _unique_preview_path(cdir: Path, stem: str, suffix: str = ".mp4", *, keep_recent: int = 2) -> Path:
+    """Return a non-colliding preview output path and best-effort prune older previews."""
+    safe_stem = Path(stem).name or "preview"
+    try:
+        old = sorted(
+            (p for p in cdir.glob(f"{safe_stem}_*{suffix}") if p.is_file()),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True,
+        )
+        for stale in old[max(0, int(keep_recent)):]:
+            try:
+                stale.unlink()
+            except OSError:
+                pass
+        legacy = cdir / f"{safe_stem}{suffix}"
+        if legacy.exists():
+            try:
+                legacy.unlink()
+            except OSError:
+                pass
+    except OSError:
+        pass
+    return cdir / f"{safe_stem}_{uuid.uuid4().hex[:8]}{suffix}"
+
+
 def _write_wav_stereo_or_mono(wav_path: Path, samples: np.ndarray, sr: int = 22050) -> Path:
     pcm16 = np.clip(samples * 32767.0, -32768.0, 32767.0).astype(np.int16)
     with wave.open(str(wav_path), "wb") as wf:
@@ -282,11 +307,40 @@ def prepare_live_scene_bundle(
         gop=8,
         progress_cb=progress_cb,
     )
+    data = ops._load_draft_json(draft_dir)
+    audio_mats = {
+        str(m["id"]): m
+        for m in (data.get("materials") or {}).get("audios") or []
+        if isinstance(m, dict) and m.get("id")
+    }
+    audio_clips: list[dict[str, Any]] = []
+    for trk in data.get("tracks") or []:
+        if trk.get("type") != "audio":
+            continue
+        for seg in trk.get("segments") or []:
+            am = audio_mats.get(str(seg.get("material_id") or ""))
+            if not am or not am.get("path"):
+                continue
+            tr = seg.get("target_timerange") or {}
+            sr_tr = seg.get("source_timerange") or tr
+            tdur_s = int(tr.get("duration", 0)) / 1_000_000.0
+            if tdur_s <= 0.02:
+                continue
+            audio_clips.append({
+                "path": str(am["path"]),
+                "tl_start_sec": int(tr.get("start", 0)) / 1_000_000.0,
+                "tl_dur_sec": tdur_s,
+                "src_start_sec": int(sr_tr.get("start", 0)) / 1_000_000.0,
+                "src_dur_sec": max(0.02, int(sr_tr.get("duration", 0)) / 1_000_000.0),
+                "volume": float(seg.get("volume", 0.85) or 0.85),
+            })
+
     pcm = pcache.build_timeline_audio_mix(
         Path(media_p),
         scene.primary_segments,
         cdir,
         total_dur_sec=max(0.5, scene.duration_sec),
+        audio_clips=audio_clips or None,
         sr=sr,
     )
     return {
@@ -323,8 +377,8 @@ def extract_timeline_slice(
 
     cdir = _preview_cache_dir(draft_dir)
     safe_cache_name = Path(cache_name).name or "proxy_slice"
-    out_mp4 = cdir / f"{safe_cache_name}.mp4"
-    out_wav = cdir / f"{safe_cache_name}.wav"
+    out_mp4 = _unique_preview_path(cdir, safe_cache_name, ".mp4")
+    out_wav = _unique_preview_path(cdir, safe_cache_name, ".wav")
 
     segs = info.get("segments") or []
     pdir = pcache.draft_proxy_dir(draft_dir)
@@ -409,7 +463,8 @@ def render_auto_editor_preview(
     bars = [(round(i * 0.1, 2), float(min(1.0, rms[i] / max(0.02, float(np.max(rms))))), speech_flags[i]) for i in range(nb)]
 
     # Apply smooth micro-fades on cut transitions for non-clicking audio preview
-    out_wav = _preview_cache_dir(draft_dir) / "preview_auto_editor.wav"
+    pdir_ae = _preview_cache_dir(draft_dir)
+    out_wav = _unique_preview_path(pdir_ae, "preview_auto_editor", ".wav")
     ae_pcm = raw.copy()
     fade_n = max(1, int(sr * max(0, int(micro_fade_ms)) / 1000.0))
     for i, kept in enumerate(speech_flags):
@@ -425,7 +480,7 @@ def render_auto_editor_preview(
             ae_pcm[e_i - fn : e_i] *= np.linspace(1.0, 0.08, fn, dtype=np.float32)
     _write_wav_stereo_or_mono(out_wav, ae_pcm, sr=sr)
 
-    out_mp4 = _preview_cache_dir(draft_dir) / "preview_auto_editor.mp4"
+    out_mp4 = _unique_preview_path(pdir_ae, "preview_auto_editor", ".mp4")
     cap = cv2.VideoCapture(str(src_mp4))
     fps = cap.get(cv2.CAP_PROP_FPS) or 20.0
     pw = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 270)
@@ -472,7 +527,7 @@ def render_reframe_preview(
 ) -> tuple[Path, Path]:
     """Render live Reframe preview showing subject lock & target crop frame over 5s/10s/15s."""
     src_mp4, src_wav, eff_dur = extract_timeline_slice(draft_dir, start_sec, duration_sec)
-    out_mp4 = _preview_cache_dir(draft_dir) / "preview_reframe.mp4"
+    out_mp4 = _unique_preview_path(_preview_cache_dir(draft_dir), "preview_reframe", ".mp4")
 
     cap = cv2.VideoCapture(str(src_mp4))
     fps = cap.get(cv2.CAP_PROP_FPS) or 20.0
@@ -565,7 +620,7 @@ def render_zoom_preview(
 ) -> tuple[Path, Path]:
     """Render live 5s/10s/15s Naifu Zoom preview obeying speed curves, pan sweeps, and focus crosshair."""
     src_mp4, src_wav, eff_dur = extract_timeline_slice(draft_dir, start_sec, duration_sec)
-    out_mp4 = _preview_cache_dir(draft_dir) / "preview_zoom.mp4"
+    out_mp4 = _unique_preview_path(_preview_cache_dir(draft_dir), "preview_zoom", ".mp4")
 
     target_scale = max(1.02, float(zoom_amount) / 100.0)
     ramp = max(0.08, float(ramp_sec))
@@ -677,11 +732,9 @@ def render_claude_fx_preview(
         rel_plan.append(cpy)
 
     cdir = _preview_cache_dir(draft_dir)
-    plan_file = cdir / "_fx_video_preview_plan.json"
-    out_mp4 = cdir / "preview_claude_fx.mp4"
+    plan_file = _unique_preview_path(cdir, "_fx_video_preview_plan", ".json")
+    out_mp4 = _unique_preview_path(cdir, "preview_claude_fx", ".mp4")
     plan_file.write_text(json.dumps({"effects": rel_plan}, indent=2), encoding="utf-8")
-    if out_mp4.exists():
-        out_mp4.unlink()
 
     cmd = [
         str(ops.VENV_PY),
@@ -690,7 +743,15 @@ def render_claude_fx_preview(
         "--width", str(int(output_width)),
         "--preset", "ultrafast",
     ]
-    if any(str(item.get("text") or "").strip() for item in rel_plan):
+    baked_text_fx = {
+        "backdrop-word", "fire-word", "knockout-text", "word-flash",
+        "word-spotlight", "caption-blast", "echo-title", "hero-banner",
+        "caption-bar", "gradient-title", "kinetic-title", "lower-third",
+        "highlight-bar", "call-out-text",
+    }
+    if any(str(item.get("text") or "").strip() for item in rel_plan) and not any(
+        str(item.get("fx") or "").lower() in baked_text_fx for item in rel_plan
+    ):
         cmd.append("--no-text")
     cmd.extend([str(src_mp4), str(out_mp4)])
     proc = subprocess.run(
@@ -759,8 +820,8 @@ def render_sfx_preview(
             hits_in_win.append((t_m - start_sec, str(cue["sound_id"])))
 
     cdir = _preview_cache_dir(draft_dir)
-    mixed_wav = cdir / "preview_sfx_mix.wav"
-    out_mp4 = cdir / "preview_sfx.mp4"
+    mixed_wav = _unique_preview_path(cdir, "preview_sfx_mix", ".wav")
+    out_mp4 = _unique_preview_path(cdir, "preview_sfx", ".mp4")
     _write_wav_stereo_or_mono(mixed_wav, base_pcm, sr=sr)
 
     cap = cv2.VideoCapture(str(src_mp4))
@@ -848,7 +909,7 @@ def render_captions_preview(
     fps = cap.get(cv2.CAP_PROP_FPS) or 20.0
     pw = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH) or 270)
     ph = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 480)
-    out_mp4 = _preview_cache_dir(draft_dir) / "preview_captions.mp4"
+    out_mp4 = _unique_preview_path(_preview_cache_dir(draft_dir), "preview_captions", ".mp4")
     writer = cv2.VideoWriter(str(out_mp4), cv2.VideoWriter_fourcc(*"mp4v"), fps, (pw, ph))
 
     px_base = max(14, min(42, int(round(size * (ph / 210.0)))))
@@ -1041,7 +1102,7 @@ def render_asset_placements_preview(
     """Composite planned images/overlays & audio assets onto a 5s/10s/15s proxy slice for visual preview."""
     src_mp4, src_wav, eff_dur = extract_timeline_slice(draft_dir, start_sec, duration_sec)
     cdir = _preview_cache_dir(draft_dir)
-    out_mp4 = cdir / "preview_assets.mp4"
+    out_mp4 = _unique_preview_path(cdir, "preview_assets", ".mp4")
 
     # Pre-load image assets referenced in placements
     loaded_imgs: dict[str, Image.Image] = {}
@@ -1130,7 +1191,7 @@ def render_clone_preview(
         body_mode="behind_subject" if behind_subject else ("custom_point" if origin_point is not None else "standard_overlay"),
         origin_point=origin_point,
     )
-    clone_mp4 = _preview_cache_dir(draft_dir) / "preview_clone.mp4"
+    clone_mp4 = _unique_preview_path(_preview_cache_dir(draft_dir), "preview_clone", ".mp4")
     try:
         import shutil
         shutil.copy2(out_mp4, clone_mp4)
@@ -1203,7 +1264,7 @@ def render_automator_preview(
 ) -> tuple[Path, Path]:
     """Render 5s/10s/15s proxy preview simulating CapCut Filters, Masks, Speed ramps, and Behind-Subject layering."""
     src_mp4, src_wav, eff_dur = extract_timeline_slice(draft_dir, start_sec, duration_sec)
-    out_mp4 = _preview_cache_dir(draft_dir) / "preview_automator.mp4"
+    out_mp4 = _unique_preview_path(_preview_cache_dir(draft_dir), "preview_automator", ".mp4")
 
     cap = cv2.VideoCapture(str(src_mp4))
     fps = cap.get(cv2.CAP_PROP_FPS) or 20.0
@@ -1314,7 +1375,7 @@ def render_recipe_preview(
 
     src_mp4, src_wav, eff_dur = extract_timeline_slice(draft_dir, start_sec, duration_sec)
     cdir = _preview_cache_dir(draft_dir)
-    out_mp4 = cdir / "preview_recipe.mp4"
+    out_mp4 = _unique_preview_path(cdir, "preview_recipe", ".mp4")
 
     filter_name = None
     filter_int = 0.65
@@ -1322,6 +1383,8 @@ def render_recipe_preview(
     fx_name = None
     speed = 1.0
     behind_cutout = False
+    hsl_desat = False
+    zoom_windows: list[tuple[float, float, float]] = []
     text_items: list[dict[str, Any]] = []
     shape_items: list[dict[str, Any]] = []
     sfx_cues: list[dict[str, Any]] = []
@@ -1334,9 +1397,17 @@ def render_recipe_preview(
             filter_name = str(step.get("filter_name") or step.get("filter") or step.get("name") or "")
             filter_int = float(step.get("intensity", 0.65))
         elif act == "add_mask":
-            mask_name = str(step.get("mask_type_name") or step.get("mask_type") or step.get("mask") or "Linear")
+            if not step.get("layer_id"):
+                mask_name = str(step.get("mask_type_name") or step.get("mask_type") or step.get("mask") or "Linear")
         elif act == "add_effect":
             fx_name = str(step.get("effect_key") or step.get("effect") or step.get("name") or "")
+        elif act in ("add_hsl", "add_hsl_adjustment"):
+            if int(step.get("saturation", 0)) < -30:
+                hsl_desat = True
+        elif act == "zoom":
+            amt = float(step.get("amount_pct", 118.0)) / 100.0
+            for m in (step.get("moments") or [{"start": start_sec, "end": start_sec + eff_dur}]):
+                zoom_windows.append((float(m.get("start", start_sec)), float(m.get("end", start_sec + 1.0)), amt))
         elif act == "set_speed":
             speed = float(step.get("speed", 1.0))
         elif act in ("behind_subject_cutout", "set_clip_behind_subject"):
@@ -1400,20 +1471,31 @@ def render_recipe_preview(
                 "alpha": float(step.get("alpha", 1.0)),
                 "kfs": [],
             }
+            it["rotation"] = float(step.get("rotation", 0.0))
             shape_items.append(it)
             last_item = it
             if step.get("save_as"):
                 layers_by_id[str(step["save_as"])] = it
+        elif act == "set_chroma_key":
+            raw_ref = str(step.get("layer_id") or "")
+            tgt = last_item if raw_ref == "$prev" else layers_by_id.get(raw_ref.lstrip("$"))
+            if tgt is not None:
+                tgt["chroma_hex"] = str(step.get("color_hex") or "#00FF00")
         elif act == "set_keyframe":
             raw_ref = str(step.get("layer_id") or "")
-            tgt = last_item if raw_ref == "$prev" else (layers_by_id.get(raw_ref.lstrip("$")) if raw_ref.startswith("$") else None)
+            tgt = last_item if (not raw_ref or raw_ref == "$prev") else layers_by_id.get(raw_ref.lstrip("$"))
             if tgt is not None:
                 from capcut_automator import _normalize_property_type
                 prop = _normalize_property_type(step.get("property_type") or step.get("property") or "scale")
                 pts = [(int(p[0]), float(p[1])) for p in (step.get("points") or [])]
                 if prop == "UNIFORM_SCALE":
                     prop = "KFTypeScaleX"
-                tgt["kfs"].append({"property_type": prop, "keyframe_list": [{"time_offset": t, "values": [v], "curveType": "Line"} for t, v in pts]})
+                kf_obj = {"property_type": prop, "keyframe_list": [{"time_offset": t, "values": [v], "curveType": "Line"} for t, v in pts]}
+                if tgt.get("kind") == "compound":
+                    for mem in tgt.get("members") or []:
+                        mem["kfs"].append(kf_obj)
+                else:
+                    tgt["kfs"].append(kf_obj)
         elif act == "duplicate_layer" and last_item is not None:
             cp = dict(last_item)
             cp["kfs"] = list(last_item.get("kfs") or [])
@@ -1425,8 +1507,16 @@ def render_recipe_preview(
                 text_items.append(cp)
             else:
                 shape_items.append(cp)
-        elif act == "create_compound" and step.get("save_as"):
-            layers_by_id[str(step["save_as"])] = {"kind": "compound", "kfs": []}
+        elif act == "create_compound":
+            mems = []
+            for lid in (step.get("layer_ids") or []):
+                ref = layers_by_id.get(str(lid).lstrip("$"))
+                if ref is not None:
+                    mems.append(ref)
+            cmp_obj = {"kind": "compound", "members": mems, "kfs": []}
+            last_item = cmp_obj
+            if step.get("save_as"):
+                layers_by_id[str(step["save_as"])] = cmp_obj
 
     base_mp4, _base_wav = render_automator_preview(
         draft_dir,
@@ -1452,24 +1542,41 @@ def render_recipe_preview(
             if not ok or frm is None:
                 break
             t_abs = float(start_sec) + f_idx / max(fps, 1.0)
+            if hsl_desat:
+                gray = cv2.cvtColor(frm, cv2.COLOR_BGR2GRAY)
+                gray_bgr = cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
+                # Preserve strong red/warm channels while desaturating cooler channels for HSL isolation proxy
+                warm_mask = np.clip((frm[:, :, 2].astype(np.float32) - np.maximum(frm[:, :, 0], frm[:, :, 1]).astype(np.float32)) / 60.0, 0.0, 1.0)[..., None]
+                frm = (frm.astype(np.float32) * warm_mask + gray_bgr.astype(np.float32) * (1.0 - warm_mask)).astype(np.uint8)
+            for zs, ze, zamt in zoom_windows:
+                if zs <= t_abs <= ze and zamt > 1.01:
+                    cw_z = max(16, int(round(pw / zamt)))
+                    ch_z = max(16, int(round(ph / zamt)))
+                    x0_z, y0_z = (pw - cw_z) // 2, (ph - ch_z) // 2
+                    frm = cv2.resize(frm[y0_z : y0_z + ch_z, x0_z : x0_z + cw_z], (pw, ph), interpolation=cv2.INTER_LINEAR)
+                    break
             pil_base = Image.fromarray(cv2.cvtColor(frm, cv2.COLOR_BGR2RGB)).convert("RGBA")
             for it in shape_items:
                 if it["img"] is not None and it["start"] <= t_abs <= it["end"]:
                     kvals = evaluate_keyframe_list(it["kfs"], int(round((t_abs - it["start"]) * 1_000_000))) if it["kfs"] else {}
-                    sc = max(0.1, min(2.5, float(kvals.get("KFTypeScaleX", it["scale"]))))
+                    sx_i = max(0.05, min(3.5, float(kvals.get("KFTypeScaleX", it["scale"]))))
+                    sy_i = max(0.05, min(3.5, float(kvals.get("KFTypeScaleY", sx_i))))
                     px = float(kvals.get("KFTypePositionX", it["pos_x"]))
                     py = float(kvals.get("KFTypePositionY", it["pos_y"]))
+                    rot = float(kvals.get("KFTypeRotation", it.get("rotation", 0.0)))
                     alp = max(0.0, min(1.0, float(kvals.get("KFTypeAlpha", it["alpha"]))))
                     im_s: Image.Image = it["img"]
-                    tw = max(16, int(round(pw * sc)))
-                    th = max(16, int(round(im_s.height * (tw / max(1, im_s.width)))))
+                    tw = max(8, int(round(pw * sx_i)))
+                    th = max(8, int(round(im_s.height * (tw / max(1, im_s.width)) * (sy_i / max(0.05, sx_i)))))
                     im_rs = im_s.resize((tw, th), Image.Resampling.LANCZOS)
+                    if abs(rot) > 0.25:
+                        im_rs = im_rs.rotate(-rot, expand=True, resample=Image.Resampling.BICUBIC)
                     if alp < 0.99:
                         a_ch = im_rs.split()[3].point(lambda p: int(p * alp))
                         im_rs.putalpha(a_ch)
-                    x0 = int(round((0.5 + px * 0.45) * pw - tw * 0.5))
-                    y0 = int(round((0.5 - py * 0.45) * ph - th * 0.5))
-                    pil_base.alpha_composite(im_rs, dest=(max(-tw + 8, min(pw - 8, x0)), max(-th + 8, min(ph - 8, y0))))
+                    x0 = int(round((0.5 + px * 0.45) * pw - im_rs.width * 0.5))
+                    y0 = int(round((0.5 - py * 0.45) * ph - im_rs.height * 0.5))
+                    pil_base.alpha_composite(im_rs, dest=(max(-im_rs.width + 8, min(pw - 8, x0)), max(-im_rs.height + 8, min(ph - 8, y0))))
             draw = ImageDraw.Draw(pil_base)
             for it in text_items:
                 if it["start"] <= t_abs <= it["end"] and it["text"]:
@@ -1477,6 +1584,7 @@ def render_recipe_preview(
                     sc = max(0.3, min(3.5, float(kvals.get("KFTypeScaleX", it["scale"]))))
                     px = float(kvals.get("KFTypePositionX", it["pos_x"]))
                     py = float(kvals.get("KFTypePositionY", it["pos_y"]))
+                    t_alp = int(round(max(0.0, min(1.0, float(kvals.get("KFTypeAlpha", it.get("alpha", 1.0))))) * 255))
                     px_sz = max(12, int(round(ph * 0.055 * (it["size"] / 10.0) * sc)))
                     fp = ops._resolve_capcut_font_path(it.get("font_path") or "CapCutSansText-Bold.otf")
                     try:
@@ -1486,7 +1594,7 @@ def render_recipe_preview(
                     txt_w = draw.textlength(it["text"], font=fnt)
                     tx = (0.5 + px * 0.45) * pw - txt_w * 0.5
                     ty = (0.5 - py * 0.45) * ph - px_sz * 0.5
-                    draw.text((tx, ty), it["text"], font=fnt, fill=_hex_to_rgba(it["color"], 255), stroke_width=2, stroke_fill=(15, 15, 15, 255))
+                    draw.text((tx, ty), it["text"], font=fnt, fill=_hex_to_rgba(it["color"], t_alp), stroke_width=2, stroke_fill=(15, 15, 15, t_alp))
             writer.write(cv2.cvtColor(np.array(pil_base.convert("RGB")), cv2.COLOR_RGB2BGR))
             f_idx += 1
     finally:
@@ -1507,7 +1615,14 @@ def inspect_draft_window(
     """Decam D2 closed-loop spatial & structural inspector before committing to CapCut."""
     audit = ops.audit_draft_dependencies(draft_dir)
     data = ops._load_draft_json(draft_dir)
-    info = ops.get_primary_video_info(draft_dir)
+    try:
+        info = ops.get_primary_video_info(draft_dir)
+    except Exception:
+        info = {
+            "duration_sec": float(data.get("duration", 0)) / 1_000_000.0,
+            "media_path": None,
+            "segments": [],
+        }
     tl_dur = max(0.5, float(info.get("duration_sec") or 5.0))
     s0 = max(0.0, float(start_sec))
     e0 = min(tl_dur, float(end_sec if end_sec is not None else tl_dur))
@@ -1730,6 +1845,9 @@ def export_draft_to_mp4(
     elif width is not None:
         tw = int(width)
         th = max(2, int(round(tw * src_h / max(1, src_w))) & ~1)
+    elif height is not None:
+        th = int(height)
+        tw = max(2, int(round(th * src_w / max(1, src_h))) & ~1)
     else:
         tw, th = (src_w & ~1), (src_h & ~1)
     tw = max(2, tw - (tw % 2))
@@ -1794,35 +1912,78 @@ def export_draft_to_mp4(
                     rgb = np.clip(rgb.astype(np.float32) * col.contrast + col.brightness * 255.0, 0, 255).astype(np.uint8)
                 canvas_bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
 
-            if st.active_overlays or st.active_captions:
+            if st.active_overlays or st.active_captions or st.subject_cutout_path:
                 pil_base = Image.fromarray(cv2.cvtColor(canvas_bgr, cv2.COLOR_BGR2RGBA))
-                for ov in st.active_overlays:
-                    op_s = str(ov.get("path") or "")
+
+                def _composite_export_ov(ov_item: dict[str, Any]) -> None:
+                    op_s = str(ov_item.get("path") or "")
                     if not op_s or not Path(op_s).exists():
-                        continue
-                    if Path(op_s).suffix.lower() not in (".png", ".jpg", ".jpeg", ".webp", ".bmp"):
-                        continue
-                    if op_s not in overlay_cache:
-                        try:
-                            overlay_cache[op_s] = Image.open(op_s).convert("RGBA")
-                        except Exception:
-                            continue
-                    im_ov = overlay_cache[op_s]
-                    sx = max(0.05, float(ov.get("scale_x", 1.0)))
-                    sy = max(0.05, float(ov.get("scale_y", 1.0)))
-                    ow = max(8, int(round(tw * 0.34 * sx)))
-                    oh = max(8, int(round(ow * (im_ov.height / max(1, im_ov.width)) * (sy / sx))))
+                        return
+                    alp = max(0.0, min(1.0, float(ov_item.get("alpha", 1.0))))
+                    if alp <= 0.005:
+                        return
+                    if ov_item.get("is_video") or Path(op_s).suffix.lower() in (".mp4", ".mov", ".mkv", ".webm", ".avi"):
+                        rgba_arr = tdag.sample_overlay_rgba(op_s, float(ov_item.get("local_sec", 0.0)))
+                        if rgba_arr is None:
+                            return
+                        im_ov = Image.fromarray(rgba_arr, "RGBA")
+                    else:
+                        if op_s not in overlay_cache:
+                            try:
+                                overlay_cache[op_s] = Image.open(op_s).convert("RGBA")
+                            except Exception:
+                                return
+                        im_ov = overlay_cache[op_s]
+                    sx = max(0.05, float(ov_item.get("scale_x", 1.0)))
+                    sy = max(0.05, float(ov_item.get("scale_y", 1.0)))
+                    tname = str(ov_item.get("track_name") or "")
+                    if tname.startswith("studio_claude_fx") or tname.startswith("studio_fx_subject_cutout") or tname == "subject_cutout_overlay":
+                        ow, oh = max(8, int(round(tw * sx))), max(8, int(round(th * sy)))
+                    elif int(ov_item.get("render_index", 14200)) >= 14200 and tname.startswith("studio_fx_photo"):
+                        cw_d = float(getattr(st, "canvas_width", 1080) or 1080)
+                        ch_d = float(getattr(st, "canvas_height", 1920) or 1920)
+                        fit_scale = min(cw_d / max(1.0, im_ov.width), ch_d / max(1.0, im_ov.height))
+                        ow = max(8, int(round(tw * ((im_ov.width * fit_scale * sx) / cw_d))))
+                        oh = max(8, int(round(ow * (im_ov.height / max(1, im_ov.width)) * (sy / sx))))
+                    else:
+                        ow = max(8, int(round(tw * 0.34 * sx)))
+                        oh = max(8, int(round(ow * (im_ov.height / max(1, im_ov.width)) * (sy / sx))))
                     resized = im_ov.resize((ow, oh), Image.Resampling.BILINEAR)
-                    rot = float(ov.get("rotation_deg", 0.0))
+                    rot = float(ov_item.get("rotation_deg", 0.0))
                     if abs(rot) > 0.25:
                         resized = resized.rotate(-rot, expand=True, resample=Image.Resampling.BICUBIC)
-                    alp = max(0.0, min(1.0, float(ov.get("alpha", 1.0))))
                     if alp < 0.99:
                         r_ch, g_ch, b_ch, a_ch = resized.split()
                         resized.putalpha(a_ch.point(lambda p: int(p * alp)))
-                    cx = int(round((float(ov.get("x_norm", 0.0)) + 1.0) * 0.5 * tw - resized.width * 0.5))
-                    cy = int(round((1.0 - float(ov.get("y_norm", 0.0))) * 0.5 * th - resized.height * 0.5))
+                    cx = int(round((float(ov_item.get("x_norm", 0.0)) + 1.0) * 0.5 * tw - resized.width * 0.5))
+                    cy = int(round((1.0 - float(ov_item.get("y_norm", 0.0))) * 0.5 * th - resized.height * 0.5))
                     pil_base.alpha_composite(resized, (cx, cy))
+
+                cutout_drawn = False
+                cut_p = getattr(st, "subject_cutout_path", None)
+                cut_s = float(getattr(st, "subject_cutout_start_sec", 0.0) or 0.0)
+                for ov in st.active_overlays:
+                    if (not cutout_drawn) and int(ov.get("render_index", 14200)) >= 14500 and cut_p is not None and Path(cut_p).exists():
+                        _composite_export_ov({
+                            "path": str(cut_p),
+                            "is_video": True,
+                            "local_sec": max(0.0, float(getattr(st, "tl_sec", 0.0)) - cut_s),
+                            "track_name": "studio_fx_subject_cutout",
+                            "render_index": 14500,
+                        })
+                        cutout_drawn = True
+                    _composite_export_ov(ov)
+                if (not cutout_drawn) and cut_p is not None and Path(cut_p).exists() and any(
+                    str(o.get("track_name") or "").startswith("studio_fx_photo") and int(o.get("render_index", 14200)) < 14500
+                    for o in st.active_overlays
+                ):
+                    _composite_export_ov({
+                        "path": str(cut_p),
+                        "is_video": True,
+                        "local_sec": max(0.0, float(getattr(st, "tl_sec", 0.0)) - cut_s),
+                        "track_name": "studio_fx_subject_cutout",
+                        "render_index": 14500,
+                    })
 
                 if st.active_captions:
                     txt_layer = Image.new("RGBA", pil_base.size, (0, 0, 0, 0))

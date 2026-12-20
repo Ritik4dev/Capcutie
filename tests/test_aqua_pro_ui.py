@@ -254,6 +254,15 @@ def test_aqua_panels_and_dock_integration(tmp: Path) -> None:
     sc_d = ShortcutCheatsheetDialog(win._shortcut_map, win)
     assert sc_d.table.rowCount() >= 20
 
+    # Verify create_blank_draft + import Media Bin population + _select_draft_path sync
+    blank = ops.create_blank_draft("BlankSeqTest", drafts_root=tmp / "projects")
+    win._refresh_drafts()
+    win._select_draft_path(blank)
+    assert win._current_draft() is not None and win._current_draft().resolve() == blank.resolve()
+    win._select_draft_path(draft)
+    assert win.booster_vault.media_bin.media_list.count() >= 1
+    assert hasattr(win, "_import_media_smart") and hasattr(win, "_create_blank_project_dialog")
+
     win.close()
     print("[PASS] AQUA PRO 4-panel dock, 100-point NLE features, animations, timeline & inspector")
 

@@ -6,13 +6,15 @@
       "status": "ready",
       "look": "bw",
       "tier": 5,
-      "runs": "applies native CapCut 9.9 HSL color desaturation channels while isolating red/warm hero tones",
+      "runs": "applies native CapCut 9.9 HSL color desaturation across non-hero hue channels while keeping red/orange/warm hero tones isolated (no B&W filter override)",
       "manual": "fine-tune target hue swatch in CapCut HSL if your subject isn't warm/red",
       "steps": [
-        {"action": "add_hsl", "hsl_color_type": 3, "saturation": -100, "color_hex": "#FF3B30"},
-        {"action": "add_hsl", "hsl_color_type": 5, "saturation": -100, "color_hex": "#34C759"},
-        {"action": "add_hsl", "hsl_color_type": 6, "saturation": -100, "color_hex": "#007AFF"},
-        {"action": "add_filter", "filter_name": "B&W 2", "start_sec": "@start", "end_sec": "@end", "intensity": 0.45}
+        {"action": "add_hsl", "hsl_color_type": 2, "saturation": -100, "color_hex": "#FFCC00"},
+        {"action": "add_hsl", "hsl_color_type": 3, "saturation": -100, "color_hex": "#34C759"},
+        {"action": "add_hsl", "hsl_color_type": 4, "saturation": -100, "color_hex": "#32ADE6"},
+        {"action": "add_hsl", "hsl_color_type": 5, "saturation": -100, "color_hex": "#007AFF"},
+        {"action": "add_hsl", "hsl_color_type": 6, "saturation": -100, "color_hex": "#AF52DE"},
+        {"action": "add_hsl", "hsl_color_type": 7, "saturation": -100, "color_hex": "#FF2D55"}
       ]
     },
     "09-light-sweep-curves-mask": {
@@ -33,13 +35,14 @@
       "status": "ready",
       "look": "circle",
       "tier": 3,
-      "runs": "applies an expanding Circle CommonMask reveal with soft feather over centered spotlight text",
+      "runs": "applies an inverted dark spotlight overlay with animated Circle CommonMask reveal sweeping across SPOTLIGHT text",
       "manual": "adjust final spotlight diameter in CapCut Mask",
       "steps": [
-        {"action": "add_mask", "clip_index": 0, "mask_type_name": "Circle", "center_x": 0.0, "center_y": 0.0, "size": 0.25, "feather": 0.34},
-        {"action": "set_mask_keyframe", "clip_index": 0, "property_type": "width", "points": [[0, 0.22], [650000, 0.85]], "curve_profile": "Cubic Out"},
-        {"action": "set_mask_keyframe", "clip_index": 0, "property_type": "height", "points": [[0, 0.22], [650000, 0.85]], "curve_profile": "Cubic Out"},
-        {"action": "add_text", "text": "SPOTLIGHT", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 13.5, "color_hex": "#FFFFFF", "native_intro": "Fade In (渐显)"}
+        {"action": "add_shape", "save_as": "sp_dim", "shape": "rect", "width": 720, "height": 1280, "fill_hex": "#0B0E14", "fill_alpha": 0.86, "start_sec": "@start", "end_sec": "@end", "scale": 1.4, "render_index": 14120},
+        {"action": "add_mask", "layer_id": "$sp_dim", "mask_type_name": "Circle", "center_x": -0.35, "center_y": 0.0, "size": 0.34, "feather": 0.36, "invert": true},
+        {"action": "set_mask_keyframe", "layer_id": "$sp_dim", "property_type": "position_x", "points": [[0, -0.35], [550000, 0.0]], "curve_profile": "Cubic Out"},
+        {"action": "set_mask_keyframe", "layer_id": "$sp_dim", "property_type": "width", "points": [[0, 0.24], [700000, 0.82]], "curve_profile": "Cubic Out"},
+        {"action": "add_text", "save_as": "sp_txt", "text": "SPOTLIGHT", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 13.5, "color_hex": "#FFFFFF", "glow_color_hex": "#38BDF8", "native_intro": "Fade In (渐显)"}
       ]
     },
     "11-documentary-match-cut": {

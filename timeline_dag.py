@@ -272,7 +272,66 @@ class EvaluatedFrameState:
     active_captions: list[CaptionLayerItem] = field(default_factory=list)
     active_overlays: list[dict[str, Any]] = field(default_factory=list)
     subject_cutout_path: Path | None = None
+    subject_cutout_start_sec: float = 0.0
+    canvas_width: int = 1080
+    canvas_height: int = 1920
     active_effect_label: str = ""
+
+
+_OVERLAY_FRAME_CACHE: dict[tuple[str, int], Any] = {}
+
+
+def sample_overlay_rgba(path_str: str, local_sec: float) -> Any | None:
+    """Sample an RGBA numpy uint8 frame from a video/qtrle overlay (LRU-capped in RAM)."""
+    import numpy as np
+
+    p = Path(str(path_str or ""))
+    if not p.exists():
+        return None
+    bucket = max(0, int(round(max(0.0, float(local_sec)) * 15.0)))
+    key = (str(p.resolve()), bucket)
+    if key in _OVERLAY_FRAME_CACHE:
+        return _OVERLAY_FRAME_CACHE[key]
+    rgba = None
+    if p.suffix.lower() == ".mov":
+        try:
+            import av
+
+            with av.open(str(p)) as container:
+                stream = container.streams.video[0]
+                tb = float(stream.time_base or (1.0 / 30.0))
+                target_pts = max(0, int(round(max(0.0, float(local_sec)) / max(1e-6, tb))))
+                container.seek(target_pts, stream=stream, any_frame=False, backward=True)
+                best_frm = None
+                for frame in container.decode(video=0):
+                    best_frm = frame
+                    if frame.pts is not None and (frame.pts * tb) >= max(0.0, float(local_sec)) - 0.02:
+                        break
+                if best_frm is not None:
+                    rgba = best_frm.to_ndarray(format="rgba")
+        except Exception:
+            rgba = None
+    if rgba is None:
+        try:
+            import cv2
+
+            cap = cv2.VideoCapture(str(p))
+            if cap.isOpened():
+                cap.set(cv2.CAP_PROP_POS_MSEC, max(0.0, float(local_sec) * 1000.0))
+                ok, frm = cap.read()
+                cap.release()
+                if ok and frm is not None:
+                    if frm.ndim == 3 and frm.shape[2] == 4:
+                        rgba = cv2.cvtColor(frm, cv2.COLOR_BGRA2RGBA)
+                    else:
+                        rgba = cv2.cvtColor(frm, cv2.COLOR_BGR2RGBA)
+        except Exception:
+            rgba = None
+    if rgba is not None:
+        if len(_OVERLAY_FRAME_CACHE) > 48:
+            _OVERLAY_FRAME_CACHE.clear()
+        _OVERLAY_FRAME_CACHE[key] = np.ascontiguousarray(rgba)
+    return rgba
 
 
 class TimelineScene:
@@ -294,6 +353,7 @@ class TimelineScene:
         captions: list[CaptionLayerItem] | None = None,
         overlays: list[dict[str, Any]] | None = None,
         subject_cutout_path: Path | None = None,
+        cutouts: list[dict[str, Any]] | None = None,
     ) -> None:
         self.draft_dir = draft_dir
         self.canvas_width = max(1, int(canvas_width))
@@ -308,6 +368,7 @@ class TimelineScene:
         self.captions = list(captions or [])
         self.overlays = list(overlays or [])
         self.subject_cutout_path = subject_cutout_path
+        self.cutouts = list(cutouts or [])
         self._overrides: dict[str, Any] = {}
         self._layer_overrides: dict[str, dict[str, Any]] = {}
 
@@ -340,6 +401,7 @@ class TimelineScene:
         fx_segs: list[dict[str, Any]] = []
         captions: list[CaptionLayerItem] = []
         overlays: list[dict[str, Any]] = []
+        cutouts: list[dict[str, Any]] = []
         cutout_path: Path | None = None
 
         v_idx = int(info["track_index"])
@@ -401,12 +463,13 @@ class TimelineScene:
                     if not vp_str:
                         continue
                     vp = Path(vp_str)
-                    if tname in ("subject_cutout_overlay", "studio_fx_subject_cutout") and vp.exists():
-                        cutout_path = vp
-                        continue
                     tr = s.get("target_timerange") or {}
                     s0 = int(tr.get("start", 0)) / 1_000_000.0
                     e0 = s0 + int(tr.get("duration", 0)) / 1_000_000.0
+                    if (tname in ("subject_cutout_overlay", "studio_fx_subject_cutout") or tname.startswith("studio_fx_subject_cutout")) and vp.exists():
+                        cutout_path = vp
+                        cutouts.append({"path": vp, "start_sec": s0, "end_sec": max(s0 + 0.1, e0)})
+                        continue
                     clip_cfg = s.get("clip") or {}
                     tf = clip_cfg.get("transform") or {}
                     sc = clip_cfg.get("scale") or {}
@@ -415,6 +478,7 @@ class TimelineScene:
                         "track_index": t_i,
                         "track_name": tname,
                         "path": vp_str,
+                        "is_video": vp.suffix.lower() in (".mp4", ".mov", ".mkv", ".webm", ".avi"),
                         "start_sec": s0,
                         "end_sec": max(s0 + 0.05, e0),
                         "x_norm": float(tf.get("x", 0.0)),
@@ -424,6 +488,8 @@ class TimelineScene:
                         "rotation_deg": float(clip_cfg.get("rotation", 0.0)),
                         "alpha": float(clip_cfg.get("alpha", 1.0)),
                         "render_index": int(s.get("render_index", 14200)),
+                        "uniform_scale_on": bool((s.get("uniform_scale") or {}).get("on", True)),
+                        "keyframes": list(s.get("common_keyframes") or []),
                     })
 
         return cls(
@@ -440,6 +506,7 @@ class TimelineScene:
             captions=captions,
             overlays=overlays,
             subject_cutout_path=cutout_path,
+            cutouts=cutouts,
         )
 
     def set_override(self, key: str, value: Any) -> None:
@@ -663,7 +730,7 @@ class TimelineScene:
                         color_hex=str(ov.get("color_hex", c.color_hex)),
                         stroke_hex=str(ov.get("border_hex", c.stroke_hex)),
                         bg_hex=str(ov.get("bg_hex", c.bg_hex)),
-                        glow_hex=c.glow_hex,
+                        glow_hex=str(ov.get("glow_hex", c.glow_hex)),
                         size=float(ov.get("font_size", c.size)),
                         x_norm=float(ov.get("x", c.x_norm)),
                         y_norm=float(ov.get("y", c.y_norm)),
@@ -685,6 +752,25 @@ class TimelineScene:
             en_s = st_s + float(du_s) if du_s is not None else float(ov.get("end_sec", 0.0))
             if st_s <= t <= en_s:
                 merged = dict(ov)
+                merged["local_sec"] = max(0.0, t - st_s)
+                kfs = ov.get("keyframes") or []
+                if kfs:
+                    local_us = max(0, int(round((t - st_s) * 1_000_000.0)))
+                    kf_vals = evaluate_keyframe_list(kfs, local_us)
+                    if "KFTypePositionX" in kf_vals:
+                        merged["x_norm"] = kf_vals["KFTypePositionX"]
+                    if "KFTypePositionY" in kf_vals:
+                        merged["y_norm"] = kf_vals["KFTypePositionY"]
+                    if "KFTypeScaleX" in kf_vals:
+                        merged["scale_x"] = kf_vals["KFTypeScaleX"]
+                        if ov.get("uniform_scale_on", True) and "KFTypeScaleY" not in kf_vals:
+                            merged["scale_y"] = kf_vals["KFTypeScaleX"]
+                    if "KFTypeScaleY" in kf_vals:
+                        merged["scale_y"] = kf_vals["KFTypeScaleY"]
+                    if "KFTypeRotation" in kf_vals:
+                        merged["rotation_deg"] = kf_vals["KFTypeRotation"]
+                    if "KFTypeAlpha" in kf_vals:
+                        merged["alpha"] = kf_vals["KFTypeAlpha"]
                 if "x" in patch:
                     merged["x_norm"] = float(patch["x"])
                 if "y" in patch:
@@ -703,6 +789,16 @@ class TimelineScene:
                 active_ovs.append(merged)
         active_ovs.sort(key=lambda item: int(item.get("render_index", 14200)))
 
+        active_cutout_path: Path | None = None
+        active_cutout_start = 0.0
+        for cu in self.cutouts:
+            if float(cu["start_sec"]) <= t <= float(cu["end_sec"]):
+                active_cutout_path = Path(cu["path"])
+                active_cutout_start = float(cu["start_sec"])
+                break
+        if active_cutout_path is None and self.subject_cutout_path is not None and not self.cutouts:
+            active_cutout_path = self.subject_cutout_path
+
         return EvaluatedFrameState(
             tl_sec=t,
             src_sec=src_s,
@@ -716,6 +812,9 @@ class TimelineScene:
             primary_segment_id=primary_seg_id,
             active_captions=active_caps,
             active_overlays=active_ovs,
-            subject_cutout_path=self.subject_cutout_path,
+            subject_cutout_path=active_cutout_path,
+            subject_cutout_start_sec=active_cutout_start,
+            canvas_width=self.canvas_width,
+            canvas_height=self.canvas_height,
             active_effect_label=effect_label,
         )

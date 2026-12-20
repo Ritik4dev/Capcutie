@@ -58,6 +58,8 @@ class _ProTimelineCanvas(QWidget):
     clipActionRequested = Signal(str, str, float)         # action, segment_id, time_sec
     mediaDroppedAt = Signal(object, float, str)           # payload_dict, time_sec, track_code
     trackStateChanged = Signal(str, object)               # track_code, state dict
+    trackReordered = Signal(str, int)                     # track_name_or_code, delta (-1 up, +1 down)
+    compoundDoubleClicked = Signal(str)                   # compound_fx_id
 
     _GUTTER = 176.0
     _RULER_H = 26.0
@@ -98,6 +100,9 @@ class _ProTimelineCanvas(QWidget):
         self._hover_pos: QPointF | None = None
         self._snap_guide_t: float | None = None
         self._delta_badge_txt: str = ""
+        self._compounds: list[dict[str, Any]] = []
+        self._breakdown_compound_id: str | None = None
+        self._last_draft_data: dict[str, Any] | None = None
 
     def _default_placeholder_tracks(self) -> list[dict[str, Any]]:
         return [
@@ -164,7 +169,32 @@ class _ProTimelineCanvas(QWidget):
         self._selected_seg_ids = [self._selected_seg_id] if self._selected_seg_id else []
         self.update()
 
-    def load_from_draft_json(self, data: dict[str, Any] | None) -> None:
+    def enter_compound_breakdown(self, compound_id: str) -> dict[str, Any] | None:
+        cid = str(compound_id or "").strip()
+        target = next((c for c in self._compounds if str(c.get("id") or "") == cid), None)
+        if not target:
+            return None
+        self._breakdown_compound_id = cid
+        self.load_from_draft_json(self._last_draft_data, compounds=self._compounds)
+        return target
+
+    def exit_compound_breakdown(self) -> None:
+        self._breakdown_compound_id = None
+        self.load_from_draft_json(self._last_draft_data, compounds=self._compounds)
+
+    def active_compound_descriptor(self) -> dict[str, Any] | None:
+        if not self._breakdown_compound_id:
+            return None
+        return next((c for c in self._compounds if str(c.get("id") or "") == self._breakdown_compound_id), None)
+
+    def load_from_draft_json(
+        self,
+        data: dict[str, Any] | None,
+        compounds: list[dict[str, Any]] | None = None,
+    ) -> None:
+        self._last_draft_data = data
+        if compounds is not None:
+            self._compounds = [dict(c) for c in compounds if isinstance(c, dict)]
         if not data:
             self._tracks = self._default_placeholder_tracks()
             self._duration = 15.0
@@ -175,10 +205,75 @@ class _ProTimelineCanvas(QWidget):
         self._duration = dur_s
         text_mats = {str(m["id"]): m for m in (data.get("materials") or {}).get("texts") or [] if isinstance(m, dict) and m.get("id")}
 
+        active_cmp = self.active_compound_descriptor()
+        if self._breakdown_compound_id and active_cmp is None:
+            self._breakdown_compound_id = None
+
+        member_to_cmp: dict[str, str] = {}
+        for cmp_d in self._compounds:
+            cid = str(cmp_d.get("id") or "")
+            for mid in cmp_d.get("member_ids") or []:
+                member_to_cmp[str(mid)] = cid
+
         cc_segs: list[dict[str, Any]] = []
         v_main: list[dict[str, Any]] = []
-        v_overlay_tracks: list[list[dict[str, Any]]] = []
-        a_tracks: list[list[dict[str, Any]]] = []
+        v_overlay_tracks: list[tuple[str, list[dict[str, Any]]]] = []
+        a_tracks: list[tuple[str, list[dict[str, Any]]]] = []
+        present_cmp_ids: set[str] = set()
+
+        # Breakdown Sub-Timeline mode: display only member layers of the double-clicked Compound FX
+        if active_cmp is not None:
+            allowed_ids = {str(m) for m in (active_cmp.get("member_ids") or [])}
+            bd_tracks: list[dict[str, Any]] = []
+            for idx_t, trk in enumerate(data.get("tracks") or []):
+                ttype = str(trk.get("type") or "")
+                tname = str(trk.get("name") or f"Layer {idx_t + 1}")
+                segs_out: list[dict[str, Any]] = []
+                for idx_s, seg in enumerate(trk.get("segments") or []):
+                    sid = str(seg.get("id") or seg.get("segment_id") or "")
+                    if sid not in allowed_ids:
+                        continue
+                    tr = seg.get("target_timerange") or {}
+                    s0 = float(tr.get("start", 0)) / 1_000_000.0
+                    e0 = s0 + max(0.08, float(tr.get("duration", 0)) / 1_000_000.0)
+                    if e0 > self._duration:
+                        self._duration = e0
+                    if ttype == "text":
+                        tm = text_mats.get(str(seg.get("material_id") or ""), {})
+                        lbl = str(tm.get("base_content") or tname or f"Text {idx_s + 1}").strip()
+                        kind = "caption"
+                    elif ttype in ("effect", "filter"):
+                        lbl = str(seg.get("name") or tname or ("FX" if ttype == "effect" else "Filter"))
+                        kind = "overlay"
+                    elif ttype == "audio":
+                        lbl = str(seg.get("name") or tname)
+                        kind = "audio"
+                    else:
+                        lbl = tname.replace("studio_fx_", "").replace("_", " ").title()
+                        kind = "overlay"
+                    segs_out.append({
+                        "id": sid,
+                        "start": s0,
+                        "end": e0,
+                        "label": lbl,
+                        "kind": kind,
+                        "_studio_color_hex": "#A855F7" if "cutout" in tname else "#38BDF8",
+                    })
+                if segs_out:
+                    bd_tracks.append({
+                        "code": f"L{len(bd_tracks) + 1}",
+                        "name": tname.replace("studio_fx_", "").replace("studio_", "")[:16],
+                        "raw_name": tname,
+                        "kind": "caption" if ttype == "text" else ("audio" if ttype == "audio" else "overlay"),
+                        "segments": segs_out,
+                        "locked": False,
+                        "hidden": False,
+                        "muted": False,
+                    })
+            self._tracks = bd_tracks or [{"code": "L1", "name": "Empty FX", "kind": "overlay", "segments": [], "locked": False, "hidden": False, "muted": False}]
+            self.setMinimumHeight(int(self._RULER_H + len(self._tracks) * self._row_h + 12))
+            self.update()
+            return
 
         for trk in data.get("tracks") or []:
             ttype = str(trk.get("type") or "")
@@ -195,6 +290,9 @@ class _ProTimelineCanvas(QWidget):
                 sid = str(seg.get("id") or seg.get("segment_id") or f"{tname}_{idx_s}")
                 if e0 > self._duration:
                     self._duration = e0
+                if sid in member_to_cmp:
+                    present_cmp_ids.add(member_to_cmp[sid])
+                    continue
                 extra_tr = str(seg.get("transition") or "")
                 words = [w.get("text", "") for w in (seg.get("word_timings") or []) if isinstance(w, dict)]
                 if ttype == "text":
@@ -215,6 +313,16 @@ class _ProTimelineCanvas(QWidget):
                         v_main.append(item)
                     else:
                         ov_bucket.append(item)
+                elif ttype in ("effect", "filter"):
+                    fx_label = str(seg.get("name") or tname or ("FX" if ttype == "effect" else "Filter"))
+                    ov_bucket.append({
+                        "id": sid,
+                        "start": s0,
+                        "end": e0,
+                        "label": fx_label,
+                        "kind": "overlay",
+                        "_studio_color_hex": "#38BDF8" if ttype == "effect" else "#F59E0B",
+                    })
                 elif ttype == "audio":
                     au_bucket.append({
                         "id": sid,
@@ -225,21 +333,42 @@ class _ProTimelineCanvas(QWidget):
                         "ducked": bool("music" in tname.lower() or seg.get("ducked")),
                     })
             if ov_bucket:
-                v_overlay_tracks.append(ov_bucket)
+                v_overlay_tracks.append((tname, ov_bucket))
             if au_bucket:
-                a_tracks.append(au_bucket)
+                a_tracks.append((tname, au_bucket))
 
         dyn_tracks: list[dict[str, Any]] = []
         if cc_segs:
-            dyn_tracks.append({"code": "CC", "name": f"Track T1 ({len(cc_segs)})", "kind": "caption", "segments": cc_segs, "locked": False, "hidden": False, "muted": False})
-        for ov_i, ov_segs in enumerate(reversed(v_overlay_tracks), start=2):
-            dyn_tracks.append({"code": f"V{ov_i}", "name": f"Track V{ov_i}", "kind": "overlay", "segments": ov_segs, "locked": False, "hidden": False, "muted": False})
-        dyn_tracks.append({"code": "V1", "name": "Track V1", "kind": "video", "segments": v_main, "active": True, "locked": False, "hidden": False, "muted": False})
+            dyn_tracks.append({"code": "CC", "name": f"Track T1 ({len(cc_segs)})", "raw_name": "studio_captions", "kind": "caption", "segments": cc_segs, "locked": False, "hidden": False, "muted": False})
+
+        cmp_segs: list[dict[str, Any]] = []
+        for cmp_d in self._compounds:
+            cid = str(cmp_d.get("id") or "")
+            if cid in present_cmp_ids:
+                cs = max(0.0, float(cmp_d.get("start", 0.0)))
+                ce = max(cs + 0.25, float(cmp_d.get("end", cs + 2.0)))
+                mcnt = len(cmp_d.get("member_ids") or [])
+                cname = str(cmp_d.get("name") or cmp_d.get("fx") or "Effect")
+                cmp_segs.append({
+                    "id": cid,
+                    "compound_fx_id": cid,
+                    "start": cs,
+                    "end": ce,
+                    "label": f"⚡ {cname} ({mcnt} layers)",
+                    "kind": "compound_fx",
+                    "_studio_color_hex": "#A855F7",
+                })
+        if cmp_segs:
+            dyn_tracks.append({"code": "FX", "name": "Compound FX", "raw_name": "studio_compound_fx", "kind": "overlay", "segments": cmp_segs, "locked": False, "hidden": False, "muted": False})
+
+        for ov_i, (ov_raw, ov_segs) in enumerate(reversed(v_overlay_tracks), start=2):
+            dyn_tracks.append({"code": f"V{ov_i}", "name": f"Track V{ov_i}", "raw_name": ov_raw, "kind": "overlay", "segments": ov_segs, "locked": False, "hidden": False, "muted": False})
+        dyn_tracks.append({"code": "V1", "name": "Track V1", "raw_name": "main", "kind": "video", "segments": v_main, "active": True, "locked": False, "hidden": False, "muted": False})
         if a_tracks:
-            for a_i, au_segs in enumerate(a_tracks, start=1):
-                dyn_tracks.append({"code": f"A{a_i}", "name": f"Track A{a_i}", "kind": "audio", "segments": au_segs, "locked": False, "hidden": False, "muted": False})
+            for a_i, (au_raw, au_segs) in enumerate(a_tracks, start=1):
+                dyn_tracks.append({"code": f"A{a_i}", "name": f"Track A{a_i}", "raw_name": au_raw, "kind": "audio", "segments": au_segs, "locked": False, "hidden": False, "muted": False})
         else:
-            dyn_tracks.append({"code": "A1", "name": "Track A1", "kind": "audio", "segments": [], "locked": False, "hidden": False, "muted": False})
+            dyn_tracks.append({"code": "A1", "name": "Track A1", "raw_name": "audio", "kind": "audio", "segments": [], "locked": False, "hidden": False, "muted": False})
 
         self._tracks = dyn_tracks
         self.setMinimumHeight(int(self._RULER_H + len(self._tracks) * self._row_h + 12))
@@ -293,22 +422,38 @@ class _ProTimelineCanvas(QWidget):
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         pos = event.position()
-        # 1. Track Gutter interactive toggles (Lock / Hide / Mute)
+        # 1. Track Gutter interactive toggles (Lock / Hide / Mute) + Vertical Reorder
         if pos.x() < self._GUTTER:
             row = int((pos.y() - self._RULER_H) // self._row_h)
-            if 0 <= row < len(self._tracks) and event.button() == Qt.MouseButton.LeftButton:
+            if 0 <= row < len(self._tracks):
                 trk = self._tracks[row]
-                if 126.0 <= pos.x() <= 148.0:
-                    trk["locked"] = not trk.get("locked", False)
-                elif 149.0 <= pos.x() <= 172.0:
-                    if trk["kind"] == "audio":
-                        trk["muted"] = not trk.get("muted", False)
+                if event.button() == Qt.MouseButton.RightButton:
+                    menu = QMenu(self)
+                    up_a = menu.addAction("▲ Move Layer Up")
+                    up_a.setEnabled(row > 0)
+                    up_a.triggered.connect(lambda: self._emit_track_move(row, -1))
+                    dn_a = menu.addAction("▼ Move Layer Down")
+                    dn_a.setEnabled(row < len(self._tracks) - 1)
+                    dn_a.triggered.connect(lambda: self._emit_track_move(row, 1))
+                    menu.exec(event.globalPosition().toPoint())
+                    event.accept()
+                    return
+                if event.button() == Qt.MouseButton.LeftButton:
+                    if 126.0 <= pos.x() <= 148.0:
+                        trk["locked"] = not trk.get("locked", False)
+                        self.trackStateChanged.emit(str(trk["code"]), {"locked": trk["locked"], "hidden": trk["hidden"], "muted": trk["muted"]})
+                    elif 149.0 <= pos.x() <= 172.0:
+                        if trk["kind"] == "audio":
+                            trk["muted"] = not trk.get("muted", False)
+                        else:
+                            trk["hidden"] = not trk.get("hidden", False)
+                        self.trackStateChanged.emit(str(trk["code"]), {"locked": trk["locked"], "hidden": trk["hidden"], "muted": trk["muted"]})
                     else:
-                        trk["hidden"] = not trk.get("hidden", False)
-                self.trackStateChanged.emit(str(trk["code"]), {"locked": trk["locked"], "hidden": trk["hidden"], "muted": trk["muted"]})
-                self.update()
-                event.accept()
-                return
+                        self._drag_mode = "reorder_track"
+                        self._drag_row = row
+                    self.update()
+                    event.accept()
+                    return
             return super().mousePressEvent(event)
 
         t = self._x_to_time(pos.x())
@@ -331,8 +476,9 @@ class _ProTimelineCanvas(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             return super().mousePressEvent(event)
 
-        # 3. Ruler click -> scrub
-        if pos.y() <= self._RULER_H:
+        # 2b. Playhead stick grab ANYWHERE along full height (ruler handle or cyan vertical stick)
+        ph_x = self._time_to_x(self._playhead)
+        if abs(pos.x() - ph_x) <= 8.0 or pos.y() <= self._RULER_H:
             self._drag_mode = "scrub"
             self._playhead = t
             self.update()
@@ -340,7 +486,7 @@ class _ProTimelineCanvas(QWidget):
             event.accept()
             return
 
-        # 4. Clip hit test (Razor split vs Trim vs Move vs Marquee)
+        # 4. Clip hit test (Razor split vs Trim vs Move)
         row, seg, hit_kind = self._hit_segment(pos)
         if seg is not None:
             sid = str(seg["id"])
@@ -364,14 +510,26 @@ class _ProTimelineCanvas(QWidget):
             event.accept()
             return
 
-        # 5. Empty canvas drag -> Marquee box selection (#66)
-        self._drag_mode = "marquee"
-        self._marquee_start = pos
-        self._marquee_cur = pos
+        # 5. Shift+Drag -> Marquee box selection; Plain click/drag on empty timeline -> Scrub Playhead
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            self._drag_mode = "marquee"
+            self._marquee_start = pos
+            self._marquee_cur = pos
+        else:
+            self._drag_mode = "scrub"
         self._playhead = t
         self.playheadMoved.emit(t)
         self.update()
         event.accept()
+
+    def _emit_track_move(self, row: int, delta: int) -> None:
+        nxt = row + delta
+        if not (0 <= row < len(self._tracks) and 0 <= nxt < len(self._tracks)):
+            return
+        trk = self._tracks[row]
+        self._tracks[row], self._tracks[nxt] = self._tracks[nxt], self._tracks[row]
+        self.trackReordered.emit(str(trk.get("raw_name") or trk.get("name") or trk.get("code") or ""), delta)
+        self.update()
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
         pos = event.position()
@@ -380,14 +538,25 @@ class _ProTimelineCanvas(QWidget):
                 self.add_marker(self._x_to_time(pos.x()))
                 return
             _r, seg, _ = self._hit_segment(pos)
-            if seg is not None and seg.get("kind") == "caption":
-                self.captionDoubleClicked.emit(str(seg["id"]), str(seg.get("label") or ""))
-                return
+            if seg is not None:
+                if seg.get("compound_fx_id"):
+                    self.compoundDoubleClicked.emit(str(seg["compound_fx_id"]))
+                    return
+                if seg.get("kind") == "caption":
+                    self.captionDoubleClicked.emit(str(seg["id"]), str(seg.get("label") or ""))
+                    return
         super().mouseDoubleClickEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         pos = event.position()
         self._hover_pos = pos
+        if self._drag_mode == "reorder_track" and (event.buttons() & Qt.MouseButton.LeftButton):
+            target_row = max(0, min(len(self._tracks) - 1, int((pos.y() - self._RULER_H) // self._row_h)))
+            if target_row != self._drag_row and 0 <= self._drag_row < len(self._tracks):
+                delta = 1 if target_row > self._drag_row else -1
+                self._emit_track_move(self._drag_row, delta)
+                self._drag_row = self._drag_row + delta
+            return
         if self._drag_mode == "scrub" and (event.buttons() & Qt.MouseButton.LeftButton):
             t = self._x_to_time(pos.x())
             self._playhead = t
@@ -442,10 +611,13 @@ class _ProTimelineCanvas(QWidget):
             self.update()
             return
 
-        # Hover cursor affordance for trim handles / razor mode
+        # Hover cursor affordance for playhead stick, trim handles & razor mode
+        ph_x = self._time_to_x(self._playhead)
         if self._tool_mode == "razor":
             self.setCursor(Qt.CursorShape.SplitHCursor)
             self.update()
+        elif pos.x() >= self._GUTTER and abs(pos.x() - ph_x) <= 8.0:
+            self.setCursor(Qt.CursorShape.SizeHorCursor)
         else:
             _r, _s, kind = self._hit_segment(pos)
             if kind in ("trim_l", "trim_r"):
@@ -689,6 +861,14 @@ class _ProTimelineCanvas(QWidget):
                         p.drawLine(QPointF(cr.left() + cw * 0.25, cy_a + 4.0), QPointF(cr.right() - cw * 0.25, cy_a + 4.0))
                         p.drawLine(QPointF(cr.right() - cw * 0.25, cy_a + 4.0), QPointF(cr.right() - 4.0, cr.top() + 5.0))
                     lbl = str(seg["label"])
+                elif seg.get("kind") == "compound_fx":
+                    grad = QLinearGradient(cr.topLeft(), cr.bottomRight())
+                    grad.setColorAt(0.0, QColor("#3B1F6E"))
+                    grad.setColorAt(1.0, QColor("#173B59"))
+                    p.setBrush(grad)
+                    p.setPen(QPen(QColor("#C084FC" if sel else "#A855F7"), 1.6 if sel else 1.2))
+                    p.drawRoundedRect(cr, 5.0, 5.0)
+                    lbl = str(seg["label"])
                 else:
                     grad = QLinearGradient(cr.topLeft(), cr.bottomRight())
                     grad.setColorAt(0.0, QColor("#1D4E73" if is_v1 else "#1E293B"))
@@ -811,6 +991,8 @@ class MultiTrackProTimelineWidget(QFrame):
     clipActionRequested = Signal(str, str, float)
     mediaDroppedAt = Signal(object, float, str)
     trackStateChanged = Signal(str, object)
+    trackReordered = Signal(str, int)
+    compoundDoubleClicked = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -879,6 +1061,23 @@ class MultiTrackProTimelineWidget(QFrame):
         hlay.addWidget(zoom_in_b)
         root.addWidget(hdr)
 
+        self.breakdown_bar = QFrame(self)
+        self.breakdown_bar.setFixedHeight(26)
+        self.breakdown_bar.setStyleSheet("QFrame { background: rgba(168, 85, 247, 0.14); border-bottom: 1px solid rgba(168, 85, 247, 0.35); }")
+        bd_lay = QHBoxLayout(self.breakdown_bar)
+        bd_lay.setContentsMargins(10, 0, 10, 0)
+        bd_lay.setSpacing(8)
+        self.breakdown_back_btn = QPushButton("← Back to Main Timeline")
+        self.breakdown_back_btn.setObjectName("AquaToolBtn")
+        self.breakdown_back_btn.setFixedHeight(20)
+        self.breakdown_back_btn.clicked.connect(self.exit_compound_breakdown)
+        bd_lay.addWidget(self.breakdown_back_btn)
+        self.breakdown_lbl = QLabel("Effect Breakdown View")
+        self.breakdown_lbl.setStyleSheet("color: #E9D5FF; font-weight: 600; font-size: 11px;")
+        bd_lay.addWidget(self.breakdown_lbl, 1)
+        self.breakdown_bar.hide()
+        root.addWidget(self.breakdown_bar)
+
         self.scroll = QScrollArea(self)
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -891,6 +1090,8 @@ class MultiTrackProTimelineWidget(QFrame):
         self.canvas.clipActionRequested.connect(self.clipActionRequested.emit)
         self.canvas.mediaDroppedAt.connect(self.mediaDroppedAt.emit)
         self.canvas.trackStateChanged.connect(self.trackStateChanged.emit)
+        self.canvas.trackReordered.connect(self.trackReordered.emit)
+        self.canvas.compoundDoubleClicked.connect(self._on_canvas_compound_double_clicked)
         self.zoom_slider.valueChanged.connect(lambda v: (self.canvas.set_zoom(v / 100.0), self._overview.update()))
         self.scroll.horizontalScrollBar().valueChanged.connect(lambda _v: self._overview.update())
         self.scroll.setWidget(self.canvas)
@@ -914,8 +1115,34 @@ class MultiTrackProTimelineWidget(QFrame):
         self.playheadChanged.emit(t_sec)
         self.tc_jump_edit.clearFocus()
 
-    def load_draft_data(self, data: dict[str, Any] | None) -> None:
-        self.canvas.load_from_draft_json(data)
+    def _on_canvas_compound_double_clicked(self, compound_id: str) -> None:
+        self.enter_compound_breakdown(compound_id)
+        self.compoundDoubleClicked.emit(compound_id)
+
+    def enter_compound_breakdown(self, compound_id: str) -> None:
+        cmp_d = self.canvas.enter_compound_breakdown(compound_id)
+        if cmp_d:
+            self.breakdown_lbl.setText(f"Breakdown: {cmp_d.get('name', 'Compound FX')} · {len(cmp_d.get('member_ids') or [])} internal layers")
+            self.breakdown_bar.show()
+        self._overview.update()
+
+    def exit_compound_breakdown(self) -> None:
+        self.canvas.exit_compound_breakdown()
+        self.breakdown_bar.hide()
+        self._overview.update()
+
+    def load_draft_data(
+        self,
+        data: dict[str, Any] | None,
+        compounds: list[dict[str, Any]] | None = None,
+    ) -> None:
+        self.canvas.load_from_draft_json(data, compounds=compounds)
+        active = self.canvas.active_compound_descriptor()
+        if active:
+            self.breakdown_lbl.setText(f"Breakdown: {active.get('name', 'Compound FX')} · {len(active.get('member_ids') or [])} internal layers")
+            self.breakdown_bar.show()
+        else:
+            self.breakdown_bar.hide()
         self._overview.update()
 
     def set_playhead(self, sec: float) -> None:

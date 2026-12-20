@@ -95,6 +95,16 @@ def _resolve_track_and_segment(
     typed_tracks = [t for t in data.get("tracks", []) if t.get("type") == track_type]
     if not typed_tracks:
         raise ValueError(f"No tracks of type {track_type!r} found in draft.")
+    if track_type == "video" and track_index == 0:
+        primary = next(
+            (t for t in typed_tracks if not str(t.get("name") or "").startswith("studio_") and t.get("name") != "subject_cutout_overlay"),
+            typed_tracks[0],
+        )
+        segs = primary.get("segments") or []
+        if segs:
+            if clip_index < 0 or clip_index >= len(segs):
+                raise IndexError(f"clip_index {clip_index} out of range for primary video track (count={len(segs)}).")
+            return primary, segs[clip_index]
     if track_index < 0 or track_index >= len(typed_tracks):
         raise IndexError(f"track_index {track_index} out of range for {track_type!r} tracks (count={len(typed_tracks)}).")
     trk = typed_tracks[track_index]
@@ -1741,9 +1751,15 @@ def add_hsl_adjustment(
 
     # Locate CapCut local HSL resource bundle when installed on this Windows PC
     hsl_res_path = ""
-    cache_eff = Path(os.environ.get("LOCALAPPDATA", "")) / "CapCut" / "User Data" / "Cache" / "effect" / "7501974767453474064" / "6821a294141131e7c561ff73480449f7"
+    cache_root = Path(os.environ.get("LOCALAPPDATA", "")) / "CapCut" / "User Data" / "Cache" / "effect"
+    cache_eff = cache_root / "7501974767453474064" / "6821a294141131e7c561ff73480449f7"
     if cache_eff.exists():
         hsl_res_path = str(cache_eff).replace("\\", "/")
+    elif cache_root.exists():
+        for cand in sorted(cache_root.glob("*/*")):
+            if cand.is_dir() and any(cand.glob("*")):
+                hsl_res_path = str(cand).replace("\\", "/")
+                break
 
     hsl_id = uuid.uuid4().hex.upper()
     c_hex = str(color_hex or "#E64444").strip().lstrip("#")

@@ -9,6 +9,7 @@ __pycache__/
 
 # Local media, outputs, renders & preview caches
 output/
+projects/
 work/
 _studio_cache/
 input/*.mp4

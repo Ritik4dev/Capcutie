@@ -42,6 +42,7 @@ class AIBoosterVaultPanel(QFrame):
     autoTranscribeRequested = Signal()
     reelExtractRequested = Signal(str)
     sfxPlaceRequested = Signal(str)
+    sfxHoverRequested = Signal(str)
     clipCutActionRequested = Signal(str)
     restyleVariationRequested = Signal(str, float)
     openLegacyToolRequested = Signal(str)
@@ -338,6 +339,7 @@ class AIBoosterVaultPanel(QFrame):
             )
             c.selected.connect(self._on_sfx_selected)
             c.dragToTimelineRequested.connect(self.sfxPlaceRequested.emit)
+            c.hoverAuditionRequested.connect(self.sfxHoverRequested.emit)
             self._sfx_cards.append(c)
             self._sfx_list_lay.addWidget(c)
 

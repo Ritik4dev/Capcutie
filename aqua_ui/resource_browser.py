@@ -47,6 +47,7 @@ class CapCutResourceBrowser(QFrame):
         "Effects": [
             ("fx_visual", "Visual & Photo FX"),
             ("fx_capcut", "CapCut Built-In FX"),
+            ("tutorials", "202 Tutorials"),
             ("transitions", "Transitions"),
         ],
         "Cut & Zoom": [

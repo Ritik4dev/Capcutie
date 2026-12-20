@@ -265,6 +265,7 @@ def build_timeline_audio_mix(
     total_dur_sec: float,
     sfx_cues: list[dict[str, Any]] | None = None,
     sfx_dir: Path | None = None,
+    audio_clips: list[dict[str, Any]] | None = None,
     sr: int = 22050,
 ) -> np.ndarray:
     """Assemble full timeline float32 PCM in RAM from cached source audio + SFX hits."""
@@ -324,6 +325,38 @@ def build_timeline_audio_mix(
                 copy_n = min(arr.size, n_tot - d0)
                 if copy_n > 0:
                     out[d0 : d0 + copy_n] += arr[:copy_n] * vol
+
+    if audio_clips:
+        for clip in audio_clips:
+            ap_str = str(clip.get("path") or "").strip()
+            if not ap_str:
+                continue
+            ap = Path(ap_str)
+            if not ap.exists():
+                continue
+            try:
+                src_a = _read_wav_mono_f32(ap, sr) if ap.suffix.lower() == ".wav" else _decode_audio_pyav(ap, sr=sr)
+            except Exception:
+                continue
+            if src_a.size == 0:
+                continue
+            tl0 = max(0.0, float(clip.get("tl_start_sec", 0.0)))
+            tdur = max(0.02, float(clip.get("tl_dur_sec", float(src_a.size) / float(sr))))
+            s0 = max(0.0, float(clip.get("src_start_sec", 0.0)))
+            sdur = max(0.02, float(clip.get("src_dur_sec", tdur)))
+            i0 = max(0, int(round(s0 * sr)))
+            i1 = min(src_a.size, int(round((s0 + sdur) * sr)))
+            if i1 <= i0:
+                continue
+            chunk = src_a[i0:i1]
+            tgt_n = max(1, int(round(tdur * sr)))
+            if abs(tgt_n - chunk.size) > 2 and chunk.size > 1:
+                chunk = np.interp(np.linspace(0, chunk.size - 1, tgt_n), np.arange(chunk.size), chunk).astype(np.float32)
+            vol = max(0.0, min(1.8, float(clip.get("volume", 0.85))))
+            d0 = max(0, int(round(tl0 * sr)))
+            copy_n = min(chunk.size, n_tot - d0)
+            if copy_n > 0:
+                out[d0 : d0 + copy_n] += chunk[:copy_n] * vol
 
     peak = float(np.max(np.abs(out))) if out.size else 1.0
     if peak > 0.98:

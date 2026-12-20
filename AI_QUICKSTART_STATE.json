@@ -1,5 +1,5 @@
 {
-  "app_name": "Coffee — CapCut Studio",
+  "app_name": "Coffee \u2014 CapCut Studio",
   "repo_url": "https://github.com/Ritik4dev/Capcutie",
   "workspace_root": "c:/Users/ritik_kk99eyc/Downloads/asddf",
   "python_venv": "c:/Users/ritik_kk99eyc/Downloads/asddf/.venv/Scripts/python.exe",
@@ -13,7 +13,7 @@
   ],
   "verify_suite_path": "tests/verify_studio.py",
   "verify_command_powershell": "$env:QT_QPA_PLATFORM=\"offscreen\"; .\\.venv\\Scripts\\python.exe -u tests\\verify_studio.py",
-  "current_milestone": "AQUA PRO • NLE STUDIO + DECAM DK-1..DK-4 + 100 CapCut Features (#101-#200) Complete — Full Pro Text/Transcript/TTS engine (capcut_pro_text.py), Pro Audio/Stem/LUFS/Bus Mixer (capcut_pro_audio.py), Pro Vision/Optical-Flow/Stabilize/Planar/Retouch (capcut_pro_vision.py), 3D .cube LUTs/8-Band HSL/Wheels/Curves/Match Color (capcut_pro_color.py), Insert/Overwrite/Slip/Slide/Gap/Color-Tag Timeline Ops (capcut_pro_timeline_ops.py), Multi-Format Output/Relink/Collage/Batch Queue (capcut_pro_output.py), and AQUA PRO dialogs (aqua_ui/pro_features_panel.py).",
+  "current_milestone": "AQUA PRO \u2022 NLE STUDIO + DECAM DK-1..DK-4 + 100 CapCut Features (#101-#200) Complete \u2014 Full Pro Text/Transcript/TTS engine (capcut_pro_text.py), Pro Audio/Stem/LUFS/Bus Mixer (capcut_pro_audio.py), Pro Vision/Optical-Flow/Stabilize/Planar/Retouch (capcut_pro_vision.py), 3D .cube LUTs/8-Band HSL/Wheels/Curves/Match Color (capcut_pro_color.py), Insert/Overwrite/Slip/Slide/Gap/Color-Tag Timeline Ops (capcut_pro_timeline_ops.py), Multi-Format Output/Relink/Collage/Batch Queue (capcut_pro_output.py), and AQUA PRO dialogs (aqua_ui/pro_features_panel.py).",
   "capcut_9_9_internals": {
     "timeline_json_source_of_truth": "Timelines/<main_timeline_id>/draft_content.json synced alongside root draft_content.json, .bak, template-2.tmp, project.json, draft_meta_info.json, and root_meta_info.json via capcut_draft_ops._save_draft_json(). NEVER write only root draft_content.json.",
     "why_home_bounce_is_needed": "CapCut Desktop holds the open timeline in RAM and maintains a .locked marker file; external disk writes while open are ignored or overwritten on CapCut autosave. Therefore edits use run_with_safe_capcut_reload(): send Ctrl+Alt+Q -> wait for .locked=False AND status=='home' -> mutate JSON + move draft to index 0 in root_meta_info.json -> click thumbnail cover above HomePageDraftTitle:<name> (with double-click/Enter fallbacks) until .locked or status=='edit' confirms re-entry.",
@@ -48,7 +48,7 @@
     "effect_native_routes.py": "Single source of truth for explicitly mapped whole-recipe native CapCut approximations; currently standalone moody -> grade filter + vignette, with conditions and limitations.",
     "image_keying.py": "Preview-first still-image chroma key (sampled color, tolerance, feather, spill cleanup) and local MediaPipe person-background cutout; saves separate transparent PNG copies and never overwrites source images.",
     "asset_library.py": "Preview-first local Smart Assets picker: searchable recursive or single-folder image/video/audio/SVG browser, image/video/SVG preview, WAV playback with background transcode for compressed audio, source/license reminder with explicit user confirmation for non-local sources, user-opened Dooicons browser, and PNG conversion for SVG import; image_thumbnail() provides imported-bin thumbnails.",
-    "motion_templates.py": "Original Coffee multi-image motion-template catalog mapped to existing Coffee FX recipes; template plans support 2–10 images and editable media-card shape, fit, backing, corner, outline, shadow, pace, and shared timing-curve options.",
+    "motion_templates.py": "Original Coffee multi-image motion-template catalog mapped to existing Coffee FX recipes; template plans support 2\u201310 images and editable media-card shape, fit, backing, corner, outline, shadow, pace, and shared timing-curve options.",
     "sfx_planner.py": "Wyzowl SFX Kit index + custom user Trendy SFX folders, WAV transcode cache, ducking, Tone budgets, deterministic cause_id/cause_reason on PlannedSFX, per-draft sfx_overrides.json + apply_sfx_overrides().",
     "body_tracker.py": "MediaPipe face/hand/pose/selfie segmentation anchors with optional single or disjoint time windows, 10 spatial caption modes, windowed render_subject_cutout_overlay(..., time_window=...), and general ROI optical object tracking (track_object_roi, build_roi_follow_kfs).",
     "studio_preview.py": "5s/10s/15s proxy MP4+WAV preview renderers accelerated via proxy_cache + PyAV FrameServer, standalone full-timeline export_draft_to_mp4(), prepare_live_scene_bundle(), read_template_clip_visual_style(), render_recipe_preview(), and closed-loop spatial draft inspector inspect_draft_window().",
@@ -69,5 +69,18 @@
     "Never launch browser or CapCut UI just to take verification screenshots; run tests/verify_studio.py and ask user to inspect visually.",
     "Never install conflicting packages (like librosa) into .venv (protects numpy/opencv/mediapipe pins). yt-dlp==2026.12.06 is installed cleanly.",
     "Keep STARTER_PRESETS keys synchronized with CapCutStudioDock._gather_preset_config()."
+  ],
+  "version": "3.0.0",
+  "ai_cli_entrypoint": "coffee_cli.py",
+  "v3_upgrade_features": [
+    "unique_preview_paths",
+    "relativity_target_circle",
+    "compound_fx_breakdown_timeline",
+    "single_panel_adaptive_inspector",
+    "deep_mask_stroke_glow_kf",
+    "hinglish_whisper_multiline_captions",
+    "random_4_5_sfx_pool",
+    "202_tutorials_browser",
+    "coffee_cli_control_bus"
   ]
 }

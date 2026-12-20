@@ -465,6 +465,15 @@ class SmoothPanelTransitionStack(QStackedWidget):
         w = self.currentWidget()
         if w is None:
             return
+        from PySide6.QtOpenGLWidgets import QOpenGLWidget
+        if isinstance(w, QOpenGLWidget) or w.findChildren(QOpenGLWidget):
+            return
+        prev_anim = getattr(self, "_active_anim", None)
+        if prev_anim is not None:
+            try:
+                prev_anim.stop()
+            except RuntimeError:
+                pass
         eff = w.graphicsEffect()
         if not isinstance(eff, QGraphicsOpacityEffect):
             eff = QGraphicsOpacityEffect(w)
@@ -475,7 +484,17 @@ class SmoothPanelTransitionStack(QStackedWidget):
         anim.setStartValue(0.0)
         anim.setEndValue(1.0)
         anim.setEasingCurve(QEasingCurve.Type.OutCubic)
-        anim.finished.connect(lambda wid=w: wid.setGraphicsEffect(None))
+        self._active_anim = anim
+
+        def _done(wid: QWidget = w, a: QPropertyAnimation = anim) -> None:
+            if getattr(self, "_active_anim", None) is a:
+                self._active_anim = None
+            try:
+                wid.setGraphicsEffect(None)
+            except RuntimeError:
+                pass
+
+        anim.finished.connect(_done)
         anim.start(QPropertyAnimation.DeletionPolicy.DeleteWhenStopped)
 
 

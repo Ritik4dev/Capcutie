@@ -50,6 +50,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFileDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QHeaderView,
     QInputDialog,
@@ -981,6 +982,7 @@ class LiveVideoPlayerWidget(QFrame):
     layerSelected = Signal(str, str)
     layerEdited = Signal(str, str, object, bool)
     layerContextRequested = Signal(str, str, object)
+    targetPointConfirmed = Signal(float, float)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -1013,7 +1015,7 @@ class LiveVideoPlayerWidget(QFrame):
 
         hdr.addWidget(QLabel("Clip:"))
         self.dur_combo = QComboBox()
-        self.dur_combo.addItems(["5s", "10s", "15s"])
+        self.dur_combo.addItems(["5s", "10s", "15s", "Full"])
         self.dur_combo.setCurrentIndex(0)
         hdr.addWidget(self.dur_combo)
 
@@ -1054,6 +1056,8 @@ class LiveVideoPlayerWidget(QFrame):
         self.video_lbl.layerSelected.connect(self.layerSelected.emit)
         self.video_lbl.layerEdited.connect(self.layerEdited.emit)
         self.video_lbl.layerContextRequested.connect(self.layerContextRequested.emit)
+        if hasattr(self.video_lbl, "targetPointConfirmed"):
+            self.video_lbl.targetPointConfirmed.connect(self.targetPointConfirmed.emit)
         b_lay.addWidget(self.video_lbl, 1)
 
         ctrl = QHBoxLayout()
@@ -1071,8 +1075,8 @@ class LiveVideoPlayerWidget(QFrame):
         ctrl.addWidget(self.time_lbl)
 
         self.canvas_mode_combo = QComboBox()
-        self.canvas_mode_combo.addItems(["View", "📍 Pick Point", "⬜ Drag Zoom", "Edit Headline"])
-        self.canvas_mode_combo.setToolTip("Choose a canvas interaction: set a point, draw a zoom target, or move/scale/rotate the selected headline or photo")
+        self.canvas_mode_combo.addItems(["View", "🎯 Target Circle", "📍 Pick Point", "⬜ Drag Zoom", "Edit Headline"])
+        self.canvas_mode_combo.setToolTip("Choose a canvas interaction: target circle reticle, set a point, draw a zoom target, or move/scale/rotate the selected headline or photo")
         self.canvas_mode_combo.currentTextChanged.connect(self._on_canvas_mode_changed)
         ctrl.addWidget(self.canvas_mode_combo)
 
@@ -1109,7 +1113,9 @@ class LiveVideoPlayerWidget(QFrame):
         self._live_speed_mul = 1.0
 
     def _on_canvas_mode_changed(self, txt: str) -> None:
-        if "Pick Point" in txt:
+        if "Target Circle" in txt:
+            self.video_lbl.set_interaction_mode("target_circle")
+        elif "Pick Point" in txt:
             self.video_lbl.set_interaction_mode("pick_point")
         elif "Drag Zoom" in txt:
             self.video_lbl.set_interaction_mode("drag_zoom_box")
@@ -1118,9 +1124,19 @@ class LiveVideoPlayerWidget(QFrame):
         else:
             self.video_lbl.set_interaction_mode("view")
 
+    def set_target_circle_mode(self, enabled: bool = True) -> None:
+        idx = self.canvas_mode_combo.findText("Target Circle", Qt.MatchFlag.MatchContains)
+        if enabled and idx >= 0:
+            self.canvas_mode_combo.setCurrentIndex(idx)
+        elif not enabled:
+            self.canvas_mode_combo.setCurrentIndex(0)
+
     def duration_seconds(self) -> float:
+        txt = self.dur_combo.currentText().strip().lower()
+        if txt == "full":
+            return 3600.0
         try:
-            return float(self.dur_combo.currentText().rstrip("s"))
+            return float(txt.rstrip("s"))
         except Exception:
             return 5.0
 
@@ -1256,6 +1272,7 @@ class LiveVideoPlayerWidget(QFrame):
 
     def play(self) -> None:
         if self._total_frames <= 0:
+            self.preview_draft_requested.emit()
             return
         if self._frame_idx >= self._total_frames - 1:
             self._frame_idx = 0
@@ -1367,6 +1384,33 @@ class LiveVideoPlayerWidget(QFrame):
         self.title_lbl.setText(f"Scrub: {title}")
         self.set_collapsed(False)
         self._render_frame()
+
+    def seek_live_time(self, tl_sec: float, rgb: Any, eval_state: Any = None) -> None:
+        """Jump playhead to ``tl_sec`` while preserving loaded timeline playback range."""
+        if self._playing:
+            self.stop()
+        if self._live_scene is None or self._frame_server is None or self._total_frames <= 1:
+            self.show_still_rgb(rgb, f"Playhead {tl_sec:.2f}s", eval_state)
+            return
+        tl_clamped = max(0.0, min(self._live_scene.duration_sec, float(tl_sec)))
+        win_dur = (self._total_frames / max(1.0, self._fps)) * self._live_speed_mul
+        if tl_clamped < self._live_start_sec or tl_clamped > self._live_start_sec + win_dur:
+            self._live_start_sec = max(0.0, min(max(0.0, self._live_scene.duration_sec - 0.25), tl_clamped))
+            self._frame_idx = 0
+        else:
+            rel_s = tl_clamped - self._live_start_sec
+            idx = int(round((rel_s / max(0.1, self._live_speed_mul)) * self._fps))
+            self._frame_idx = max(0, min(self._total_frames - 1, idx))
+        self.seek_slider.blockSignals(True)
+        self.seek_slider.setRange(0, max(0, self._total_frames - 1))
+        self.seek_slider.setValue(self._frame_idx)
+        self.seek_slider.blockSignals(False)
+        cur_s = (self._frame_idx / max(1.0, self._fps)) * self._live_speed_mul
+        tot_s = (self._total_frames / max(1.0, self._fps)) * self._live_speed_mul
+        self.time_lbl.setText(f"{cur_s:.1f}s / {tot_s:.1f}s")
+        self.title_lbl.setText(f"GPU Monitor · {tl_clamped:.2f}s")
+        self.set_collapsed(False)
+        self._display_rgb_frame(rgb, eval_state)
 
     def show_still_rgb(self, rgb: Any, title: str, eval_state: Any = None) -> None:
         """Display an in-RAM RGB ndarray frame directly on the GPU canvas in <1 ms."""
@@ -1555,7 +1599,10 @@ class CapCutStudioDock(QWidget):
             pass
 
     def _bring_to_front(self) -> None:
-        self.showNormal()
+        if self.isMinimized():
+            self.showNormal()
+        elif not self.isVisible():
+            self.show()
         self.raise_()
         self.activateWindow()
 
@@ -1625,7 +1672,8 @@ class CapCutStudioDock(QWidget):
         self.import_btn.setFixedHeight(26)
         self.import_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         imp_menu = QMenu(self.import_btn)
-        imp_menu.addAction("Import Video (New Standalone Project)...", lambda: self._create_draft_dialog(standalone=True))
+        imp_menu.addAction("Import Video (New Project)...", lambda: self._create_draft_dialog(standalone=True))
+        imp_menu.addAction("New Blank Project (9:16 / 16:9)...", self._create_blank_project_dialog)
         imp_menu.addAction("Import CapCut Draft Folder...", self._import_draft_folder_dialog)
         imp_menu.addAction("Import Draft Package (.zip)...", self._import_draft_zip_dialog)
         imp_menu.addSeparator()
@@ -1643,6 +1691,15 @@ class CapCutStudioDock(QWidget):
             tb.setToolTip(tip)
             tb.clicked.connect(slot)
             bar_lay.addWidget(tb)
+
+        self.single_panel_btn = QPushButton("▣ Split")
+        self.single_panel_btn.setObjectName("AquaToolBtn")
+        self.single_panel_btn.setCheckable(True)
+        self.single_panel_btn.setChecked(False)
+        self.single_panel_btn.setFixedHeight(26)
+        self.single_panel_btn.setToolTip("Toggle CapCut Single-Panel Adaptive Context (off) vs Side-by-Side Split Inspector (on)")
+        self.single_panel_btn.toggled.connect(lambda chk: self._set_single_panel_mode(not chk))
+        bar_lay.addWidget(self.single_panel_btn)
 
         # MASTER SECTION Switcher (clean zero-clone top categories arranged CapCut-style)
         self.workspace_switcher = SmoothSectionSwitcher(("Media", "Audio", "Text", "Effects", "Cut & Zoom", "Templates"), compact=False)
@@ -1711,7 +1768,7 @@ class CapCutStudioDock(QWidget):
         ref_btn.clicked.connect(self._refresh_drafts)
         row1.addWidget(ref_btn)
         new_btn = QPushButton("+ Video Draft")
-        new_btn.clicked.connect(self._create_draft_dialog)
+        new_btn.clicked.connect(lambda: self._create_draft_dialog(standalone=True))
         row1.addWidget(new_btn)
         self.undo_btn = QPushButton("↩ Undo (0)")
         self.undo_btn.clicked.connect(self._undo_last_snapshot)
@@ -1812,6 +1869,7 @@ class CapCutStudioDock(QWidget):
         self.booster_vault.autoTranscribeRequested.connect(self._transcribe_for_captions)
         self.booster_vault.reelExtractRequested.connect(self._on_aqua_reel_extract)
         self.booster_vault.sfxPlaceRequested.connect(self._on_aqua_sfx_place)
+        self.booster_vault.sfxHoverRequested.connect(self._play_sfx_by_id)
         self.booster_vault.clipCutActionRequested.connect(self._on_aqua_clip_cut)
         self.booster_vault.restyleVariationRequested.connect(self._on_aqua_restyle)
         self.booster_vault.openLegacyToolRequested.connect(self._toggle_tool)
@@ -1828,19 +1886,45 @@ class CapCutStudioDock(QWidget):
             self.resource_browser.register_page(k, self.text_studio)
         for k in ("assets", "sfx_lib", "tscaps", "fx_visual", "fx_capcut", "cut", "reframe", "zoom", "clone"):
             self.resource_browser.register_page(k, classic_wrap)
+        self.tutorials_browser_page = self._build_tutorials_browser_page()
+        self.resource_browser.register_page("tutorials", self.tutorials_browser_page)
         self.resource_browser.subtopicSelected.connect(self._on_resource_subtopic_selected)
         self.resource_browser.set_master_section("Templates", "presets")
 
+        self._single_panel_mode = True
         self.left_mode_stack = QStackedWidget()
         self.left_mode_stack.addWidget(self.resource_browser)
 
+        # Page 1 of Left Panel: Adaptive Context Inspector (CapCut style — replaces library cleanly without extra column)
+        self._context_inspector_host = QWidget()
+        cih_lay = QVBoxLayout(self._context_inspector_host)
+        cih_lay.setContentsMargins(0, 0, 0, 0)
+        cih_lay.setSpacing(4)
+        cih_hdr = QFrame()
+        cih_hdr.setStyleSheet("QFrame { background: rgba(56, 189, 248, 0.12); border-bottom: 1px solid rgba(56, 189, 248, 0.25); }")
+        cih_hlay = QHBoxLayout(cih_hdr)
+        cih_hlay.setContentsMargins(8, 4, 8, 4)
+        self.context_back_btn = QPushButton("← Back to Library")
+        self.context_back_btn.setObjectName("AquaToolBtn")
+        self.context_back_btn.clicked.connect(lambda: self._show_context_inspector(False))
+        cih_hlay.addWidget(self.context_back_btn)
+        self.context_title_lbl = QLabel("Active Element Settings")
+        self.context_title_lbl.setStyleSheet("color: #7DD3FC; font-size: 11px; font-weight: 600;")
+        cih_hlay.addWidget(self.context_title_lbl, 1)
+        cih_lay.addWidget(cih_hdr)
+        self._context_inspector_slot = QVBoxLayout()
+        self._context_inspector_slot.setContentsMargins(0, 0, 0, 0)
+        cih_lay.addLayout(self._context_inspector_slot, 1)
+        self.left_mode_stack.addWidget(self._context_inspector_host)
+
         # Center-Left: Source & Effect Controls (+ embedded Layer & Effect Inspector)
+        self._active_fx_source: str = "claude"
         self.inspector_panel = nlew.ContextualInspectorPanel()
         self.inspector_panel.propertyChanged.connect(self._on_canvas_layer_edited)
         self.inspector_panel.globalOverrideChanged.connect(self._on_inspector_global_override)
         self.inspector_panel.deleteLayerRequested.connect(self._on_inspector_delete_layer)
         self.inspector_panel.effectParamChanged.connect(self._on_inspector_effect_param_changed)
-        self.inspector_panel.effectApplyRequested.connect(self._apply_effects)
+        self.inspector_panel.effectApplyRequested.connect(self._apply_inspector_selected_effect)
         self.inspector_panel.keyframeToggleRequested.connect(self._on_inspector_keyframe_toggled)
         self.inspector_panel.audioParamChanged.connect(self._on_inspector_audio_changed)
         self.inspector_panel.trackingRequested.connect(self._on_inspector_tracking_requested)
@@ -1848,6 +1932,8 @@ class CapCutStudioDock(QWidget):
 
         self.effect_controls = SourceEffectControlsPanel(self.inspector_panel)
         self.effect_controls.transformParamChanged.connect(self._on_effect_controls_transform)
+        self.effect_controls.blendModeChanged.connect(lambda bm: self._on_inspector_global_override("fx", {"blend_mode": bm}))
+        self.effect_controls.keyframeToggleRequested.connect(self._on_inspector_keyframe_toggled)
         self.effect_controls.playheadScrubRequested.connect(lambda t: self._on_applied_layer_time_selected(t, "Playhead", ""))
         self.effect_controls.speedCurveAdjusted.connect(self._on_speed_curve_adjusted_live)
         if hasattr(self.effect_controls, "history_panel"):
@@ -1856,7 +1942,8 @@ class CapCutStudioDock(QWidget):
         # Wire Media Bin / Shapes / Transitions browser signals (#89-#91)
         if hasattr(self.booster_vault, "media_bin"):
             mb = self.booster_vault.media_bin
-            mb.importMediaRequested.connect(self._import_overlay_at_playhead)
+            mb.importMediaRequested.connect(self._import_media_smart)
+            mb.mediaActivated.connect(self._on_media_bin_activated)
             mb.transitionChosen.connect(lambda tr_id: self._apply_quick_transition_by_name(tr_id))
             mb.shapeChosen.connect(lambda sid: self._add_quick_shape_overlay(sid))
 
@@ -1868,6 +1955,7 @@ class CapCutStudioDock(QWidget):
         self.studio_monitor.layerSelected.connect(self._on_canvas_layer_selected)
         self.studio_monitor.layerEdited.connect(self._on_canvas_layer_edited)
         self.studio_monitor.layerContextRequested.connect(self._on_canvas_layer_context)
+        self.studio_monitor.targetPointConfirmed.connect(self._on_target_circle_confirmed)
         self.studio_monitor.playbackTimeChanged.connect(self._on_aqua_monitor_time_changed)
         self._draft_action_buttons.append(self.studio_monitor.prev_draft_btn)
         self.aqua_monitor_panel = AquaProgramMonitorPanel(self.studio_monitor)
@@ -1891,6 +1979,8 @@ class CapCutStudioDock(QWidget):
         self.pro_timeline.clipActionRequested.connect(self._on_timeline_clip_action)
         self.pro_timeline.mediaDroppedAt.connect(self._on_timeline_media_dropped)
         self.pro_timeline.trackStateChanged.connect(self._on_timeline_track_state_changed)
+        self.pro_timeline.trackReordered.connect(self._on_timeline_track_reordered)
+        self.pro_timeline.compoundDoubleClicked.connect(self._on_timeline_compound_double_clicked)
 
         self.timeline_cursor_lbl = QLabel("Timeline synced")
         self.timeline_cursor_lbl.hide()
@@ -1933,7 +2023,8 @@ class CapCutStudioDock(QWidget):
         self.main_grid_splitter.addWidget(self.tools_pane)
         self.main_grid_splitter.addWidget(self.right_v_splitter)
         self.tools_pane.bind_splitter(self.main_grid_splitter, 0)
-        self.main_grid_splitter.setSizes([370, 950])
+        self.main_grid_splitter.setSizes([410, 950])
+        self._set_single_panel_mode(True)
 
         self.tools_pane.maximizeRequested.connect(lambda: self._maximize_workspace_pane("tools"))
         self.monitor_pane.maximizeRequested.connect(lambda: self._maximize_workspace_pane("monitor"))
@@ -2787,50 +2878,50 @@ class CapCutStudioDock(QWidget):
         p_ctrl.addWidget(self.fx_behind_person_chk)
         cp_lay.addLayout(p_ctrl)
 
-        card_style_1 = QHBoxLayout()
-        card_style_1.setSpacing(6)
-        card_style_1.addWidget(QLabel("Card ratio:"))
+        card_style_grid = QGridLayout()
+        card_style_grid.setSpacing(6)
+        card_style_grid.addWidget(QLabel("Ratio:"), 0, 0)
         self.fx_card_ratio_combo = QComboBox()
         for label, ratio in (("9:16", 9 / 16), ("1:1", 1.0), ("4:3", 4 / 3), ("16:9", 16 / 9)):
             self.fx_card_ratio_combo.addItem(label, ratio)
         self.fx_card_ratio_combo.setToolTip("Choose each image card's shape; this does not change the CapCut project canvas.")
-        card_style_1.addWidget(self.fx_card_ratio_combo)
-        card_style_1.addWidget(QLabel("Media:"))
+        card_style_grid.addWidget(self.fx_card_ratio_combo, 0, 1)
+
+        card_style_grid.addWidget(QLabel("Media:"), 0, 2)
         self.fx_card_fit_combo = QComboBox()
         self.fx_card_fit_combo.addItem("Fill", "fill")
         self.fx_card_fit_combo.addItem("Fit", "fit")
         self.fx_card_fit_combo.setToolTip("Fill crops to the card. Fit preserves the full image inside the card.")
-        card_style_1.addWidget(self.fx_card_fit_combo)
-        card_style_1.addWidget(QLabel("Backing:"))
+        card_style_grid.addWidget(self.fx_card_fit_combo, 0, 3)
+
+        card_style_grid.addWidget(QLabel("Backing:"), 1, 0)
         self.fx_card_bg_combo = QComboBox()
         self.fx_card_bg_combo.addItem("Transparent", "transparent")
         self.fx_card_bg_combo.addItem("Charcoal", "dark")
         self.fx_card_bg_combo.addItem("Light", "light")
         self.fx_card_bg_combo.addItem("Accent", "accent")
         self.fx_card_bg_combo.setToolTip("Used in the unused area when Media is set to Fit.")
-        card_style_1.addWidget(self.fx_card_bg_combo, 1)
-        cp_lay.addLayout(card_style_1)
+        card_style_grid.addWidget(self.fx_card_bg_combo, 1, 1)
 
-        card_style_2 = QHBoxLayout()
-        card_style_2.setSpacing(6)
-        card_style_2.addWidget(QLabel("Corners:"))
+        card_style_grid.addWidget(QLabel("Corners:"), 1, 2)
         self.fx_card_corner_spin = QDoubleSpinBox()
         self.fx_card_corner_spin.setRange(0.0, 0.20)
         self.fx_card_corner_spin.setSingleStep(0.01)
         self.fx_card_corner_spin.setValue(0.07)
         self.fx_card_corner_spin.setToolTip("Corner roundness as a fraction of the card width.")
-        card_style_2.addWidget(self.fx_card_corner_spin)
-        card_style_2.addWidget(QLabel("Outline px:"))
+        card_style_grid.addWidget(self.fx_card_corner_spin, 1, 3)
+
+        card_style_grid.addWidget(QLabel("Outline px:"), 2, 0)
         self.fx_card_outline_spin = QSpinBox()
         self.fx_card_outline_spin.setRange(0, 16)
         self.fx_card_outline_spin.setValue(2)
         self.fx_card_outline_spin.setToolTip("Outline color follows the Accent color above; set 0 to hide it.")
-        card_style_2.addWidget(self.fx_card_outline_spin)
+        card_style_grid.addWidget(self.fx_card_outline_spin, 2, 1)
+
         self.fx_card_shadow_chk = QCheckBox("Shadow")
         self.fx_card_shadow_chk.setChecked(True)
-        card_style_2.addWidget(self.fx_card_shadow_chk)
-        card_style_2.addStretch(1)
-        cp_lay.addLayout(card_style_2)
+        card_style_grid.addWidget(self.fx_card_shadow_chk, 2, 2, 1, 2)
+        cp_lay.addLayout(card_style_grid)
 
         card_style_3 = QHBoxLayout()
         card_style_3.setSpacing(6)
@@ -2845,6 +2936,47 @@ class CapCutStudioDock(QWidget):
         card_style_3.addStretch(1)
         cp_lay.addLayout(card_style_3)
         cust_lay.addWidget(self.fx_card_panel)
+
+        # Target Tracking + Relativity Scaling + Master Size / Speed Sliders
+        rel_row = QHBoxLayout()
+        rel_row.setSpacing(6)
+        self.fx_target_pick_btn = QPushButton("🎯 Pick Target")
+        self.fx_target_pick_btn.setToolTip("Show interactive circle reticle on Program Monitor; drag over face/hand/object and click ✓ Track")
+        self.fx_target_pick_btn.clicked.connect(self._activate_fx_target_circle_mode)
+        rel_row.addWidget(self.fx_target_pick_btn)
+        self.fx_relativity_badge = QLabel("Relativity: Auto (1.00×)")
+        self.fx_relativity_badge.setStyleSheet("color: #38BDF8; font-size: 10px; font-weight: 600;")
+        rel_row.addWidget(self.fx_relativity_badge, 1)
+        self.fx_stack_chk = QCheckBox("Keep existing FX")
+        self.fx_stack_chk.setChecked(True)
+        self.fx_stack_chk.setToolTip("Add effect at playhead without erasing effects at other timestamps")
+        rel_row.addWidget(self.fx_stack_chk)
+        cust_lay.addLayout(rel_row)
+
+        master_row = QHBoxLayout()
+        master_row.setSpacing(6)
+        master_row.addWidget(QLabel("Master Size:"))
+        self.fx_master_size_slider = QSlider(Qt.Orientation.Horizontal)
+        self.fx_master_size_slider.setRange(50, 200)
+        self.fx_master_size_slider.setValue(100)
+        self.fx_master_size_slider.setToolTip("Proportional scale of all cards, radius & overlays (relativity multiplier)")
+        master_row.addWidget(self.fx_master_size_slider, 1)
+        self.fx_master_size_val = QLabel("100%")
+        self.fx_master_size_val.setFixedWidth(36)
+        self.fx_master_size_slider.valueChanged.connect(lambda v: self.fx_master_size_val.setText(f"{v}%"))
+        master_row.addWidget(self.fx_master_size_val)
+
+        master_row.addWidget(QLabel("FX Speed:"))
+        self.fx_master_speed_slider = QSlider(Qt.Orientation.Horizontal)
+        self.fx_master_speed_slider.setRange(40, 200)
+        self.fx_master_speed_slider.setValue(100)
+        self.fx_master_speed_slider.setToolTip("Master animation playback speed inside the FX window")
+        master_row.addWidget(self.fx_master_speed_slider, 1)
+        self.fx_master_speed_val = QLabel("100%")
+        self.fx_master_speed_val.setFixedWidth(36)
+        self.fx_master_speed_slider.valueChanged.connect(lambda v: self.fx_master_speed_val.setText(f"{v}%"))
+        master_row.addWidget(self.fx_master_speed_val)
+        cust_lay.addLayout(master_row)
 
         # Collapsible Advanced & Multi-Effect Queue (tucked cleanly out of the way by default)
         self.fx_adv_toggle = QToolButton()
@@ -3012,6 +3144,12 @@ class CapCutStudioDock(QWidget):
         self._draft_action_buttons.append(clr_nat_fx_btn)
         cc_time_row.addWidget(clr_nat_fx_btn)
 
+        prev_nat_fx_btn = QPushButton("▶ Preview")
+        prev_nat_fx_btn.setToolTip("Render 5s/10s/15s proxy preview of this CapCut Built-In FX in Program Monitor")
+        prev_nat_fx_btn.clicked.connect(self._preview_native_capcut_fx_video)
+        self._draft_action_buttons.append(prev_nat_fx_btn)
+        cc_time_row.addWidget(prev_nat_fx_btn)
+
         add_nat_fx_btn = QPushButton("+ Add CapCut Effect")
         add_nat_fx_btn.setObjectName("PrimaryBtn")
         add_nat_fx_btn.clicked.connect(self._add_native_capcut_fx_track)
@@ -3036,6 +3174,7 @@ class CapCutStudioDock(QWidget):
         self.fx_studio_monitor.setObjectName("EffectsPreviewMonitor")
         self.fx_studio_monitor.preview_draft_requested.connect(self._preview_fx_saved_draft_timeline)
         self.fx_studio_monitor.layerTransformChanged.connect(self._on_fx_headline_transform_changed)
+        self.fx_studio_monitor.targetPointConfirmed.connect(self._on_target_circle_confirmed)
         self.fx_studio_monitor.playbackTimeChanged.connect(self._on_fx_monitor_time_changed)
         self.fx_studio_monitor.zoomBoxPicked.connect(
             lambda cx, cy, pct: self._on_monitor_zoom_box_picked(cx, cy, pct, self.fx_studio_monitor)
@@ -3060,6 +3199,9 @@ class CapCutStudioDock(QWidget):
 
         self._fx_preview_window: tuple[float, float] | None = None
         self._fx_preview_is_effect = False
+        self._fx_target_anchor: tuple[float, float] | None = None
+        self._fx_relativity_scale: float = 1.0
+        self._fx_relativity_info: dict[str, Any] = {}
         self._fx_transform_target = "headline"
         self._fx_current_headline_transform = {"x": 0.0, "y": 0.35, "scale": 1.0, "rotation": 0.0}
         self._fx_current_card_transform = {"x": 0.0, "y": 0.0, "scale": 1.0, "rotation": 0.0}
@@ -3119,6 +3261,16 @@ class CapCutStudioDock(QWidget):
         self.sfx_pin_auto_chk.setToolTip("Automatically attach your pinned Caption SFX whenever applying TS Caps")
         self.sfx_pin_auto_chk.toggled.connect(self._on_pinned_sfx_auto_toggled)
         pin_row.addWidget(self.sfx_pin_auto_chk)
+
+        pool_add_btn = QPushButton("+ 4-5 Pool")
+        pool_add_btn.setToolTip("Add selected SFX (or up to 5 bookmarks) to the non-repeating Caption Random Pool")
+        pool_add_btn.clicked.connect(self._add_to_sfx_pool)
+        pin_row.addWidget(pool_add_btn)
+
+        self.sfx_pool_mode_chk = QCheckBox("Random Pool")
+        self.sfx_pool_mode_chk.setToolTip("Cycle non-repeating across 4-5 pooled SFX on every caption instead of repeating 1 SFX")
+        self.sfx_pool_mode_chk.toggled.connect(self._on_sfx_pool_mode_toggled)
+        pin_row.addWidget(self.sfx_pool_mode_chk)
         lay.addLayout(pin_row)
 
         self.sfx_pin_lbl = QLabel("Pinned: Caption=pop-small-in · Cut=whoosh-fast-soft")
@@ -3166,11 +3318,19 @@ class CapCutStudioDock(QWidget):
         self.sfx_visual_gallery = vw.VisualEffectGalleryWidget(show_bookmark=True, show_pinned_filter=False)
         self.sfx_visual_gallery.setMinimumHeight(140)
         self.sfx_visual_gallery.setMaximumHeight(175)
+        self._sfx_hover_pending: dict[str, Any] | None = None
+        self._sfx_hover_timer = QTimer(self)
+        self._sfx_hover_timer.setSingleShot(True)
+        self._sfx_hover_timer.setInterval(190)
+        self._sfx_hover_timer.timeout.connect(lambda: self._play_sfx_entry(self._sfx_hover_pending) if isinstance(self._sfx_hover_pending, dict) else None)
+        self.sfx_visual_gallery.itemHovered.connect(self._schedule_sfx_hover_audition)
         self.sfx_visual_gallery.itemSelected.connect(self._on_sfx_gallery_selected)
         self.sfx_visual_gallery.itemActivated.connect(self._on_sfx_gallery_activated)
         snd_lay.addWidget(self.sfx_visual_gallery)
 
         self.sfx_list = QListWidget()
+        self.sfx_list.setMouseTracking(True)
+        self.sfx_list.itemEntered.connect(lambda it: self._schedule_sfx_hover_audition("", it.data(Qt.ItemDataRole.UserRole) or {}))
         self.sfx_list.setMinimumHeight(88)
         snd_lay.addWidget(self.sfx_list)
 
@@ -3295,6 +3455,28 @@ class CapCutStudioDock(QWidget):
         exp_srt_btn.clicked.connect(self._export_srt_dialog)
         r1.addWidget(exp_srt_btn)
         seg_lay.addLayout(r1)
+
+        r1_lang = QHBoxLayout()
+        r1_lang.addWidget(QLabel("Speech Lang:"))
+        self.cap_lang_combo = QComboBox()
+        for lbl_l, code_l in (
+            ("Auto Detect", "auto"),
+            ("Hinglish (Roman Hindi+Eng)", "hinglish"),
+            ("Hindi (हिन्दी)", "hi"),
+            ("English", "en"),
+            ("Spanish", "es"),
+        ):
+            self.cap_lang_combo.addItem(lbl_l, code_l)
+        self.cap_lang_combo.setToolTip("Choose Hinglish for Romanized Hindi + English Whisper transcription")
+        r1_lang.addWidget(self.cap_lang_combo, 1)
+
+        r1_lang.addWidget(QLabel("Lines / cue:"))
+        self.cap_lines_spin = QSpinBox()
+        self.cap_lines_spin.setRange(1, 3)
+        self.cap_lines_spin.setValue(1)
+        self.cap_lines_spin.setToolTip("Split a cue across 1–3 stacked animated lines over the same cue duration")
+        r1_lang.addWidget(self.cap_lines_spin)
+        seg_lay.addLayout(r1_lang)
 
         r_seg = QHBoxLayout()
         r_seg.addWidget(QLabel("Words / line:"))
@@ -3441,30 +3623,63 @@ class CapCutStudioDock(QWidget):
         mode_row.addWidget(cap_adv_btn)
         sty_lay.addLayout(mode_row)
 
-        # Quick interactive front-and-center controls
+        # Quick interactive front-and-center controls (clean 2-row vertical stack)
         nat_row = QHBoxLayout()
         nat_row.addWidget(QLabel("Perspective:"))
         self.cap_body_mode = QComboBox()
         self.cap_body_mode.addItems(list(bt.SPATIAL_MODES))
         self.cap_body_mode.setToolTip("Spatial anchor / perspective relative to speaker, hand, empty space, custom point, or behind subject cutout")
-        nat_row.addWidget(self.cap_body_mode)
+        nat_row.addWidget(self.cap_body_mode, 1)
 
-        pick_cap_pt_btn = QPushButton("📍 Pick Point on Video")
+        pick_cap_pt_btn = QPushButton("📍 Pick Point")
         pick_cap_pt_btn.setToolTip("Click directly on the video frame in Studio Monitor to set your Custom Origin (X, Y)")
         pick_cap_pt_btn.clicked.connect(self._activate_pick_point_mode)
         nat_row.addWidget(pick_cap_pt_btn)
+        sty_lay.addLayout(nat_row)
 
+        nat_row2 = QHBoxLayout()
         self.cap_word_pop = QCheckBox("1 Word / Clip")
         self.cap_word_pop.setChecked(False)
         self.cap_word_pop.setToolTip("Explode each cue into rapid single-word animated clips on the CapCut track")
-        nat_row.addWidget(self.cap_word_pop)
-
+        nat_row2.addWidget(self.cap_word_pop)
         self.cap_inline_hl = QCheckBox("Inline Words")
         self.cap_inline_hl.setChecked(True)
         self.cap_inline_hl.setToolTip("Highlight keywords/numbers inline inside multi-word lines instead of coloring the whole line")
         self.cap_inline_hl.toggled.connect(lambda _: self._update_caption_preview(animate=False))
-        nat_row.addWidget(self.cap_inline_hl)
-        sty_lay.addLayout(nat_row)
+        nat_row2.addWidget(self.cap_inline_hl)
+        self.cap_apply_all_chk = QCheckBox("Apply to all captions")
+        self.cap_apply_all_chk.setChecked(True)
+        self.cap_apply_all_chk.setToolTip("Checked: update line colors/animations across all cues; Unchecked: keep Cue Overrides isolated")
+        nat_row2.addWidget(self.cap_apply_all_chk)
+        sty_lay.addLayout(nat_row2)
+
+        ml_row = QHBoxLayout()
+        ml_row.setSpacing(4)
+        ml_row.addWidget(QLabel("Lines 1-3:"))
+        self.cap_line_anims: list[QComboBox] = []
+        self.cap_line_cols: list[QLineEdit] = []
+        for l_idx, (def_c, def_a) in enumerate((("#FFFFFF", "pop-in"), ("#38BDF8", "rise-in"), ("#FFD60A", "snap-in")), start=1):
+            c_ed = QLineEdit(def_c)
+            c_ed.setMaximumWidth(62)
+            c_ed.setToolTip(f"Line {l_idx} color hex")
+            a_cb = QComboBox()
+            a_cb.addItems(["pop-in", "rise-in", "snap-in", "slam-in", "slide-in", "fade-in"])
+            a_cb.setCurrentText(def_a)
+            a_cb.setToolTip(f"Line {l_idx} animation")
+            ml_row.addWidget(c_ed)
+            ml_row.addWidget(a_cb)
+            self.cap_line_cols.append(c_ed)
+            self.cap_line_anims.append(a_cb)
+        sty_lay.addLayout(ml_row)
+
+        sfx_cap_row = QHBoxLayout()
+        sfx_cap_row.addWidget(QLabel("Caption SFX:"))
+        self.cap_sfx_mode_combo = QComboBox()
+        self.cap_sfx_mode_combo.addItem("None (unless Audio pinned)", "auto")
+        self.cap_sfx_mode_combo.addItem("Default Pinned SFX", "single")
+        self.cap_sfx_mode_combo.addItem("Random Pool (4-5 SFX)", "random_pool")
+        sfx_cap_row.addWidget(self.cap_sfx_mode_combo, 1)
+        sty_lay.addLayout(sfx_cap_row)
 
         p_row = QHBoxLayout()
         p_row.addWidget(QLabel("Preset:"))
@@ -3482,29 +3697,31 @@ class CapCutStudioDock(QWidget):
         p_row.addWidget(next_p_btn)
         sty_lay.addLayout(p_row)
 
-        kit_row = QHBoxLayout()
-        kit_row.addWidget(QLabel("Font Pair:"))
+        kit_row1 = QHBoxLayout()
+        kit_row1.addWidget(QLabel("Font Pair:"))
         self.cap_font_pair_combo = QComboBox()
         for _ft in font_tpl.list_templates():
             self.cap_font_pair_combo.addItem(f"{_ft['label']} ({_ft['mood']})", _ft["id"])
         self.cap_font_pair_combo.setToolTip("Apply a curated @viewcci hook + highlight font pair and sizing")
-        kit_row.addWidget(self.cap_font_pair_combo, 1)
+        kit_row1.addWidget(self.cap_font_pair_combo, 1)
         use_pair_btn = QPushButton("Use Pair")
         use_pair_btn.clicked.connect(self._apply_selected_font_pair)
-        kit_row.addWidget(use_pair_btn)
+        kit_row1.addWidget(use_pair_btn)
+        sty_lay.addLayout(kit_row1)
 
-        kit_row.addWidget(QLabel("Creator Kit:"))
+        kit_row2 = QHBoxLayout()
+        kit_row2.addWidget(QLabel("Creator Kit:"))
         self.cap_edit_kit_combo = QComboBox()
         for _ep in edit_kit.list_presets():
             self.cap_edit_kit_combo.addItem(_ep["label"], _ep["id"])
         self.cap_edit_kit_combo.setToolTip("One-click Caption + @viewcci Font Pair + CapCut Transition + SFX Kit")
-        kit_row.addWidget(self.cap_edit_kit_combo, 1)
+        kit_row2.addWidget(self.cap_edit_kit_combo, 1)
         app_kit_btn = QPushButton("Apply Kit")
         app_kit_btn.setToolTip("Write captions (if loaded), transitions, and cut SFX from this Creator Kit to CapCut")
         app_kit_btn.clicked.connect(self._apply_selected_edit_kit)
         self._draft_action_buttons.append(app_kit_btn)
-        kit_row.addWidget(app_kit_btn)
-        sty_lay.addLayout(kit_row)
+        kit_row2.addWidget(app_kit_btn)
+        sty_lay.addLayout(kit_row2)
 
         cl_row1 = QHBoxLayout()
         cl_row1.addWidget(QLabel("Style Draft:"))
@@ -4312,18 +4529,36 @@ class CapCutStudioDock(QWidget):
     # ------------------------------------------------------------------
 
     def mousePressEvent(self, event) -> None:
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            event.accept()
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and not self.isMaximized()
+            and not getattr(self, "_is_fullscreen", False)
+        ):
+            pos = event.position().toPoint()
+            hit = self.childAt(pos)
+            drag_bars = (getattr(self, "dock_bar", None), getattr(self, "aqua_title_bar", None))
+            if hit is None or hit in drag_bars:
+                self._drag_pos = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+                event.accept()
+                return
+        super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
-        if self._drag_pos is not None and event.buttons() & Qt.MouseButton.LeftButton:
+        if (
+            self._drag_pos is not None
+            and (event.buttons() & Qt.MouseButton.LeftButton)
+            and not self.isMaximized()
+            and not getattr(self, "_is_fullscreen", False)
+        ):
             self._manual_moved = True
             self.move(event.globalPosition().toPoint() - self._drag_pos)
             event.accept()
+            return
+        super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:
         self._drag_pos = None
+        super().mouseReleaseEvent(event)
 
     def _fit_drawer_to_screen(self) -> None:
         screen = QApplication.primaryScreen()
@@ -4371,8 +4606,10 @@ class CapCutStudioDock(QWidget):
             self.left_mode_stack.setCurrentIndex(0)
         if hasattr(self, "studio_monitor"):
             self.studio_monitor.set_collapsed(False)
-        if not self._is_fullscreen:
-            self._toggle_fullscreen()
+        # Use native OS maximized window on launch (never exclusive OpenGL showFullScreen(),
+        # which can cause Windows DWM child/file dialogs to turn black; F11 remains available).
+        if os.environ.get("QT_QPA_PLATFORM") != "offscreen" and not self.isMaximized() and not self._is_fullscreen:
+            self.showMaximized()
         self._play_section_reveal()
         if self._current_draft() is not None and os.environ.get("QT_QPA_PLATFORM") != "offscreen":
             self._preview_saved_draft_timeline()
@@ -4393,7 +4630,43 @@ class CapCutStudioDock(QWidget):
         if hasattr(self, "booster_vault"):
             self._reveal_animator.animate_cards(self.booster_vault.preset_grid.cards(), stagger_ms=55)
 
+    def _set_single_panel_mode(self, enabled: bool) -> None:
+        self._single_panel_mode = bool(enabled)
+        if hasattr(self, "single_panel_btn"):
+            self.single_panel_btn.blockSignals(True)
+            self.single_panel_btn.setChecked(not self._single_panel_mode)
+            self.single_panel_btn.blockSignals(False)
+        if self._single_panel_mode:
+            if hasattr(self, "inspector_pane"):
+                self.inspector_pane.set_auto_hide(True)
+            if self.effect_controls.parentWidget() is not self._context_inspector_host:
+                self._context_inspector_slot.addWidget(self.effect_controls)
+                self.effect_controls.show()
+        else:
+            if hasattr(self, "left_mode_stack"):
+                self.left_mode_stack.setCurrentIndex(0)
+            if hasattr(self, "inspector_pane"):
+                if self.effect_controls.parentWidget() is not self.inspector_pane._content:
+                    self.inspector_pane._content.layout().addWidget(self.effect_controls)
+                    self.effect_controls.show()
+                self.inspector_pane.set_auto_hide(False)
+                self.inspector_pane.show()
+
+    def _show_context_inspector(self, show: bool, title: str = "Active Element Settings") -> None:
+        if not self._single_panel_mode or not hasattr(self, "left_mode_stack"):
+            return
+        if show:
+            if self.effect_controls.parentWidget() is not self._context_inspector_host:
+                self._context_inspector_slot.addWidget(self.effect_controls)
+                self.effect_controls.show()
+            if hasattr(self, "context_title_lbl"):
+                self.context_title_lbl.setText(title)
+            self.left_mode_stack.setCurrentIndex(1)
+        else:
+            self.left_mode_stack.setCurrentIndex(0)
+
     def _switch_aqua_workspace(self, ws_name: str) -> None:
+        self._show_context_inspector(False)
         canonical = {
             "Editing": "Templates",
             "AI Booster": "Templates",
@@ -4450,6 +4723,8 @@ class CapCutStudioDock(QWidget):
             self.text_studio.quick_text_edit.setFocus()
         elif subkey == "fonts" and hasattr(self, "text_studio"):
             self.text_studio.font_search.setFocus()
+        elif subkey == "tutorials":
+            self._filter_tutorials_browser()
 
     def _on_add_text_to_timeline_and_preview(self, text_str: str, style_meta: dict[str, Any]) -> None:
         d = self._require_draft()
@@ -4479,6 +4754,7 @@ class CapCutStudioDock(QWidget):
                 self._on_canvas_layer_selected("caption", sid)
                 if hasattr(self, "effect_controls"):
                     self.effect_controls.set_subtab(3)
+                self._show_context_inspector(True, f"Text · {text_str[:22]}")
             self.status_label.setText(f"✓ Added text '{text_str}' @ {t0:.2f}s — Inspector switched to Text controls.")
         except Exception as exc:
             self.status_label.setText(f"Add Text: {exc}")
@@ -4501,7 +4777,8 @@ class CapCutStudioDock(QWidget):
         menu = QMenu(self)
         if menu_name == "File":
             menu.addAction("Open Project Browser...", self._open_project_home_dialog)
-            menu.addAction("Import Video (Standalone Project)...", lambda: self._create_draft_dialog(standalone=True))
+            menu.addAction("Import Video (New Project)...", lambda: self._create_draft_dialog(standalone=True))
+            menu.addAction("New Blank Project (9:16 / 16:9)...", self._create_blank_project_dialog)
             menu.addAction("Import CapCut Draft Folder...", self._import_draft_folder_dialog)
             menu.addAction("Import Draft Package (.zip)...", self._import_draft_zip_dialog)
             menu.addSeparator()
@@ -4570,14 +4847,33 @@ class CapCutStudioDock(QWidget):
             self.status_label.setText(f"✓ Loaded preset profile for '{preset_id}'.")
 
     def _on_aqua_caption_preset_applied(self, style_name: str) -> None:
-        if hasattr(self, "cap_style"):
-            idx = self.cap_style.findText(style_name, Qt.MatchFlag.MatchContains)
+        alias_map = {
+            "Kinetic Pop": "TS Pop Bold (White + Black Stroke)",
+            "TS: Clean Pop": "TS Pop Bold (White + Black Stroke)",
+            "Documentary Serif": "TS: Margo (Warm Story Serif)",
+            "Hormozi Gold": "Hormozi Yellow Punch",
+            "Neon Karaoke": "Neon Cyan Studio",
+            "Cyber Cyan Glow": "Neon Cyan Studio",
+            "Minimal Glass": "TS: Cleo (Minimal Studio Slate)",
+            "Minimal Slate": "TS: Cleo (Minimal Studio Slate)",
+        }
+        target_name = alias_map.get(style_name, style_name)
+        if hasattr(self, "cap_preset"):
+            idx = self.cap_preset.findText(target_name, Qt.MatchFlag.MatchContains)
+            if idx < 0 and target_name != style_name:
+                idx = self.cap_preset.findText(style_name, Qt.MatchFlag.MatchContains)
             if idx >= 0:
-                self.cap_style.setCurrentIndex(idx)
+                self.cap_preset.setCurrentIndex(idx)
+                self._update_caption_preview(animate=True)
         d = self._current_draft()
-        if d is not None:
-            self._apply_captions() if hasattr(self, "_apply_captions") else None
-        self.status_label.setText(f"✓ Selected Caption Style: {style_name}")
+        has_cues = hasattr(self, "srt_table") and self.srt_table.rowCount() > 0
+        if d is not None and has_cues and hasattr(self, "_apply_captions"):
+            self._apply_captions()
+            self.status_label.setText(f"✓ Applied Caption Style: {self.cap_preset.currentText()}")
+        else:
+            self.status_label.setText(
+                f"✓ Selected Caption Style '{self.cap_preset.currentText() if hasattr(self, 'cap_preset') else target_name}' — click Auto-Transcribe or load captions to apply."
+            )
 
     def _on_aqua_reel_extract(self, url_or_path: str) -> None:
         if not url_or_path:
@@ -4622,8 +4918,7 @@ class CapCutStudioDock(QWidget):
                 )
         elif action_id == "hook_finder":
             self._toggle_tool("naifu")
-            if hasattr(self, "_scan_naifu_moments"):
-                self._scan_naifu_moments()
+            self._scan_naifu()
         elif action_id == "broll_insert":
             self._import_overlay_at_playhead()
 
@@ -4843,6 +5138,7 @@ class CapCutStudioDock(QWidget):
         dlg = ProjectHomeDialog(self._drafts, self)
         dlg.projectPicked.connect(self._select_draft_path)
         dlg.newSequenceRequested.connect(lambda: self._create_draft_dialog(standalone=True))
+        dlg.blankSequenceRequested.connect(self._create_blank_project_dialog)
         dlg.exec()
 
     def _open_shortcuts_dialog(self) -> None:
@@ -4880,7 +5176,7 @@ class CapCutStudioDock(QWidget):
 
             def _done(res: dict[str, Any]) -> None:
                 self._refresh_drafts()
-                self._refresh_undo_button()
+                self._update_history_buttons()
                 self.status_label.setText(
                     f"✓ Recipe '{plan.get('title')}' applied ({len(res.get('applied') or [])} steps)."
                 )
@@ -4917,7 +5213,7 @@ class CapCutStudioDock(QWidget):
 
             def _done(res: dict[str, Any]) -> None:
                 self._refresh_drafts()
-                self._refresh_undo_button()
+                self._update_history_buttons()
                 self.status_label.setText(
                     f"✓ Shift Background applied ({res['window'][0]}s–{res['window'][1]}s, cutout depth 14500)."
                 )
@@ -5163,21 +5459,70 @@ class CapCutStudioDock(QWidget):
             self._refresh_drafts()
             self.status_label.setText(f"✓ Dropped {len(paths)} file(s) onto timeline @ {drop_t:.2f}s.")
         elif kind == "transition":
-            self._apply_quick_transition_by_name(str(payload.get("id") or "Cross Dissolve"))
+            self._apply_quick_transition_by_name(str(payload.get("id") or "Cross Dissolve"), at_sec=drop_t)
         elif kind == "shape":
             self._add_quick_shape_overlay(str(payload.get("id") or "badge_pill"), drop_t=drop_t)
+        elif kind == "sfx":
+            sid = str(payload.get("id") or "").strip()
+            if sid:
+                ops.add_sfx_cues_to_draft(d, [{"sound_id": sid, "moment_sec": drop_t, "volume": 0.85}], replace_existing=False)
+                self._refresh_drafts()
+                self.status_label.setText(f"✓ Placed SFX '{sid}' @ {drop_t:.2f}s.")
+        elif kind == "effect":
+            meta = dict(payload.get("meta") or {})
+            fx_id = str(payload.get("id") or "")
+            span = max(1.5, float(self.fx_end.value() - self.fx_start.value())) if hasattr(self, "fx_start") else 2.5
+            if hasattr(self, "fx_start"):
+                self.fx_start.setValue(round(max(0.0, drop_t), 2))
+                self.fx_end.setValue(round(max(0.5, drop_t + span), 2))
+            if meta.get("capcut_native") or meta.get("official") or fx_id.startswith("cc_official::"):
+                self._on_capcut_fx_gallery_selected(fx_id, meta)
+                self._add_native_capcut_fx_track()
+                return
+            if meta.get("effect"):
+                self._on_coffee_template_selected(fx_id, meta)
+            elif "index" in meta:
+                self._on_fx_gallery_selected(fx_id, meta)
+            self._apply_effects()
 
     def _on_timeline_track_state_changed(self, track_code: str, state: dict[str, Any]) -> None:
         self.status_label.setText(f"Track {track_code}: lock={state.get('locked')}, hidden={state.get('hidden')}, mute={state.get('muted')}")
 
-    def _apply_quick_transition_by_name(self, trans_name: str) -> None:
+    def _on_timeline_track_reordered(self, track_name: str, delta: int) -> None:
+        d = self._current_draft()
+        if not d or not track_name:
+            return
+        try:
+            res = ptl.reorder_tracks(d, track_name, int(delta))
+            self._refresh_timeline_strip()
+            if hasattr(self, "studio_monitor") and self.studio_monitor._live_scene is not None:
+                self.studio_monitor._live_scene = tdag_reload(d, self.studio_monitor._live_scene)
+                self.studio_monitor._render_frame()
+            self.status_label.setText(f"✓ Moved track '{track_name}' {'up' if delta < 0 else 'down'} ({res.get('to_index', 0)}).")
+        except Exception as exc:
+            self.status_label.setText(f"Track reorder: {exc}")
+
+    def _apply_quick_transition_by_name(self, trans_name: str, *, at_sec: float | None = None) -> None:
         d = self._current_draft()
         if not d:
             return
         try:
-            ops.apply_transitions_to_cuts(d, transition_name=trans_name)
+            info = ops.get_primary_video_info(d)
+            segs = info.get("segments") or []
+            if len(segs) < 2:
+                t_cut = at_sec if at_sec is not None else (self.pro_timeline.canvas._playhead if hasattr(self, "pro_timeline") else 1.5)
+                dur = float(info.get("duration_sec") or 0.0)
+                if 0.25 < t_cut < dur - 0.25:
+                    ptl.split_tracks_at_playhead(d, t_cut, all_tracks=False)
+                elif dur >= 1.0:
+                    ptl.split_tracks_at_playhead(d, dur * 0.5, all_tracks=False)
+            n_applied = ops.apply_transitions_to_cuts(d, transition_name=trans_name)
             self._refresh_timeline_strip()
-            self.status_label.setText(f"✓ Applied '{trans_name}' transition to timeline cuts.")
+            self._update_history_buttons()
+            if hasattr(self, "studio_monitor") and self.studio_monitor._live_scene is not None:
+                self.studio_monitor._live_scene = tdag_reload(d, self.studio_monitor._live_scene)
+                self.studio_monitor._render_frame()
+            self.status_label.setText(f"✓ Applied '{trans_name}' transition across {n_applied} cut(s).")
         except Exception as exc:
             self.status_label.setText(f"Transition: {exc}")
 
@@ -5190,22 +5535,47 @@ class CapCutStudioDock(QWidget):
             t0 = drop_t if drop_t is not None else self.pro_timeline.canvas._playhead
             out_png = ops.ROOT / "cache" / f"{shape_id}.png"
             out_png.parent.mkdir(parents=True, exist_ok=True)
-            if hasattr(sr, "render_shape_badge"):
+            if hasattr(sr, "render_shape_png"):
+                shape_map = {
+                    "badge_pill": "pill",
+                    "arrow_callout": "arrow",
+                    "circle_ring": "ring",
+                    "star_burst": "star",
+                    "highlight_box": "rounded_rect",
+                    "glass_card": "rounded_rect",
+                }
+                rendered = sr.render_shape_png(
+                    out_png.parent,
+                    shape=shape_map.get(shape_id, "rounded_rect"),
+                    fill_hex="#0EA5E9" if "pill" in shape_id or "card" in shape_id else "#F59E0B",
+                    fill_alpha=0.82,
+                    stroke_hex="#FFFFFF",
+                    stroke_width=8,
+                )
+                out_png = Path(rendered)
+            elif hasattr(sr, "render_shape_badge"):
                 sr.render_shape_badge(shape_id.replace("_", " ").title(), out_png)
             else:
                 img = np.zeros((160, 420, 4), dtype=np.uint8)
                 cv2.rectangle(img, (8, 8), (412, 152), (248, 189, 56, 255), 6)
                 cv2.imwrite(str(out_png), img)
-            ops.add_overlay_image_to_draft(d, out_png, t0, t0 + 2.5)
+            res = ops.add_overlay_image_to_draft(d, out_png, t0, t0 + 2.5)
             self._refresh_timeline_strip()
-            self.status_label.setText(f"✓ Added shape '{shape_id}' @ {t0:.2f}s.")
+            self._update_history_buttons()
+            if hasattr(self, "studio_monitor") and self.studio_monitor._live_scene is not None:
+                self.studio_monitor._live_scene = tdag_reload(d, self.studio_monitor._live_scene)
+                self.studio_monitor._render_frame()
+            sid = str(res.get("layer_id") or res.get("segment_id") or "")
+            if sid:
+                self._on_canvas_layer_selected("overlay", sid)
+            self.status_label.setText(f"✓ Added shape '{shape_id}' @ {t0:.2f}s (live on preview & timeline).")
         except Exception as exc:
             self.status_label.setText(f"Shape overlay: {exc}")
 
     def _on_inspector_keyframe_toggled(self, prop_name: str, cur_val: float) -> None:
         d = self._current_draft()
-        t_sec = self.pro_timeline.canvas._playhead
-        if hasattr(self, "effect_controls") and self._current_draft():
+        t_sec = self.pro_timeline.canvas._playhead if hasattr(self, "pro_timeline") else 0.0
+        if hasattr(self, "effect_controls") and d is not None:
             dur = max(1.0, self.pro_timeline.canvas._duration)
             frac = round(max(0.0, min(1.0, t_sec / dur)), 3)
             pts = self.effect_controls.kf_track._keyframes.setdefault(prop_name, [])
@@ -5216,10 +5586,56 @@ class CapCutStudioDock(QWidget):
                 pts.sort()
             self.effect_controls.kf_track.update()
         if d is not None:
+            prop_map = {
+                "position": "x",
+                "positionx": "x",
+                "positiony": "y",
+                "pos_x": "x",
+                "pos_y": "y",
+                "scale": "uniform_scale",
+                "rotation": "rotation",
+                "rotation_deg": "rotation",
+                "opacity": "alpha",
+                "alpha": "alpha",
+            }
+            norm_key = prop_map.get(str(prop_name or "").strip().lower(), "uniform_scale")
+            t_us = max(0, int(round(max(0.0, float(t_sec)) * 1_000_000.0)))
+            sid = str(getattr(self.inspector_panel, "_segment_id", "") or "").strip() or None
             try:
-                auto_eng.set_clip_transform_keyframe(d, prop_name.lower(), t_sec, cur_val)
-            except Exception:
-                pass
+                data = ops._load_draft_json(d)
+                canon = auto_eng._normalize_property_type(norm_key)
+                if canon == "UNIFORM_SCALE":
+                    canon = "KFTypeScaleX"
+                trk, seg = auto_eng._resolve_segment_target(data, layer_id=sid, track_type="video", track_index=0, clip_index=0)
+                seg_start_us = int((seg.get("target_timerange") or {}).get("start", 0))
+                local_us = max(0, t_us - seg_start_us)
+                kf_map: dict[int, float] = {}
+                for k_entry in seg.get("common_keyframes") or []:
+                    if str(k_entry.get("property_type") or "") == canon:
+                        for pt in k_entry.get("keyframe_list") or []:
+                            vals = pt.get("values") or [cur_val]
+                            kf_map[int(pt.get("time_offset", 0))] = float(vals[0])
+                kf_map[local_us] = float(cur_val)
+                merged_pts = sorted(kf_map.items(), key=lambda kv: kv[0])
+                res = (
+                    auto_eng.set_mask_keyframe(
+                        d, 0, [(t_us, float(cur_val))], layer_id=sid, track_type=str(trk.get("type") or "video")
+                    )
+                    if str(prop_name or "").strip().lower() == "maskfeather"
+                    else auto_eng.set_clip_transform_keyframe(
+                        d, 0, norm_key, merged_pts, layer_id=sid, track_type=str(trk.get("type") or "video")
+                    )
+                )
+                if hasattr(self, "studio_monitor") and self.studio_monitor._live_scene is not None:
+                    self.studio_monitor._live_scene = tdag_reload(d, self.studio_monitor._live_scene)
+                    self.studio_monitor._render_frame()
+                self._refresh_timeline_strip()
+                self._update_history_buttons()
+                self.status_label.setText(f"✓ Saved keyframe {prop_name} @ {t_sec:.2f}s = {cur_val:.2f} ({res['points']} pt(s))")
+                return
+            except Exception as exc:
+                self.status_label.setText(f"Keyframe warning: {exc}")
+                return
         self.status_label.setText(f"Keyframe {prop_name} @ {t_sec:.2f}s = {cur_val:.2f}")
 
     def _on_inspector_audio_changed(self, _sid: str, patch: dict[str, Any]) -> None:
@@ -5527,6 +5943,38 @@ class CapCutStudioDock(QWidget):
         self._refresh_draft_targets()
         self._refresh_timeline_strip()
         self._refresh_brand_memory_ui()
+        if d is not None and hasattr(self, "booster_vault") and hasattr(self.booster_vault, "media_bin"):
+            try:
+                raw_d = ops._load_draft_json(d)
+                m_items: list[dict[str, Any]] = []
+                for vm in (raw_d.get("materials") or {}).get("videos", []) or []:
+                    vp = str(vm.get("path") or "")
+                    m_items.append(
+                        {
+                            "name": str(vm.get("material_name") or (Path(vp).name if vp else "Video Clip")),
+                            "path": vp,
+                            "resolution": f"{vm.get('width', '')}x{vm.get('height', '')}".strip("x"),
+                            "used_count": 1,
+                        }
+                    )
+                self.booster_vault.media_bin.set_media_items(m_items)
+            except Exception:
+                pass
+        if (
+            d is not None
+            and os.environ.get("QT_QPA_PLATFORM") != "offscreen"
+            and getattr(self, "_active_worker", None) is None
+            and hasattr(self, "studio_monitor")
+            and not self.studio_monitor._collapsed
+        ):
+            try:
+                ops.get_primary_video_info(d)
+                QTimer.singleShot(80, self._preview_saved_draft_timeline)
+            except Exception:
+                if hasattr(self.studio_monitor.video_lbl, "setText"):
+                    self.studio_monitor.video_lbl.setText(
+                        f"Project '{d.name}' is ready.\nClick 'Import ▾ -> Import Video' or '+ Add Text' to populate this timeline."
+                    )
 
     def _update_history_buttons(self) -> None:
         d = self._current_draft()
@@ -5892,7 +6340,12 @@ class CapCutStudioDock(QWidget):
             self._update_history_buttons()
             w.deleteLater()
 
-        worker.finished_ok.connect(on_ok)
+        def _handle_ok(res: Any, w=worker) -> None:
+            if self._active_worker is w:
+                self._active_worker = None
+            on_ok(res)
+
+        worker.finished_ok.connect(_handle_ok)
         worker.failed.connect(
             lambda err: (
                 self.status_label.setText(f"Error: {err}"),
@@ -5912,12 +6365,64 @@ class CapCutStudioDock(QWidget):
             return None
         return d
 
-    def _create_draft_dialog(self, *, standalone: bool = False) -> None:
-        path, _ = QFileDialog.getOpenFileName(
-            self,
+    def _default_media_dir(self) -> str:
+        for cand in (Path.home() / "Videos", Path.home() / "Downloads", ops.ROOT):
+            if cand.exists():
+                return str(cand)
+        return str(ops.ROOT)
+
+    def _safe_open_file_dialog(self, title: str, start_dir: str, file_filter: str) -> str:
+        if hasattr(self, "studio_monitor"):
+            self.studio_monitor.stop()
+        # Use standard Qt dialog option only if needed; normal maximized window + no GL opacity fixes native picker.
+        path, _ = QFileDialog.getOpenFileName(self, title, start_dir, file_filter)
+        return path
+
+    def _import_media_smart(self) -> None:
+        """Accept Videos (creates/loads standalone project) OR Images (inserts overlay at playhead)."""
+        path = self._safe_open_file_dialog(
+            "Import Video or Image into Coffee",
+            self._default_media_dir(),
+            "All Supported Media (*.mp4 *.mov *.mkv *.webm *.avi *.png *.jpg *.jpeg *.webp *.bmp);;Videos (*.mp4 *.mov *.mkv *.webm *.avi);;Images (*.png *.jpg *.jpeg *.webp *.bmp)",
+        )
+        if not path:
+            return
+        src = Path(path)
+        if src.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp"):
+            d = self._require_draft()
+            if not d:
+                return
+            t0 = self.studio_monitor.start_seconds() if hasattr(self, "studio_monitor") else 0.0
+            res = ops.add_overlay_image_to_draft(d, src, t0, t0 + 3.0)
+            self._refresh_drafts()
+            self._on_canvas_layer_selected("overlay", str(res.get("segment_id") or ""))
+            self.status_label.setText(f"✓ Imported overlay '{src.name}' @ {t0:.2f}s.")
+            return
+        name = f"{src.stem}_studio"
+        self._run_async(
+            f"Importing '{src.name}' into Coffee...",
+            lambda: ops.create_draft_from_video(src, name, drafts_root=ops.COFFEE_LOCAL_DRAFTS_DIR),
+            lambda created_path: (
+                self._refresh_drafts(),
+                self._select_draft_path(created_path),
+                self.status_label.setText(f"✓ Imported '{src.name}' into project '{created_path.name}'."),
+            ),
+        )
+
+    def _create_blank_project_dialog(self) -> None:
+        name, ok = QInputDialog.getText(self, "New Blank Project", "Project Name:", text="New_Project")
+        if not ok or not name.strip():
+            return
+        created = ops.create_blank_draft(name.strip(), drafts_root=ops.COFFEE_LOCAL_DRAFTS_DIR)
+        self._refresh_drafts()
+        self._select_draft_path(created)
+        self.status_label.setText(f"✓ Created blank project '{created.name}'. Import video or add text to begin.")
+
+    def _create_draft_dialog(self, *, standalone: bool = True) -> None:
+        path = self._safe_open_file_dialog(
             "Choose Video for New Project",
-            str(ops.ROOT / "input"),
-            "Videos (*.mp4 *.mov *.mkv *.webm)",
+            self._default_media_dir(),
+            "Videos (*.mp4 *.mov *.mkv *.webm *.avi);;All Files (*.*)",
         )
         if not path:
             return
@@ -5930,15 +6435,25 @@ class CapCutStudioDock(QWidget):
             lambda created_path: (
                 self._refresh_drafts(),
                 self._select_draft_path(created_path),
-                self.status_label.setText(f"✓ Created project '{name}' — preview ready."),
+                self.status_label.setText(f"✓ Created project '{created_path.name}' — loading live preview..."),
             ),
         )
 
     def _select_draft_path(self, path: Path) -> None:
+        target = Path(path).resolve()
         for i in range(self.draft_combo.count()):
-            if Path(str(self.draft_combo.itemData(i))) == Path(path):
-                self.draft_combo.setCurrentIndex(i)
-                break
+            cand = Path(str(self.draft_combo.itemData(i))).resolve()
+            if cand == target:
+                if self.draft_combo.currentIndex() == i:
+                    self._on_draft_changed()
+                else:
+                    self.draft_combo.setCurrentIndex(i)
+                return
+        if target.exists():
+            self.draft_combo.addItem(f"{target.name}", target)
+            self.draft_combo.setCurrentIndex(self.draft_combo.count() - 1)
+            return
+        self._on_draft_changed()
 
     def _import_draft_folder_dialog(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Import CapCut Draft Folder", str(ops.CAPCUT_DRAFTS_DIR))
@@ -5955,7 +6470,7 @@ class CapCutStudioDock(QWidget):
         )
 
     def _import_draft_zip_dialog(self) -> None:
-        zpath, _ = QFileDialog.getOpenFileName(self, "Import Draft Package (.zip)", str(ops.ROOT), "Zip Archives (*.zip)")
+        zpath, _ = QFileDialog.getOpenFileName(self, "Import Draft Package (.zip)", self._default_media_dir(), "Zip Archives (*.zip)")
         if not zpath:
             return
         self._run_async(
@@ -5968,12 +6483,27 @@ class CapCutStudioDock(QWidget):
             ),
         )
 
+    def _on_media_bin_activated(self, payload: dict[str, Any]) -> None:
+        d = self._current_draft()
+        p_str = str((payload or {}).get("path") or "").strip()
+        if not d or not p_str:
+            return
+        src = Path(p_str)
+        if src.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp") and src.exists():
+            t0 = self.studio_monitor.start_seconds() if hasattr(self, "studio_monitor") else 0.0
+            res = ops.add_overlay_image_to_draft(d, src, t0, t0 + 3.0)
+            self._refresh_drafts()
+            self._on_canvas_layer_selected("overlay", str(res.get("segment_id") or ""))
+            self.status_label.setText(f"✓ Added '{src.name}' from Media Bin @ {t0:.2f}s.")
+        else:
+            self._preview_saved_draft_timeline()
+
     def _import_overlay_at_playhead(self) -> None:
         d = self._require_draft()
         if not d:
             return
         img_p, _ = QFileDialog.getOpenFileName(
-            self, "Import Image / Overlay Layer", str(ops.ROOT), "Images (*.png *.jpg *.jpeg *.webp *.bmp)"
+            self, "Import Image / Overlay Layer", self._default_media_dir(), "Images (*.png *.jpg *.jpeg *.webp *.bmp)"
         )
         if not img_p:
             return
@@ -6026,15 +6556,38 @@ class CapCutStudioDock(QWidget):
                 lambda p: self.status_label.setText(f"✓ Exported GIF: {p}"),
             )
             return
+        if "Transparent Alpha" in mode:
+            out_p, _ = QFileDialog.getSaveFileName(self, "Export Transparent Alpha", str(ops.ROOT / f"{d.name}_alpha.mov"), "ProRes 4444 (*.mov);;WebM VP9 (*.webm)")
+            if not out_p:
+                return
+            def _do_alpha() -> Path:
+                import body_tracker as bt
+                info = ops.get_primary_video_info(d)
+                mp = info.get("media_path")
+                if not mp or not Path(mp).exists():
+                    raise FileNotFoundError("Primary video media not found for transparent cutout export.")
+                cut_mov = ops.ROOT / "output" / d.name / "alpha_cutout_tmp.mov"
+                bt.render_subject_cutout_overlay(Path(mp), info.get("segments") or [], cut_mov, max_width=1080)
+                codec = "libvpx-vp9" if Path(out_p).suffix.lower() == ".webm" else "prores_ks"
+                return pout.export_transparent_alpha_video(cut_mov, Path(out_p), codec=codec)
+
+            self._run_async(
+                f"Rendering transparent alpha '{d.name}'...",
+                _do_alpha,
+                lambda p: self.status_label.setText(f"✓ Exported Transparent Alpha: {p}"),
+            )
+            return
         out_p, _ = QFileDialog.getSaveFileName(
             self, "Export Rendered Video (.mp4)", str(ops.ROOT / f"{d.name}_export.mp4"), "MP4 Video (*.mp4)"
         )
         if not out_p:
             return
+        tgt_h = int(opts["height"])
+        tgt_fps = float(opts["fps"])
         self._run_async(
-            f"Rendering '{d.name}' ({opts['height']}p @ {opts['fps']}fps)...",
-            lambda: sprev.export_draft_to_mp4(d, Path(out_p)),
-            lambda exported: self.status_label.setText(f"✓ Exported MP4 ({opts['height']}p): {exported}"),
+            f"Rendering '{d.name}' ({tgt_h}p @ {int(tgt_fps)}fps)...",
+            lambda: sprev.export_draft_to_mp4(d, Path(out_p), height=tgt_h, fps=tgt_fps),
+            lambda exported: self.status_label.setText(f"✓ Exported MP4 ({tgt_h}p): {exported}"),
         )
 
     def _export_zip_dialog(self) -> None:
@@ -7128,6 +7681,14 @@ class CapCutStudioDock(QWidget):
             imgs = self.fx_images.text().strip()
             if imgs:
                 item["images"] = imgs
+        if getattr(self, "_fx_target_anchor", None) is not None:
+            item["target_anchor"] = list(self._fx_target_anchor)
+        item["relativity_scale"] = float(getattr(self, "_fx_relativity_scale", 1.0) or 1.0)
+        if hasattr(self, "fx_master_size_slider"):
+            item["master_size"] = round(float(self.fx_master_size_slider.value()) / 100.0, 3)
+        if hasattr(self, "fx_master_speed_slider"):
+            speed_mul = max(0.4, float(self.fx_master_speed_slider.value()) / 100.0)
+            item["time_scale"] = round(float(item.get("time_scale", 1.0) or 1.0) * speed_mul, 3)
         opts_raw = self.fx_opts.text().strip()
         if opts_raw:
             for part in opts_raw.split(","):
@@ -7625,6 +8186,29 @@ class CapCutStudioDock(QWidget):
             lambda n: (self._refresh_drafts(), self.status_label.setText(f"✓ Cleared {n} CapCut Effect track(s).")),
         )
 
+    def _apply_inspector_selected_effect(self) -> None:
+        if getattr(self, "_active_fx_source", "claude") == "capcut_native":
+            self._add_native_capcut_fx_track()
+        else:
+            self._apply_effects()
+
+    def _preview_native_capcut_fx_video(self) -> None:
+        d = self._require_draft()
+        if not d:
+            return
+        ekey = self.capcut_native_fx_combo.currentText()
+        s = max(0.0, round(self.fx_start.value(), 2))
+        dur_s = self.studio_monitor.duration_seconds() if hasattr(self, "studio_monitor") else 5.0
+        self._run_async(
+            f"Rendering {dur_s:.0f}s CapCut FX preview ({ekey})...",
+            lambda: sprev.render_automator_preview(d, start_sec=s, duration_sec=dur_s, effect_name=ekey),
+            lambda res: (
+                self.studio_monitor.load_video(res[0], res[1], f"CapCut FX: {ekey}"),
+                self.studio_monitor.set_collapsed(False),
+                self.status_label.setText(f"▶ Playing CapCut FX preview ({ekey}) @ {s:.2f}s."),
+            ),
+        )
+
     def _apply_effects(self) -> None:
         d = self._require_draft()
         if not d:
@@ -7678,12 +8262,15 @@ class CapCutStudioDock(QWidget):
                     sync_face_anchors=face_sync,
                     editable_layers=editable_photo_layers,
                     editable_text=editable_text,
+                    replace_existing=not bool(getattr(self, "fx_stack_chk", None) and self.fx_stack_chk.isChecked()),
                     progress_cb=emit,
                 ),
                 auto_reload=auto,
                 progress_cb=emit,
             ),
             lambda out_mp4: (
+                self._fx_plan.clear(),
+                self.fx_queue.clear() if hasattr(self, "fx_queue") else None,
                 self._refresh_drafts(),
                 self.status_label.setText(
                     f"✓ Applied {len(plan)} Effect(s) to CapCut timeline ({render_profile} fallback; editable photo & text tracks ready)."
@@ -7747,6 +8334,14 @@ class CapCutStudioDock(QWidget):
                     self.sfx_visual_gallery.update_item_strip(sid, sp_p)
                 except Exception:
                     pass
+
+    def _schedule_sfx_hover_audition(self, _item_id: str, meta: dict[str, Any]) -> None:
+        if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+            return
+        if isinstance(meta, dict) and meta:
+            self._sfx_hover_pending = meta
+            if hasattr(self, "_sfx_hover_timer"):
+                self._sfx_hover_timer.start()
 
     def _on_sfx_gallery_selected(self, item_id: str, meta: dict[str, Any]) -> None:
         for i in range(self.sfx_list.count()):
@@ -8052,12 +8647,14 @@ class CapCutStudioDock(QWidget):
         wps = self.cap_words_per_seg.value()
         mdur = self.cap_max_dur.value()
         pgap = self.cap_pause_gap.value()
+        lang_code = str(self.cap_lang_combo.currentData() or "auto") if hasattr(self, "cap_lang_combo") else "auto"
+        lang_lbl = self.cap_lang_combo.currentText() if hasattr(self, "cap_lang_combo") else "Auto"
         self._run_async(
-            "Transcribing draft with Whisper...",
-            lambda: ops.transcribe_to_srt_cues(d, max_words=wps, max_dur_sec=mdur, pause_gap_sec=pgap),
+            f"Transcribing draft with Whisper ({lang_lbl})...",
+            lambda: ops.transcribe_to_srt_cues(d, max_words=wps, max_dur_sec=mdur, pause_gap_sec=pgap, language=lang_code),
             lambda res: (
                 self._populate_srt_table(res[0]),
-                self.status_label.setText(f"✓ Generated {len(res[0])} SRT cues ({wps} words/line). Ready to customize or apply!"),
+                self.status_label.setText(f"✓ Generated {len(res[0])} SRT cues ({lang_lbl}, {wps} words/line). Ready to customize or apply!"),
             ),
         )
 
@@ -8554,7 +9151,25 @@ class CapCutStudioDock(QWidget):
         cue_ovrs = self._gather_cue_overrides() or None
         pin_cfg = self._sfx_bookmarks.get_pinned_defaults()
         auto_pin_sfx = bool(pin_cfg.get("always_apply_caption_sfx"))
+        sfx_mode_ui = str(self.cap_sfx_mode_combo.currentData() or "auto") if hasattr(self, "cap_sfx_mode_combo") else "auto"
+        if sfx_mode_ui in ("single", "random_pool"):
+            auto_pin_sfx = True
+            if sfx_mode_ui == "random_pool":
+                self._sfx_bookmarks.set_caption_sfx_pool(
+                    pin_cfg.get("caption_sfx_pool") or self._sfx_bookmarks.list_bookmarks()[:5],
+                    mode="random_pool",
+                )
         pinned_cap_sfx_id = str(pin_cfg.get("caption_sfx") or "")
+        lines_per_cue = int(self.cap_lines_spin.value()) if hasattr(self, "cap_lines_spin") else 1
+        apply_all_lines = bool(self.cap_apply_all_chk.isChecked()) if hasattr(self, "cap_apply_all_chk") else True
+        lstyles = (
+            [
+                {"color_hex": c.text().strip() or "#FFFFFF", "anim": a.currentText()}
+                for c, a in zip(self.cap_line_cols, self.cap_line_anims)
+            ]
+            if hasattr(self, "cap_line_cols")
+            else None
+        )
 
         def _do_apply_caps() -> int:
             cnt = ops.apply_captions_to_draft(
@@ -8583,10 +9198,25 @@ class CapCutStudioDock(QWidget):
                 native_outro=n_out,
                 native_loop=n_loop,
                 cue_overrides=cue_ovrs,
+                lines_per_cue=lines_per_cue,
+                line_styles=lstyles,
+                apply_to_all=apply_all_lines,
             )
-            if auto_pin_sfx and pinned_cap_sfx_id:
-                sfx_list = [{"sound_id": pinned_cap_sfx_id, "moment_sec": c.start_sec, "volume": 0.72} for c in cues[:8]]
-                ops.add_sfx_cues_to_draft(d, sfx_list, replace_existing=False)
+            if auto_pin_sfx:
+                sfx_list = []
+                prev_sid = ""
+                use_pool = sfx_mode_ui == "random_pool" or str(pin_cfg.get("caption_sfx_mode") or "") == "random_pool"
+                for ci, c in enumerate(cues[:12]):
+                    chosen_sid = (
+                        self._sfx_bookmarks.pick_next_caption_sfx(ci, prev_sid)
+                        if use_pool
+                        else pinned_cap_sfx_id
+                    )
+                    if chosen_sid:
+                        sfx_list.append({"sound_id": chosen_sid, "moment_sec": c.start_sec, "volume": 0.72})
+                        prev_sid = chosen_sid
+                if sfx_list:
+                    ops.add_sfx_cues_to_draft(d, sfx_list, replace_existing=False)
             return cnt
 
         self._brand_memory.record_observation(
@@ -9489,9 +10119,9 @@ class CapCutStudioDock(QWidget):
                 item = tutorials.get_tutorial(str(data or ""))
             except ValueError:
                 return
-            if item.get("status") == "manual":
+            if item.get("status") in ("manual", "reference-only"):
                 self.status_label.setText(
-                    "Manual guide: Coffee will not change the draft. Follow the written steps in CapCut."
+                    "Reference guide: Coffee has no automated steps for this markdown lesson yet. Read its guide in Assets."
                 )
                 return
         self._preview_automation_tutorial()
@@ -9553,7 +10183,7 @@ class CapCutStudioDock(QWidget):
             )
         self._sync_draft_action_buttons()
 
-    def _apply_automation_tutorial(self) -> None:
+    def _apply_automation_tutorial(self, *, bypass_preview_gate: bool = False) -> None:
         draft = self._require_draft()
         if not draft:
             return
@@ -9563,20 +10193,21 @@ class CapCutStudioDock(QWidget):
         except Exception as exc:
             QMessageBox.warning(self, "Apply Tutorial", str(exc))
             return
-        if preview_key != self._tutorial_preview_key:
+        if (not bypass_preview_gate) and preview_key != self._tutorial_preview_key:
             QMessageBox.information(self, "Preview Required", "Preview this exact tutorial and time range before applying it.")
             return
 
-        actions = ", ".join(str(step.get("action") or "unknown") for step in recipe)
-        answer = QMessageBox.question(
-            self,
-            "Apply Tutorial to CapCut",
-            f"Apply '{title}' to the selected draft?\n\nSteps: {actions}\n\nCoffee will create an undo snapshot before editing.",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
-            return
+        if not bypass_preview_gate:
+            actions = ", ".join(str(step.get("action") or "unknown") for step in recipe)
+            answer = QMessageBox.question(
+                self,
+                "Apply Tutorial to CapCut",
+                f"Apply '{title}' to the selected draft?\n\nSteps: {actions}\n\nCoffee will create an undo snapshot before editing.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
 
         self._tutorial_preview_key = None
         self._sync_draft_action_buttons()
@@ -9643,7 +10274,7 @@ class CapCutStudioDock(QWidget):
                         "label": fx_id,
                         "badge": "Claude FX",
                         "strip_path": pcat.get_cached_strip_path("claude_fx", fx_id),
-                        "meta": {"index": idx_i, "desc": fx_desc},
+                        "meta": {"index": idx_i, "desc": fx_desc, "drop_kind": "effect"},
                     }
                 )
             self.fx_visual_gallery.set_items(fx_items, bookmarked_ids=bm, columns=4)
@@ -9658,7 +10289,7 @@ class CapCutStudioDock(QWidget):
                         "label": template["label"],
                         "badge": "Coffee template",
                         "strip_path": pcat.get_cached_strip_path("claude_fx", effect_id),
-                        "meta": template,
+                        "meta": {**dict(template), "drop_kind": "effect"},
                     }
                 )
             self.fx_template_gallery.set_items(template_items, columns=4)
@@ -9674,7 +10305,7 @@ class CapCutStudioDock(QWidget):
                             "label": off_it["title"],
                             "badge": "Official GIF",
                             "strip_path": pcat.get_cached_strip_path("capcut_official", f"cc_official::{off_it['title']}"),
-                            "meta": {"official": True, "cover_url": off_it["cover_url"], "title": off_it["title"]},
+                            "meta": {"official": True, "capcut_native": True, "cover_url": off_it["cover_url"], "title": off_it["title"], "drop_kind": "effect"},
                         }
                     )
             except Exception:
@@ -9690,7 +10321,7 @@ class CapCutStudioDock(QWidget):
                         "label": disp.split("(")[0].strip(),
                         "badge": kind,
                         "strip_path": pcat.get_cached_strip_path("capcut_fx", disp),
-                        "meta": {"index": idx_i, "disp": disp},
+                        "meta": {"index": idx_i, "disp": disp, "capcut_native": True, "drop_kind": "effect"},
                     }
                 )
             self.fx_capcut_gallery.set_items(cc_items, columns=4)
@@ -9702,9 +10333,19 @@ class CapCutStudioDock(QWidget):
                     {
                         "id": f"preset::{pname}",
                         "label": pname.replace("TS ", ""),
-                        "badge": "Caption",
+                        "badge": "TS Caps",
                         "strip_path": pcat.get_cached_strip_path("caption_preset", pname),
                         "meta": {"kind": "preset", "name": pname},
+                    }
+                )
+            for ac in tutorials.list_anmol_captions():
+                cap_items.append(
+                    {
+                        "id": f"anmol_cap::{ac['id']}",
+                        "label": ac["title"].replace("[CAPTION]", "").strip(),
+                        "badge": "Creator TS",
+                        "strip_path": pcat.get_cached_strip_path("caption_preset", "TS Hormozi Bold"),
+                        "meta": {"kind": "anmol_caption", "id": ac["id"], "name": ac["title"]},
                     }
                 )
             for smode in bt.SPATIAL_MODES:
@@ -9841,6 +10482,7 @@ class CapCutStudioDock(QWidget):
             "shadow": self.fx_card_shadow_chk.isChecked() if hasattr(self, "fx_card_shadow_chk") else True,
         }
         self.effect_controls.show_effect_recipe(fx_meta, params)
+        self._show_context_inspector(True, f"Effect · {fx_meta.get('title', 'Recipe')[:22]}")
 
     def _on_inspector_effect_param_changed(self, patch: dict[str, Any]) -> None:
         if "start_sec" in patch and hasattr(self, "fx_start"):
@@ -9858,15 +10500,62 @@ class CapCutStudioDock(QWidget):
         if "shadow" in patch and hasattr(self, "fx_card_shadow_chk"):
             self.fx_card_shadow_chk.setChecked(bool(patch["shadow"]))
 
+    def _activate_fx_target_circle_mode(self) -> None:
+        if hasattr(self, "studio_monitor"):
+            self.studio_monitor.set_collapsed(False)
+            self.studio_monitor.set_target_circle_mode(True)
+        if hasattr(self, "status_label"):
+            self.status_label.setText("Drag the Cyan Target Circle over face/hand/object on Program Monitor, then click ✓ Track.")
+
+    def _on_target_circle_confirmed(self, x_norm: float, y_norm: float) -> None:
+        self._fx_target_anchor = (round(float(x_norm), 4), round(float(y_norm), 4))
+        rel_info: dict[str, Any] = {"relativity_scale": 1.0, "distance_tag": "manual", "detected": False}
+        d = self._current_draft()
+        if d:
+            try:
+                info = ops.get_primary_video_info(d)
+                mpath = info.get("media_path")
+                if mpath and Path(mpath).exists():
+                    t_sec = self.pro_timeline.canvas._playhead if hasattr(self, "pro_timeline") else self.fx_start.value()
+                    rel_info = bt.analyze_frame_relativity(mpath, time_sec=float(t_sec), target_norm=(x_norm, y_norm))
+            except Exception:
+                pass
+        self._fx_relativity_info = rel_info
+        self._fx_relativity_scale = float(rel_info.get("relativity_scale", 1.0) or 1.0)
+        if hasattr(self, "fx_relativity_badge"):
+            self.fx_relativity_badge.setText(
+                f"Target ({x_norm:+.2f},{y_norm:+.2f}) · {rel_info.get('distance_tag', 'mid')} · {self._fx_relativity_scale:.2f}×"
+            )
+        if hasattr(self, "studio_monitor"):
+            self.studio_monitor.set_target_circle_mode(False)
+        self._refresh_fx_workbench_timeline()
+        self.status_label.setText(
+            f"✓ Target locked at ({x_norm:+.2f}, {y_norm:+.2f}) — auto relativity {self._fx_relativity_scale:.2f}× ({rel_info.get('distance_tag', 'mid')})."
+        )
+
+    def _on_timeline_compound_double_clicked(self, compound_id: str) -> None:
+        self.status_label.setText(f"Opened Compound FX Breakdown ({compound_id}) — double-click layers or click '← Back to Main Timeline'.")
+
     def _on_fx_gallery_selected(self, _item_id: str, meta: dict[str, Any]) -> None:
+        self._active_fx_source = "claude"
         self._active_motion_template = None
+        self._fx_plan.clear()
+        if hasattr(self, "fx_queue"):
+            self.fx_queue.clear()
         idx = int(meta.get("index", -1))
         if 0 <= idx < self.fx_combo.count():
             self.fx_combo.setCurrentIndex(idx)
             self._brand_memory.record_observation("fx_select", {"claude_fx": _item_id})
+        fx_data = str(self.fx_combo.currentData() or _item_id).lower()
+        if fx_data in ops.CARD_EDITABLE_FX and hasattr(self, "studio_monitor") and not self.studio_monitor._collapsed:
+            self.studio_monitor.set_target_circle_mode(True)
         self._sync_selected_effect_to_inspector({"id": _item_id, "title": str(meta.get("title") or _item_id), "category": "Visual & Photo FX"})
 
     def _on_coffee_template_selected(self, _item_id: str, meta: dict[str, Any]) -> None:
+        self._active_fx_source = "claude"
+        self._fx_plan.clear()
+        if hasattr(self, "fx_queue"):
+            self.fx_queue.clear()
         self._active_motion_template = str(meta.get("id") or _item_id)
         effect_id = str(meta.get("effect") or "")
         index = next((i for i in range(self.fx_combo.count()) if str(self.fx_combo.itemData(i) or "") == effect_id), -1)
@@ -9888,21 +10577,189 @@ class CapCutStudioDock(QWidget):
         self._add_fx_to_queue()
 
     def _on_capcut_fx_gallery_selected(self, _item_id: str, meta: dict[str, Any]) -> None:
+        self._active_fx_source = "capcut_native"
         if meta.get("official"):
             t_low = str(meta.get("title") or "").strip().lower()
+            tokens = [tok for tok in re.split(r"[^a-z0-9]+", t_low) if len(tok) >= 3]
             matched_idx = -1
             for i in range(self.capcut_native_fx_combo.count()):
-                if t_low and t_low in self.capcut_native_fx_combo.itemText(i).lower():
+                itxt = self.capcut_native_fx_combo.itemText(i).lower()
+                if t_low and t_low in itxt:
                     matched_idx = i
                     break
+            if matched_idx < 0 and tokens:
+                best_score = 0
+                for i in range(self.capcut_native_fx_combo.count()):
+                    itxt = self.capcut_native_fx_combo.itemText(i).lower()
+                    score = sum(1 for tok in tokens if tok in itxt)
+                    if score > best_score:
+                        best_score = score
+                        matched_idx = i
+            if matched_idx < 0 and self.capcut_native_fx_combo.count() > 0:
+                matched_idx = 0
             if matched_idx >= 0:
                 self.capcut_native_fx_combo.setCurrentIndex(matched_idx)
-            self.status_label.setText(f"Official CapCut FX '{meta.get('title', _item_id)}' selected.")
+            self.status_label.setText(f"CapCut Built-In FX mapped: '{self.capcut_native_fx_combo.currentText()}'.")
+            self._sync_selected_effect_to_inspector({"id": _item_id, "title": str(meta.get("title") or _item_id), "category": "CapCut Built-In FX"})
             return
         idx = int(meta.get("index", -1))
         if 0 <= idx < self.capcut_native_fx_combo.count():
             self.capcut_native_fx_combo.setCurrentIndex(idx)
         self._sync_selected_effect_to_inspector({"id": _item_id, "title": str(meta.get("title") or _item_id), "category": "CapCut Built-In FX"})
+
+    def _add_to_sfx_pool(self) -> None:
+        cur = self.sfx_list.currentItem()
+        pd = self._sfx_bookmarks.get_pinned_defaults()
+        pool = list(pd.get("caption_sfx_pool") or [])
+        if cur is not None:
+            meta = cur.data(Qt.ItemDataRole.UserRole) or {}
+            sid = str(meta.get("id") or "").strip()
+            if sid and sid not in pool:
+                pool.append(sid)
+        for bm in self._sfx_bookmarks.list_bookmarks():
+            if len(pool) >= 5:
+                break
+            if bm not in pool:
+                pool.append(bm)
+        pool = pool[:5]
+        self._sfx_bookmarks.set_caption_sfx_pool(pool, mode="random_pool")
+        if hasattr(self, "sfx_pool_mode_chk"):
+            self.sfx_pool_mode_chk.setChecked(True)
+        self.status_label.setText(f"✓ Random SFX Pool ({len(pool)} sounds): {', '.join(pool[:5])}")
+
+    def _on_sfx_pool_mode_toggled(self, checked: bool) -> None:
+        pd = self._sfx_bookmarks.get_pinned_defaults()
+        pool = list(pd.get("caption_sfx_pool") or self._sfx_bookmarks.list_bookmarks()[:5])
+        self._sfx_bookmarks.set_caption_sfx_pool(pool, mode="random_pool" if checked else "single")
+
+    def _build_tutorials_browser_page(self) -> QWidget:
+        w = QWidget()
+        lay = QVBoxLayout(w)
+        lay.setContentsMargins(8, 8, 8, 8)
+        lay.setSpacing(6)
+        hdr = QLabel("All 202 CapCut Tutorials, @Anmol_type FX & Creator Combos")
+        hdr.setObjectName("SectionTitle")
+        lay.addWidget(hdr)
+        f_row = QHBoxLayout()
+        self.tut_browser_search = QLineEdit()
+        self.tut_browser_search.setPlaceholderText("Search 202 tutorials (fade, zoom, glow, caption, font+sfx)...")
+        self.tut_browser_search.setClearButtonEnabled(True)
+        self.tut_browser_search.textChanged.connect(lambda _: self._filter_tutorials_browser())
+        f_row.addWidget(self.tut_browser_search, 1)
+        self.tut_browser_cat = QComboBox()
+        self.tut_browser_cat.addItems(["All (202)", "Executable", "@Anmol_type", "Youvilizer", "Captions"])
+        self.tut_browser_cat.currentTextChanged.connect(lambda _: self._filter_tutorials_browser())
+        f_row.addWidget(self.tut_browser_cat)
+        lay.addLayout(f_row)
+
+        self.tut_browser_list = QListWidget()
+        self.tut_browser_list.setSpacing(3)
+        self.tut_browser_list.currentItemChanged.connect(self._on_browser_tutorial_selected)
+        self.tut_browser_list.itemDoubleClicked.connect(lambda _it: self._apply_browser_tutorial())
+        lay.addWidget(self.tut_browser_list, 1)
+
+        self.tut_browser_info = QLabel("Pick any [Ready] or [Partial] tutorial to Preview or Apply directly.")
+        self.tut_browser_info.setObjectName("Muted")
+        self.tut_browser_info.setWordWrap(True)
+        lay.addWidget(self.tut_browser_info)
+
+        b_row = QHBoxLayout()
+        self.tut_browser_prev_btn = QPushButton("▶ Preview")
+        self.tut_browser_prev_btn.clicked.connect(lambda: self._sync_tutorial_from_browser(apply_now=False))
+        b_row.addWidget(self.tut_browser_prev_btn)
+        self.tut_browser_app_btn = QPushButton("Apply Recipe to CapCut")
+        self.tut_browser_app_btn.setObjectName("PrimaryBtn")
+        self.tut_browser_app_btn.clicked.connect(self._apply_browser_tutorial)
+        b_row.addWidget(self.tut_browser_app_btn)
+        lay.addLayout(b_row)
+        self._filter_tutorials_browser()
+        return w
+
+    def _on_browser_tutorial_selected(self, cur: QListWidgetItem | None, _prev: QListWidgetItem | None = None) -> None:
+        if cur is None:
+            return
+        tid = str(cur.data(Qt.ItemDataRole.UserRole) or "")
+        st = str(cur.data(Qt.ItemDataRole.UserRole + 1) or "executable")
+        is_guide = st in ("manual", "reference-only")
+        if hasattr(self, "tut_browser_prev_btn"):
+            self.tut_browser_prev_btn.setEnabled(not is_guide)
+            self.tut_browser_app_btn.setEnabled(not is_guide)
+        if hasattr(self, "tut_browser_info"):
+            try:
+                t = tutorials.get_tutorial(tid)
+                self.tut_browser_info.setText(str(t.get("description") or t.get("title") or ""))
+            except Exception:
+                self.tut_browser_info.setText("")
+
+    def _filter_tutorials_browser(self) -> None:
+        if not hasattr(self, "tut_browser_list"):
+            return
+        q = self.tut_browser_search.text().strip().lower()
+        cat_f = self.tut_browser_cat.currentText()
+        self.tut_browser_list.clear()
+        for item in tutorials.list_tutorials():
+            tid = str(item.get("id") or "")
+            title = str(item.get("title") or tid)
+            src = str(item.get("source") or item.get("category") or "")
+            st = str(item.get("status") or "executable")
+            if cat_f == "Executable" and st in ("manual", "reference-only"):
+                continue
+            if cat_f == "@Anmol_type" and ("anmol" not in tid.lower() and "anmol" not in src.lower()):
+                continue
+            if cat_f == "Youvilizer" and ("youvilizer" not in tid.lower() and "youvilizer" not in src.lower()):
+                continue
+            if cat_f == "Captions" and ("caption" not in title.lower() and "caption" not in tid.lower()):
+                continue
+            if q and q not in f"{title} {tid} {src}".lower():
+                continue
+            if st in ("manual", "reference-only"):
+                badge = "Guide"
+            elif st == "partial":
+                badge = "Partial"
+            else:
+                badge = "Ready"
+            li = QListWidgetItem(f"[{badge}] {title}")
+            li.setData(Qt.ItemDataRole.UserRole, tid)
+            li.setData(Qt.ItemDataRole.UserRole + 1, st)
+            self.tut_browser_list.addItem(li)
+
+    def _sync_tutorial_from_browser(self, *, apply_now: bool = False) -> None:
+        cur = self.tut_browser_list.currentItem() if hasattr(self, "tut_browser_list") else None
+        if cur is None:
+            return
+        tid = str(cur.data(Qt.ItemDataRole.UserRole) or "")
+        st = str(cur.data(Qt.ItemDataRole.UserRole + 1) or "executable")
+        if st in ("manual", "reference-only"):
+            QMessageBox.information(
+                self,
+                "Reference Guide Only",
+                "This Youvilizer tutorial is a Markdown reference guide (no automated steps yet). Switch the category filter to 'Executable' for automated recipes.",
+            )
+            return
+        if hasattr(self, "tutorial_combo"):
+            if self.tutorial_combo.findData(tid) < 0 and hasattr(self, "tutorial_runnable_only_chk"):
+                self.tutorial_runnable_only_chk.setChecked(False)
+            idx = self.tutorial_combo.findData(tid)
+            if idx >= 0:
+                prev_auto = getattr(self, "_tutorial_auto_preview", False)
+                self._tutorial_auto_preview = False
+                try:
+                    self.tutorial_combo.setCurrentIndex(idx)
+                finally:
+                    self._tutorial_auto_preview = prev_auto
+            if not apply_now:
+                self._preview_automation_tutorial()
+
+    def _apply_browser_tutorial(self) -> None:
+        cur = self.tut_browser_list.currentItem() if hasattr(self, "tut_browser_list") else None
+        if cur is None:
+            return
+        st = str(cur.data(Qt.ItemDataRole.UserRole + 1) or "executable")
+        if st in ("manual", "reference-only"):
+            self._sync_tutorial_from_browser(apply_now=False)
+            return
+        self._sync_tutorial_from_browser(apply_now=True)
+        self._apply_automation_tutorial(bypass_preview_gate=True)
 
     def _on_cap_gallery_selected(self, _item_id: str, meta: dict[str, Any]) -> None:
         kind = meta.get("kind")
@@ -9912,6 +10769,22 @@ class CapCutStudioDock(QWidget):
             self.cap_preset.setCurrentText(name)
         elif kind == "spatial":
             self.cap_body_mode.setCurrentText(name)
+        elif kind == "anmol_caption":
+            tid = str(meta.get("id") or "")
+            if hasattr(self, "tutorial_combo"):
+                if self.tutorial_combo.findData(tid) < 0 and hasattr(self, "tutorial_runnable_only_chk"):
+                    self.tutorial_runnable_only_chk.setChecked(False)
+                idx = self.tutorial_combo.findData(tid)
+                if idx >= 0:
+                    prev_auto = getattr(self, "_tutorial_auto_preview", False)
+                    self._tutorial_auto_preview = False
+                    try:
+                        self.tutorial_combo.setCurrentIndex(idx)
+                    finally:
+                        self._tutorial_auto_preview = prev_auto
+            if self._current_draft() is not None:
+                self._preview_automation_tutorial()
+            self.status_label.setText(f"Selected & previewing Creator TS Caption '{name}'. Use 202 Tutorials to Apply.")
         self._update_caption_preview(animate=True)
 
     def _on_ref_gallery_selected(self, item_id: str, _meta: dict[str, Any]) -> None:
@@ -9975,7 +10848,8 @@ class CapCutStudioDock(QWidget):
                     trk_name = str(trk.get("name") or f"{trk_type.title()} {trk_idx + 1}")
                     applied_layers.append({"name": trk_name, "type": trk_type, "segments": segments})
             if hasattr(self, "pro_timeline"):
-                self.pro_timeline.load_draft_data(data)
+                cmps = ops.load_compound_fx_groups(d)
+                self.pro_timeline.load_draft_data(data, compounds=cmps)
             if hasattr(self, "nle_layer_timeline"):
                 self.nle_layer_timeline.set_layer_data(dur_s, applied_layers)
             if hasattr(self, "fx_applied_layer_timeline"):
@@ -10000,6 +10874,21 @@ class CapCutStudioDock(QWidget):
             self.studio_monitor.start_spin.setValue(t_sec)
         if hasattr(self, "fx_studio_monitor"):
             self.fx_studio_monitor.start_spin.setValue(t_sec)
+        if hasattr(self, "fx_start"):
+            span = max(0.8, float(self.fx_end.value() - self.fx_start.value()))
+            self.fx_start.blockSignals(True)
+            self.fx_end.blockSignals(True)
+            self.fx_start.setValue(round(t_sec, 2))
+            self.fx_end.setValue(round(t_sec + span, 2))
+            self.fx_start.blockSignals(False)
+            self.fx_end.blockSignals(False)
+            self._refresh_fx_workbench_timeline()
+        if hasattr(self, "sfx_time"):
+            self.sfx_time.setValue(round(t_sec, 2))
+        if hasattr(self, "nf_man_s"):
+            zspan = max(0.6, float(self.nf_man_e.value() - self.nf_man_s.value()))
+            self.nf_man_s.setValue(round(t_sec, 2))
+            self.nf_man_e.setValue(round(t_sec + zspan, 2))
         if hasattr(self, "aqua_timecode_lbl"):
             self.aqua_timecode_lbl.setText(aqua_ui.format_smpte_timecode(t_sec))
         if segment_id:
@@ -10026,7 +10915,8 @@ class CapCutStudioDock(QWidget):
                     self.effect_controls.show_layer_inspector_for_selection()
                 if hasattr(self, "pro_timeline"):
                     self.pro_timeline.set_selected_segment(segment_id)
-                if hasattr(self, "inspector_pane") and self.inspector_pane.is_auto_hide():
+                self._show_context_inspector(True, f"{eff_kind.title()} · {str(details.get('text') or details.get('name') or 'Layer')[:20]}")
+                if (not self._single_panel_mode) and hasattr(self, "inspector_pane") and self.inspector_pane.is_auto_hide():
                     self.inspector_pane.reveal_from_hover()
                 self.status_label.setText(f"Selected {eff_kind} '{details.get('text') or details.get('name') or segment_id[:8]}' — drag canvas or edit Effect Controls / Inspector.")
         except Exception:
@@ -10132,7 +11022,7 @@ class CapCutStudioDock(QWidget):
             if mon._live_scene is not None and mon._frame_server is not None:
                 ev = mon._live_scene.evaluate_at(t_sec)
                 rgb, _ = mon._frame_server.get_frame(ev.src_sec)
-                mon.show_still_rgb(rgb, f"Playhead {t_sec:.2f}s", ev)
+                mon.seek_live_time(t_sec, rgb, ev)
                 mon._audio_engine.play_scrub_blip(t_sec)
                 return
 
@@ -10617,7 +11507,7 @@ def _focus_existing_dock(*, toggle_close: bool = False) -> None:
     try:
         user32 = ctypes.windll.user32
         hwnd = 0
-        for title in ("AQUA PRO • NLE STUDIO — Coffee", "Coffee — CapCut Studio", "CapCut Studio Dock"):
+        for title in ("Coffee — AQUA PRO NLE Studio", "AQUA PRO • NLE STUDIO — Coffee", "Coffee — CapCut Studio", "CapCut Studio Dock"):
             hwnd = user32.FindWindowW(None, title)
             if hwnd:
                 break
@@ -10626,7 +11516,7 @@ def _focus_existing_dock(*, toggle_close: bool = False) -> None:
                 user32.PostMessageW(hwnd, 0x0010, 0, 0)  # WM_CLOSE
                 return
             user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-            user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0043)  # HWND_TOPMOST | NOSIZE | NOMOVE | SHOWWINDOW
+            user32.SetWindowPos(hwnd, 0, 0, 0, 0, 0, 0x0043)  # HWND_TOP (no HWND_TOPMOST) | NOSIZE | NOMOVE | SHOWWINDOW
             user32.SetForegroundWindow(hwnd)
     except Exception:
         pass

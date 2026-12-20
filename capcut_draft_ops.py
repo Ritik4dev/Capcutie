@@ -553,7 +553,12 @@ def _copy_state_files(src_dir: Path, dst_dir: Path) -> None:
     tl_json = _get_primary_timeline_json(src_dir)
     if tl_json.exists():
         shutil.copy2(tl_json, dst_dir / "draft_content.json")
-    for rel in ("draft_meta_info.json", "_studio_backups/auto_editor_gaps.json", "_studio_backups/reframe_state.json"):
+    for rel in (
+        "draft_meta_info.json",
+        "_studio_backups/auto_editor_gaps.json",
+        "_studio_backups/reframe_state.json",
+        "_studio_backups/compounds.json",
+    ):
         src = src_dir / rel
         if src.exists():
             dst = dst_dir / Path(rel).name
@@ -568,7 +573,7 @@ def _restore_state_files(snap_dir: Path, draft_dir: Path) -> None:
     meta_src = snap_dir / "draft_meta_info.json"
     if meta_src.exists():
         _atomic_write_text(draft_dir / "draft_meta_info.json", meta_src.read_text(encoding="utf-8"))
-    for optional_name in ("auto_editor_gaps.json", "reframe_state.json"):
+    for optional_name in ("auto_editor_gaps.json", "reframe_state.json", "compounds.json"):
         opt_src = snap_dir / optional_name
         opt_dst = _backup_dir(draft_dir) / optional_name
         if opt_src.exists():
@@ -576,6 +581,25 @@ def _restore_state_files(snap_dir: Path, draft_dir: Path) -> None:
         elif opt_dst.exists():
             opt_dst.unlink()
     _sync_metadata(draft_dir)
+
+
+def load_compound_fx_groups(draft_dir: Path) -> list[dict[str, Any]]:
+    """Load persisted Compound FX group descriptors for collapsing FX layers on Main Timeline."""
+    p = _backup_dir(draft_dir) / "compounds.json"
+    if not p.exists():
+        return []
+    try:
+        raw = json.loads(p.read_text(encoding="utf-8"))
+        return [dict(g) for g in raw if isinstance(g, dict)] if isinstance(raw, list) else []
+    except Exception:
+        return []
+
+
+def save_compound_fx_groups(draft_dir: Path, groups: list[dict[str, Any]]) -> Path:
+    """Persist Compound FX group descriptors atomically inside _studio_backups/compounds.json."""
+    p = _backup_dir(draft_dir) / "compounds.json"
+    _atomic_write_text(p, json.dumps(list(groups), indent=2, ensure_ascii=False))
+    return p
 
 
 def history_counts(draft_dir: Path) -> tuple[int, int]:
@@ -961,16 +985,76 @@ def _sync_metadata(draft_dir: Path, duration_us: int | None = None) -> None:
         _atomic_write_text(root_meta_path, json.dumps(root_meta, ensure_ascii=False))
 
 
+def create_blank_draft(
+    draft_name: str,
+    *,
+    width: int = 1080,
+    height: int = 1920,
+    fps: int = 30,
+    drafts_root: Path = COFFEE_LOCAL_DRAFTS_DIR,
+) -> Path:
+    """Create a fresh CapCut 9.9-compatible blank project with an empty V1 track."""
+    safe_name = re.sub(r'[<>:"/\\|?*]+', "_", str(draft_name or "Blank_Project")).strip() or "Blank_Project"
+    drafts_root = Path(drafts_root)
+    drafts_root.mkdir(parents=True, exist_ok=True)
+    folder = cc.DraftFolder(str(drafts_root))
+    script = folder.create_draft(safe_name, int(width), int(height), int(fps), allow_replace=True)
+    script.add_track(cc.TrackType.video, "main_video")
+    script.save()
+    draft_dir = drafts_root / safe_name
+
+    tl_id = str(uuid.uuid4()).upper()
+    tl_dir = draft_dir / "Timelines" / tl_id
+    tl_dir.mkdir(parents=True, exist_ok=True)
+    raw_json = (draft_dir / "draft_content.json").read_text(encoding="utf-8")
+    _atomic_write_text(tl_dir / "draft_content.json", raw_json)
+    now_us = int(time.time() * 1_000_000)
+    proj_obj = {
+        "config": {
+            "color_space": -1,
+            "hdr_vivid": False,
+            "mixed_track_mode_on": False,
+            "render_index_track_mode_on": False,
+            "use_float_render": False,
+        },
+        "create_time": now_us,
+        "id": str(uuid.uuid4()).upper(),
+        "main_timeline_id": tl_id,
+        "timelines": [
+            {
+                "create_time": now_us,
+                "id": tl_id,
+                "is_marked_delete": False,
+                "name": "Timeline 01",
+                "update_time": now_us,
+            }
+        ],
+        "update_time": now_us,
+        "version": 0,
+    }
+    _atomic_write_text(draft_dir / "Timelines" / "project.json", json.dumps(proj_obj, ensure_ascii=False))
+    _sync_metadata(draft_dir, 0)
+    return draft_dir
+
+
 def create_draft_from_video(video_path: Path, draft_name: str, drafts_root: Path = CAPCUT_DRAFTS_DIR) -> Path:
     """Create a fresh CapCut 9.9-compatible draft populated with the source video."""
+    src_p = Path(video_path)
+    if not src_p.exists():
+        raise FileNotFoundError(f"Video file not found: {src_p}")
+    safe_name = re.sub(r'[<>:"/\\|?*]+', "_", str(draft_name or src_p.stem)).strip() or "New_Project"
+    drafts_root = Path(drafts_root)
     drafts_root.mkdir(parents=True, exist_ok=True)
-    vmat = cc.VideoMaterial(str(video_path))
+    vmat = cc.VideoMaterial(str(src_p))
+    vw = max(2, int(getattr(vmat, "width", 0) or 1080))
+    vh = max(2, int(getattr(vmat, "height", 0) or 1920))
+    vdur = max(1_000_000, int(getattr(vmat, "duration", 0) or 0))
     folder = cc.DraftFolder(str(drafts_root))
-    script = folder.create_draft(draft_name, vmat.width, vmat.height, 30, allow_replace=True)
+    script = folder.create_draft(safe_name, vw, vh, 30, allow_replace=True)
     script.add_track(cc.TrackType.video, "main_video")
-    script.add_segment(cc.VideoSegment(vmat, trange(0, vmat.duration)), "main_video")
+    script.add_segment(cc.VideoSegment(vmat, trange(0, vdur)), "main_video")
     script.save()
-    draft_dir = drafts_root / draft_name
+    draft_dir = drafts_root / safe_name
 
     # Scaffold CapCut 9.9 Timelines/<uuid> structure so edits stay synced immediately.
     tl_id = str(uuid.uuid4()).upper()
@@ -1003,7 +1087,7 @@ def create_draft_from_video(video_path: Path, draft_name: str, drafts_root: Path
         "version": 0,
     }
     _atomic_write_text(draft_dir / "Timelines" / "project.json", json.dumps(proj_obj, ensure_ascii=False))
-    _sync_metadata(draft_dir, vmat.duration)
+    _sync_metadata(draft_dir, vdur)
     return draft_dir
 
 
@@ -2530,7 +2614,9 @@ def add_native_capcut_effect_to_draft(
         try:
             import capcut_catalog as cat
             resolved = cat.resolve_effect(effect_key)
-            if resolved is not None:
+            if isinstance(resolved, tuple) and len(resolved) == 2:
+                spec = (str(resolved[0]), resolved[1])
+            elif resolved is not None:
                 _kind = "character" if isinstance(resolved, VideoCharacterEffectType) else "scene"
                 spec = (_kind, resolved)
         except Exception:
@@ -2550,18 +2636,7 @@ def add_native_capcut_effect_to_draft(
     seg_json = eseg.export_json()
     seg_json["render_index"] = 12000
 
-    trk = next((t for t in data.get("tracks", []) if t.get("type") == "effect" and t.get("name") == track_name), None)
-    if trk is None:
-        trk = {
-            "attribute": 0,
-            "flag": 0,
-            "id": uuid.uuid4().hex,
-            "is_default_name": False,
-            "name": track_name,
-            "segments": [],
-            "type": "effect",
-        }
-        data.setdefault("tracks", []).append(trk)
+    trk = _ensure_non_overlapping_track(data, track_name, "effect", s_us, d_us)
     trk["segments"].append(seg_json)
     _save_draft_json(draft_dir, data)
     return {"effect": effect_key, "kind": _kind, "start_sec": round(s_us / 1_000_000.0, 2), "end_sec": round((s_us + d_us) / 1_000_000.0, 2)}
@@ -2848,6 +2923,45 @@ def _sample_card_fx_motion(
         sc = 0.6 + 0.4 * k
         return tx, ty, sc, sc, trot, _clamp(_clamp((lt - t0) / 0.08) * fade_out), -1.0
 
+    if fx_name == "logo-pop":
+        t0 = 0.08 * card_idx
+        if lt < t0:
+            return 0.0, 0.0, 0.2, 0.2, 0.0, 0.0, 1.0
+        k = _ease_back((lt - t0) / 0.28)
+        col = card_idx - (total_cards - 1) / 2.0
+        x_cc = _clamp(col * (0.48 if total_cards <= 4 else 0.34), -0.88, 0.88)
+        y_cc = _clamp(face_cy + 0.10 + (0.06 if card_idx % 2 == 0 else -0.06), -0.78, 0.78)
+        sc = 0.45 + 0.62 * k
+        rot_deg = -4.0 if card_idx % 2 == 0 else 4.0
+        return x_cc, y_cc, sc, sc, rot_deg, _clamp(_clamp((lt - t0) / 0.08) * fade_out), 1.0
+
+    if fx_name == "timeline":
+        frac = lt / max(0.2, dur)
+        slot = (card_idx / max(1, total_cards))
+        x_cc = _clamp(0.88 - ((frac + slot) % 1.15) * 1.6, -0.92, 0.92)
+        y_cc = _clamp(-0.18 + 0.18 * math.sin((card_idx + frac * 3.0)), -0.78, 0.65)
+        sc = 0.86 + 0.16 * (1.0 - min(1.0, abs(x_cc)))
+        return x_cc, y_cc, sc, sc, 0.0, alpha, 1.0
+
+    if fx_name == "profile-wall":
+        cols = min(3, max(2, total_cards))
+        r = card_idx // cols
+        c = card_idx % cols
+        t0 = 0.07 * card_idx
+        q = _ease_out((lt - t0) / 0.32)
+        x_cc = _clamp((c - (cols - 1) / 2.0) * 0.56, -0.88, 0.88)
+        y_cc = _clamp(0.42 - r * 0.52 + (1.0 - q) * -0.18, -0.82, 0.82)
+        sc = 0.74 + 0.20 * q
+        return x_cc, y_cc, sc, sc, 0.0, _clamp(_clamp((lt - t0) / 0.10) * fade_out), 1.0
+
+    if fx_name == "broll-split":
+        q = _ease_out(lt / 0.30)
+        is_top = card_idx % 2 == 0
+        x_cc = _clamp((-0.42 if is_top else 0.42) * q, -0.88, 0.88)
+        y_cc = _clamp(0.28 if is_top else -0.28, -0.82, 0.82)
+        sc = 0.82 + 0.18 * q
+        return x_cc, y_cc, sc, sc, 0.0, alpha, 1.0
+
     # Default & 'orbit': smooth elliptical orbit around speaker
     speed = float(item.get("speed", 1.9) or 1.9)
     intro = _ease_out(lt / 0.40)
@@ -2866,8 +2980,8 @@ def _ensure_named_track(data: dict[str, Any], name: str, trk_type: str) -> dict[
     trk = next((t for t in data.get("tracks", []) if t.get("type") == trk_type and t.get("name") == name), None)
     if trk is None:
         trk = {
-            "attribute": 0,
-            "flag": 2 if trk_type == "video" else 1,
+            "attribute": 0 if trk_type != "effect" else 0,
+            "flag": 2 if trk_type == "video" else (1 if trk_type == "text" else 0),
             "id": uuid.uuid4().hex,
             "is_default_name": False,
             "name": name,
@@ -2876,6 +2990,31 @@ def _ensure_named_track(data: dict[str, Any], name: str, trk_type: str) -> dict[
         }
         data.setdefault("tracks", []).append(trk)
     return trk
+
+
+def _ensure_non_overlapping_track(
+    data: dict[str, Any],
+    base_name: str,
+    trk_type: str,
+    start_us: int,
+    dur_us: int,
+) -> dict[str, Any]:
+    """Return `base_name` (or `base_name_N`) where [start_us, start_us + dur_us) does not overlap existing segments."""
+    end_us = int(start_us) + max(1, int(dur_us))
+    for suffix_idx in range(1, 100):
+        cand_name = base_name if suffix_idx == 1 else f"{base_name}_{suffix_idx}"
+        trk = _ensure_named_track(data, cand_name, trk_type)
+        overlaps = False
+        for seg in trk.get("segments") or []:
+            tr = seg.get("target_timerange") or {}
+            s0 = int(tr.get("start", 0))
+            e0 = s0 + int(tr.get("duration", 0))
+            if e0 > start_us + 10_000 and s0 < end_us - 10_000:
+                overlaps = True
+                break
+        if not overlaps:
+            return trk
+    return _ensure_named_track(data, f"{base_name}_{uuid.uuid4().hex[:4]}", trk_type)
 
 
 def _prerender_styled_card_png(
@@ -2982,6 +3121,7 @@ def _apply_editable_card_fx_to_draft(
     item: dict[str, Any],
     *,
     anchors: list[Any] | None = None,
+    out_segment_ids: list[str] | None = None,
 ) -> int:
     """Create individual keyframed CapCut photo clips + linked editable TextSegments for revolving/card FX."""
     fx_name = str(item.get("fx") or "orbit").lower()
@@ -2996,7 +3136,20 @@ def _apply_editable_card_fx_to_draft(
     K = int(item.get("count") or (13 if fx_name == "fan-build" else len(photo_specs)))
     K = max(1, min(13 if fx_name == "fan-build" else 12, K))
     behind_person = bool(item.get("behind_person", True)) and fx_name in ("orbit", "carousel-spin", "fan-build", "noise")
-    target_w_frac = float(item.get("size", 0.24 if fx_name in ("orbit", "fan-build") else 0.28) or 0.24)
+    relativity_scale = max(0.35, min(2.4, float(item.get("relativity_scale", 1.0) or 1.0)))
+    master_size = max(0.25, min(3.0, float(item.get("master_size", 1.0) or 1.0)))
+    size_mult = max(0.25, min(3.5, relativity_scale * master_size))
+    target_w_frac = float(item.get("size", 0.24 if fx_name in ("orbit", "fan-build") else 0.28) or 0.24) * size_mult
+    raw_target = item.get("target_anchor")
+    custom_anchor: tuple[float, float] | None = None
+    if isinstance(raw_target, (list, tuple)) and len(raw_target) >= 2:
+        try:
+            custom_anchor = (
+                max(-0.85, min(0.85, float(raw_target[0]))),
+                max(-0.85, min(0.85, float(raw_target[1]))),
+            )
+        except Exception:
+            custom_anchor = None
     col_hex = str(item.get("color") or "#FFD60A")
     col_unit = tuple(_hex_to_rgb_unit(col_hex))
 
@@ -3005,14 +3158,21 @@ def _apply_editable_card_fx_to_draft(
     ch = float(canvas_cfg.get("height") or info.get("height") or 1920)
 
     def _face_at(t_abs: float) -> tuple[float, float, float]:
+        if custom_anchor is not None:
+            base_rx = max(0.14, 0.22 * size_mult)
+            if anchors:
+                best = min(anchors, key=lambda a: abs(float(getattr(a, "t_sec", 0.0)) - t_abs))
+                if getattr(best, "has_face", False):
+                    base_rx = max(0.14, abs(float(best.head_top_y) - float(best.shoulder_y)) * 0.75 * size_mult)
+            return custom_anchor[0], custom_anchor[1], base_rx
         if anchors:
             best = min(anchors, key=lambda a: abs(float(getattr(a, "t_sec", 0.0)) - t_abs))
             if getattr(best, "has_face", False):
                 fx_c = max(-0.55, min(0.55, float(best.head_cx)))
                 fy_c = max(-0.35, min(0.65, float(best.head_top_y) - 0.16))
-                h_ry = max(0.16, abs(float(best.head_top_y) - float(best.shoulder_y)) * 0.75)
+                h_ry = max(0.16, abs(float(best.head_top_y) - float(best.shoulder_y)) * 0.75 * size_mult)
                 return fx_c, fy_c, h_ry
-        return 0.0, 0.18, 0.22
+        return 0.0, 0.18, round(0.22 * size_mult, 4)
 
     # Pre-sample full trajectory at 0.10s steps so segments & text share exact smooth motion
     step_s = 0.10
@@ -3145,7 +3305,9 @@ def _apply_editable_card_fx_to_draft(
             else:
                 trk_name = f"studio_fx_photo_{card_i + 1}"
                 iseg_json["render_index"] = 14600 + card_i
-            _ensure_named_track(data, trk_name, "video")["segments"].append(iseg_json)
+            _ensure_non_overlapping_track(data, trk_name, "video", seg_s_us, seg_d_us)["segments"].append(iseg_json)
+            if out_segment_ids is not None and iseg_json.get("id"):
+                out_segment_ids.append(str(iseg_json["id"]))
             created_segments += 1
 
             if card_text:
@@ -3179,7 +3341,9 @@ def _apply_editable_card_fx_to_draft(
                 else:
                     txt_trk_name = f"studio_fx_photo_text_{card_i + 1}"
                     tseg_json["render_index"] = 14800 + card_i
-                _ensure_named_track(data, txt_trk_name, "text")["segments"].append(tseg_json)
+                _ensure_non_overlapping_track(data, txt_trk_name, "text", seg_s_us, seg_d_us)["segments"].append(tseg_json)
+                if out_segment_ids is not None and tseg_json.get("id"):
+                    out_segment_ids.append(str(tseg_json["id"]))
 
     return created_segments
 
@@ -3350,7 +3514,17 @@ def apply_claude_effects_to_draft(
             if progress_cb:
                 progress_cb(f"Timing: source slice preparation {time.perf_counter() - extraction_started:.2f}s")
 
-        has_editable_text = editable_text_layers and any(str(e.get("text") or "").strip() for e in video_fx_items)
+        baked_text_fx = {
+            "backdrop-word", "fire-word", "knockout-text", "word-flash",
+            "word-spotlight", "caption-blast", "echo-title", "hero-banner",
+            "caption-bar", "gradient-title", "kinetic-title", "lower-third",
+            "highlight-bar", "call-out-text",
+        }
+        needs_fx_text_burn = any(
+            str(e.get("fx") or "").lower() in baked_text_fx and str(e.get("text") or "").strip()
+            for e in video_fx_items
+        )
+        has_editable_text = editable_text_layers and not needs_fx_text_burn and any(str(e.get("text") or "").strip() for e in video_fx_items)
         plan_file = bdir / "effects_plan.json"
         _atomic_write_text(plan_file, json.dumps({"effects": render_plan}, indent=2))
 
@@ -3416,6 +3590,13 @@ def apply_claude_effects_to_draft(
             )
         ]
 
+    before_seg_ids: set[str] = {
+        str(s.get("id") or "")
+        for t in data.get("tracks", [])
+        for s in (t.get("segments") or [])
+        if s.get("id")
+    }
+
     if video_fx_items:
         if use_slice:
             vmat = cc.VideoMaterial(str(rendered_mp4.resolve()))
@@ -3429,7 +3610,7 @@ def apply_claude_effects_to_draft(
             mats.setdefault("speeds", []).append(vseg.speed.export_json())
             seg_json = vseg.export_json()
             seg_json["render_index"] = 12500
-            _ensure_named_track(data, "studio_claude_fx", "video")["segments"].append(seg_json)
+            _ensure_non_overlapping_track(data, "studio_claude_fx", "video", s_us, d_us)["segments"].append(seg_json)
         else:
             for m in data.get("materials", {}).get("videos", []):
                 if m.get("id") == info["material_id"]:
@@ -3455,6 +3636,7 @@ def apply_claude_effects_to_draft(
                 max_width=min(1080, int(output_width)),
                 time_window=(c_ws, c_we),
                 track_name="studio_fx_subject_cutout",
+                replace_track=replace_existing,
             )
         if progress_cb:
             progress_cb(f"Writing editable CapCut photo & text tracks ({len(native_card_items)} FX)...")
@@ -3482,9 +3664,15 @@ def apply_claude_effects_to_draft(
             s_us = int(round(s_t * 1_000_000))
             d_us = int(round((e_t - s_t) * 1_000_000))
             txt_val = str(item.get("text") or "").replace("|", "\n").strip()
-            if txt_val and editable_text_layers:
-                if txt_trk is None:
-                    txt_trk = _ensure_named_track(data, "studio_fx_text", "text")
+            fx_low_it = str(item.get("fx") or "").lower()
+            is_baked_text_fx = (item in video_fx_items) and fx_low_it in (
+                "backdrop-word", "fire-word", "knockout-text", "word-flash",
+                "word-spotlight", "caption-blast", "echo-title", "hero-banner",
+                "caption-bar", "gradient-title", "kinetic-title", "lower-third",
+                "highlight-bar", "call-out-text",
+            )
+            if txt_val and editable_text_layers and not is_baked_text_fx:
+                txt_trk = _ensure_non_overlapping_track(data, "studio_fx_text", "text", s_us, d_us)
                 col_hex = str(item.get("color") or "#FFD60A")
                 txt_transform = item.get("headline_transform") or {}
                 txt_x = max(-1.0, min(1.0, float(txt_transform.get("x", 0.0))))
@@ -3543,6 +3731,58 @@ def apply_claude_effects_to_draft(
 
     _gc_unreferenced_materials(data)
     _save_draft_json(draft_dir, data)
+
+    # Record Compound FX groups so Main Timeline collapses multi-track FX into 1 editable bar
+    # while double-click opens Breakdown View of member segment IDs.
+    new_studio_segs: list[tuple[str, float, float]] = []
+    for trk in data.get("tracks", []):
+        tname = str(trk.get("name") or "")
+        if not (
+            tname == "studio_claude_fx"
+            or tname.startswith("studio_fx_")
+            or tname.startswith("studio_claude_native_")
+        ):
+            continue
+        for seg in trk.get("segments") or []:
+            sid = str(seg.get("id") or "")
+            if not sid or sid in before_seg_ids:
+                continue
+            tr = seg.get("target_timerange") or {}
+            ss = float(tr.get("start", 0)) / 1_000_000.0
+            ee = ss + float(tr.get("duration", 0)) / 1_000_000.0
+            new_studio_segs.append((sid, ss, ee))
+
+    existing_compounds = [] if replace_existing else load_compound_fx_groups(draft_dir)
+    for item in eff_plan:
+        s_t = max(0.0, float(item.get("start", 0.0)))
+        e_t = max(s_t + 0.2, float(item.get("end", s_t + 2.0)))
+        if len(eff_plan) == 1:
+            members = [sid for sid, _ss, _ee in new_studio_segs]
+        else:
+            members = [
+                sid
+                for sid, ss, ee in new_studio_segs
+                if (ee > s_t + 0.01 and ss < e_t - 0.01)
+            ]
+        if not members:
+            continue
+        existing_compounds.append(
+            {
+                "id": f"cmp_{uuid.uuid4().hex[:10]}",
+                "name": str(item.get("name") or item.get("fx") or "Effect FX"),
+                "fx": str(item.get("fx") or "orbit"),
+                "start": round(s_t, 4),
+                "end": round(e_t, 4),
+                "member_ids": members,
+                "target_anchor": item.get("target_anchor"),
+                "relativity_scale": round(float(item.get("relativity_scale", 1.0) or 1.0), 4),
+                "master_size": round(float(item.get("master_size", 1.0) or 1.0), 4),
+                "time_scale": round(float(item.get("time_scale", 1.0) or 1.0), 4),
+                "color": str(item.get("color") or "#FFD60A"),
+                "text": str(item.get("text") or ""),
+            }
+        )
+    save_compound_fx_groups(draft_dir, existing_compounds)
     if progress_cb:
         progress_cb(f"Timing: snapshot + CapCut draft save {time.perf_counter() - draft_save_started:.2f}s")
         progress_cb(f"Timing: effect apply total (excluding CapCut reload) {time.perf_counter() - apply_started:.2f}s")
@@ -4305,12 +4545,39 @@ def resegment_draft_words(
     )
 
 
+def _split_cue_into_lines(text: str, lines_per_cue: int = 1) -> list[str]:
+    """Split a caption cue cleanly into 1..3 balanced display lines preserving word order."""
+    n_lines = max(1, min(3, int(lines_per_cue or 1)))
+    raw = str(text or "").strip()
+    if not raw or n_lines == 1:
+        return [raw] if raw else []
+    if "\n" in raw or "|" in raw:
+        parts = [p.strip() for p in raw.replace("|", "\n").splitlines() if p.strip()]
+        if len(parts) >= n_lines:
+            return parts[: n_lines - 1] + [" ".join(parts[n_lines - 1 :])]
+        return parts
+    words = raw.split()
+    if len(words) <= 1:
+        return [raw]
+    n_lines = min(n_lines, len(words))
+    out: list[str] = []
+    start = 0
+    for li in range(n_lines):
+        rem_words = len(words) - start
+        rem_lines = n_lines - li
+        take = max(1, (rem_words + rem_lines - 1) // rem_lines)
+        out.append(" ".join(words[start : start + take]))
+        start += take
+    return [ln for ln in out if ln]
+
+
 def transcribe_to_srt_cues(
     draft_dir: Path,
     model: str = "base",
     max_words: int = 3,
     max_dur_sec: float = 1.8,
     pause_gap_sec: float = 0.35,
+    language: str = "auto",
 ) -> tuple[list[SRTCue], Path]:
     """Transcribe draft's primary media via Whisper and map cues to the active CapCut timeline."""
     from faster_whisper import WhisperModel
@@ -4322,7 +4589,17 @@ def transcribe_to_srt_cues(
 
     audio = _decode_pcm_16k(media)
     whisper = WhisperModel(model, device="cpu", compute_type="int8")
-    segs, _ = whisper.transcribe(audio, word_timestamps=True, vad_filter=True)
+    lang_norm = str(language or "auto").strip().lower()
+    tr_kw: dict[str, Any] = {"word_timestamps": True, "vad_filter": True}
+    if lang_norm in ("hinglish", "hinglish romanized"):
+        tr_kw["language"] = "en"
+        tr_kw["initial_prompt"] = (
+            "Namaste dosto, aaj hum seekhenge how to edit viral reels fast. "
+            "Dekho ye trick aur step by step follow karo."
+        )
+    elif lang_norm not in ("", "auto", "auto detect"):
+        tr_kw["language"] = lang_norm
+    segs, _ = whisper.transcribe(audio, **tr_kw)
     words = [
         {"w": w.word.strip(), "s": round(w.start, 2), "e": round(w.end, 2)}
         for s in segs
@@ -4762,7 +5039,11 @@ def apply_cloned_template_captions(
     save_snapshot(draft_dir, "before_cloned_captions")
     data = _load_draft_json(draft_dir)
     if replace_existing:
-        data["tracks"] = [t for t in data.get("tracks", []) if t.get("name") not in ("studio_captions", "subject_cutout_overlay")]
+        data["tracks"] = [
+            t
+            for t in data.get("tracks", [])
+            if t.get("name") not in ("studio_captions", "studio_captions_line2", "studio_captions_line3", "subject_cutout_overlay")
+        ]
 
     cap_track = {
         "attribute": 0,
@@ -5452,6 +5733,7 @@ def _attach_subject_cutout_to_data(
     max_width: int = 1080,
     time_window: tuple[float, float] | None = None,
     track_name: str = "subject_cutout_overlay",
+    replace_track: bool = True,
 ) -> Path | None:
     """Render & append a transparent foreground speaker track above studio_captions (render_index=14500)."""
     media = info.get("media_path")
@@ -5480,18 +5762,21 @@ def _attach_subject_cutout_to_data(
     mats.setdefault("speeds", []).append(vseg.speed.export_json())
     seg_json = vseg.export_json()
     seg_json["render_index"] = 14500
-    data["tracks"] = [t for t in data.get("tracks", []) if t.get("name") != track_name]
-    data.setdefault("tracks", []).append(
-        {
-            "attribute": 0,
-            "flag": 2,
-            "id": uuid.uuid4().hex,
-            "is_default_name": False,
-            "name": track_name,
-            "segments": [seg_json],
-            "type": "video",
-        }
-    )
+    if replace_track:
+        data["tracks"] = [t for t in data.get("tracks", []) if t.get("name") != track_name]
+        data.setdefault("tracks", []).append(
+            {
+                "attribute": 0,
+                "flag": 2,
+                "id": uuid.uuid4().hex,
+                "is_default_name": False,
+                "name": track_name,
+                "segments": [seg_json],
+                "type": "video",
+            }
+        )
+    else:
+        _ensure_non_overlapping_track(data, track_name, "video", start_us, dur_us)["segments"].append(seg_json)
     return cut_path
 
 
@@ -5530,6 +5815,9 @@ def apply_captions_to_draft(
     native_outro: str | None = None,
     native_loop: str | None = None,
     cue_overrides: list[dict[str, Any]] | None = None,
+    lines_per_cue: int = 1,
+    line_styles: list[dict[str, Any]] | None = None,
+    apply_to_all: bool = True,
     replace_existing: bool = True,
 ) -> int:
     """Write editable animated TextSegments onto CapCut's text track with body-tracking, native anims & behind-subject cutouts."""
@@ -5546,7 +5834,11 @@ def apply_captions_to_draft(
     save_snapshot(draft_dir, "before_captions")
     data = _load_draft_json(draft_dir)
     if replace_existing:
-        data["tracks"] = [t for t in data.get("tracks", []) if t.get("name") not in ("studio_captions", "subject_cutout_overlay")]
+        data["tracks"] = [
+            t
+            for t in data.get("tracks", [])
+            if t.get("name") not in ("studio_captions", "studio_captions_line2", "studio_captions_line3", "subject_cutout_overlay")
+        ]
 
     cap_track = {
         "attribute": 0,
@@ -5665,6 +5957,19 @@ def apply_captions_to_draft(
 
     any_behind_subject = (body_engagement == "behind_subject") or ("behind_subject" in ovr_modes)
 
+    extra_line_tracks = [
+        {
+            "attribute": 0,
+            "flag": 0,
+            "id": uuid.uuid4().hex,
+            "is_default_name": False,
+            "name": f"studio_captions_line{li}",
+            "segments": [],
+            "type": "text",
+        }
+        for li in (2, 3)
+    ]
+
     for cue_pos_idx, cue in enumerate(final_cues):
         covr = ovr_map.get(cue.index) or ovr_map.get(cue_pos_idx + 1) or {}
         eff_cue_body = str(covr.get("body_engagement") or body_engagement)
@@ -5707,109 +6012,124 @@ def apply_captions_to_draft(
                 open_space_pos=open_space_pos,
             )
 
-        tseg = TextSegment(
-            cue.text,
-            trange(start_us, dur_us),
-            font=preset["font"],
-            style=TextStyle(
-                size=font_sz,
-                bold=True,
-                color=color_rgb,
-                align=1,
-                auto_wrapping=True,
-                max_line_width=0.82,
-            ),
-            border=border,
-            background=bg,
-            shadow=text_shadow,
-            clip_settings=ClipSettings(transform_x=init_x, transform_y=init_y),
-        )
+        n_lines_req = max(1, min(3, int(covr.get("lines_per_cue") or lines_per_cue or 1)))
+        line_texts = _split_cue_into_lines(cue.text, n_lines_req) if (n_lines_req > 1 and not word_by_word) else [cue.text]
+        eff_lstyles = covr.get("line_styles") if (not apply_to_all and isinstance(covr.get("line_styles"), list)) else line_styles
 
-        # Attach FREE native CapCut TextIntro / TextOutro / TextLoopAnim before exporting JSON
-        in_us = min(dur_us // 2, max(120_000, int((override_enter_ms or 240) * 1000))) if intro_enum else 0
-        out_us = min(max(0, dur_us - in_us), 250_000) if outro_enum else 0
-        if intro_enum is not None and in_us >= 100_000:
-            tseg.add_animation(intro_enum, duration=in_us)
-        if outro_enum is not None and out_us >= 100_000:
-            tseg.add_animation(outro_enum, duration=out_us)
-        if loop_enum is not None and dur_us - (in_us + out_us) >= 120_000:
-            tseg.add_animation(loop_enum)
-        if tseg.animations_instance is not None:
-            anims_mat.append(tseg.animations_instance.export_json())
+        for line_idx, line_txt in enumerate(line_texts):
+            lstyle = eff_lstyles[line_idx] if (eff_lstyles and line_idx < len(eff_lstyles) and isinstance(eff_lstyles[line_idx], dict)) else {}
+            l_color_rgb = tuple(_hex_to_rgb_unit(str(lstyle["color_hex"]))) if lstyle.get("color_hex") else color_rgb
+            l_kf_anim = str(lstyle.get("anim") or eff_kf_anim)
+            l_y_off = ((len(line_texts) - 1) * 0.5 - line_idx) * 0.095 if len(line_texts) > 1 else 0.0
+            l_init_y = max(-0.92, min(0.92, init_y + l_y_off))
 
-        tmat = tseg.export_material()
-        rgb_hex = "#{:02X}{:02X}{:02X}".format(
-            int(round(color_rgb[0] * 255)),
-            int(round(color_rgb[1] * 255)),
-            int(round(color_rgb[2] * 255)),
-        )
-        tmat["font_size"] = float(font_sz)
-        tmat["text_color"] = rgb_hex
-        tmat["base_content"] = cue.text
-        if font_path:
-            tmat["font_path"] = font_path
-            tmat["font_id"] = ""
-            tmat["font_resource_id"] = ""
-        try:
-            cobj = json.loads(tmat.get("content") or "{}")
-            utf16_len = len(cue.text.encode("utf-16-le")) // 2
-            styles = cobj.get("styles") or []
-            if styles and isinstance(styles[0], dict):
-                inline_spans = None
-                if (inline_word_highlights and not word_by_word) or word_font_overrides:
-                    inline_spans = _build_inline_content_styles(
-                        cue.text,
-                        styles[0],
-                        resolved_base_font,
-                        base_size=base_sz,
-                        hl_color_rgb=hl_color_rgb if (is_hl and not use_whole_hl) else None,
-                        hl_size=hl_sz if (is_hl and not use_whole_hl) else base_sz,
-                        kw_set=kw_set if is_hl else set(),
-                        highlight_numbers=bool(is_hl and highlight_numbers),
-                        highlight_caps=bool(is_hl and highlight_caps),
-                        highlight_font_path=resolved_hl_font,
-                        word_font_overrides=word_font_overrides,
-                    )
-                if inline_spans:
-                    cobj["styles"] = inline_spans
-                    tmat["is_rich_text"] = True
-                    tmat["check_flag"] = 39
-                else:
-                    for st in styles:
-                        if isinstance(st, dict):
-                            st["range"] = [0, utf16_len]
-                            if font_path:
-                                st["font"] = {"path": font_path, "id": ""}
-            tmat["content"] = json.dumps(cobj, ensure_ascii=False)
-        except Exception:
-            pass
+            tseg = TextSegment(
+                line_txt,
+                trange(start_us, dur_us),
+                font=preset["font"],
+                style=TextStyle(
+                    size=font_sz,
+                    bold=True,
+                    color=l_color_rgb,
+                    align=1,
+                    auto_wrapping=True,
+                    max_line_width=0.82,
+                ),
+                border=border,
+                background=bg,
+                shadow=text_shadow,
+                clip_settings=ClipSettings(transform_x=init_x, transform_y=l_init_y),
+            )
 
-        seg_json = tseg.export_json()
-        seg_json["render_index"] = 14000
-        if bt_kfs:
-            seg_json["common_keyframes"] = bt_kfs
-        else:
-            raw_kfs_built, non_uni = _build_raw_cloned_keyframes(raw_keyframes or {}, dur_us, init_y)
-            if raw_kfs_built:
-                seg_json["common_keyframes"] = raw_kfs_built
-                if non_uni:
-                    seg_json["uniform_scale"] = {"on": False, "value": 1.0}
+            # Attach FREE native CapCut TextIntro / TextOutro / TextLoopAnim before exporting JSON
+            in_us = min(dur_us // 2, max(120_000, int((override_enter_ms or 240) * 1000))) if intro_enum else 0
+            out_us = min(max(0, dur_us - in_us), 250_000) if outro_enum else 0
+            if intro_enum is not None and in_us >= 100_000:
+                tseg.add_animation(intro_enum, duration=in_us)
+            if outro_enum is not None and out_us >= 100_000:
+                tseg.add_animation(outro_enum, duration=out_us)
+            if loop_enum is not None and dur_us - (in_us + out_us) >= 120_000:
+                tseg.add_animation(loop_enum)
+            if tseg.animations_instance is not None:
+                anims_mat.append(tseg.animations_instance.export_json())
+
+            tmat = tseg.export_material()
+            rgb_hex = "#{:02X}{:02X}{:02X}".format(
+                int(round(l_color_rgb[0] * 255)),
+                int(round(l_color_rgb[1] * 255)),
+                int(round(l_color_rgb[2] * 255)),
+            )
+            tmat["font_size"] = float(font_sz)
+            tmat["text_color"] = rgb_hex
+            tmat["base_content"] = line_txt
+            if font_path:
+                tmat["font_path"] = font_path
+                tmat["font_id"] = ""
+                tmat["font_resource_id"] = ""
+            try:
+                cobj = json.loads(tmat.get("content") or "{}")
+                utf16_len = len(line_txt.encode("utf-16-le")) // 2
+                styles = cobj.get("styles") or []
+                if styles and isinstance(styles[0], dict):
+                    inline_spans = None
+                    if (inline_word_highlights and not word_by_word) or word_font_overrides:
+                        inline_spans = _build_inline_content_styles(
+                            line_txt,
+                            styles[0],
+                            resolved_base_font,
+                            base_size=base_sz,
+                            hl_color_rgb=hl_color_rgb if (is_hl and not use_whole_hl) else None,
+                            hl_size=hl_sz if (is_hl and not use_whole_hl) else base_sz,
+                            kw_set=kw_set if is_hl else set(),
+                            highlight_numbers=bool(is_hl and highlight_numbers),
+                            highlight_caps=bool(is_hl and highlight_caps),
+                            highlight_font_path=resolved_hl_font,
+                            word_font_overrides=word_font_overrides,
+                        )
+                    if inline_spans:
+                        cobj["styles"] = inline_spans
+                        tmat["is_rich_text"] = True
+                        tmat["check_flag"] = 39
+                    else:
+                        for st in styles:
+                            if isinstance(st, dict):
+                                st["range"] = [0, utf16_len]
+                                if font_path:
+                                    st["font"] = {"path": font_path, "id": ""}
+                tmat["content"] = json.dumps(cobj, ensure_ascii=False)
+            except Exception:
+                pass
+
+            seg_json = tseg.export_json()
+            seg_json["render_index"] = 14000 + line_idx
+            if bt_kfs and line_idx == 0:
+                seg_json["common_keyframes"] = bt_kfs
             else:
-                kf_list = _build_free_caption_keyframes(
-                    eff_kf_anim,
-                    dur_us,
-                    init_y,
-                    enter_ms=override_enter_ms,
-                    overshoot_ratio=override_overshoot,
-                )
-                if kf_list:
-                    seg_json["common_keyframes"] = kf_list
+                raw_kfs_built, non_uni = _build_raw_cloned_keyframes(raw_keyframes or {}, dur_us, l_init_y)
+                if raw_kfs_built and line_idx == 0:
+                    seg_json["common_keyframes"] = raw_kfs_built
+                    if non_uni:
+                        seg_json["uniform_scale"] = {"on": False, "value": 1.0}
+                else:
+                    kf_list = _build_free_caption_keyframes(
+                        l_kf_anim,
+                        dur_us,
+                        l_init_y,
+                        enter_ms=override_enter_ms,
+                        overshoot_ratio=override_overshoot,
+                    )
+                    if kf_list:
+                        seg_json["common_keyframes"] = kf_list
 
-        texts_mat.append(tmat)
-        speeds_mat.append(tseg.speed.export_json())
-        cap_track["segments"].append(seg_json)
+            texts_mat.append(tmat)
+            speeds_mat.append(tseg.speed.export_json())
+            target_trk = cap_track if line_idx == 0 else extra_line_tracks[min(len(extra_line_tracks) - 1, line_idx - 1)]
+            target_trk["segments"].append(seg_json)
 
     data.setdefault("tracks", []).append(cap_track)
+    for elt in extra_line_tracks:
+        if elt["segments"]:
+            data["tracks"].append(elt)
     if any_behind_subject and info is not None:
         _attach_subject_cutout_to_data(draft_dir, data, info)
     _gc_unreferenced_materials(data)
@@ -6763,6 +7083,8 @@ def get_draft_layer_details(draft_dir: Path, segment_id: str) -> dict[str, Any]:
             "color_hex": str(tm.get("text_color") or "#FFFFFF"),
             "bg_hex": str(tm.get("background_color") or ""),
             "border_hex": str(tm.get("border_color") or ""),
+            "border_width": float(tm.get("border_width", 0.08) or 0.08),
+            "glow_hex": str(tm.get("shadow_color") or "") if tm.get("has_shadow") else "",
         })
     elif ttype == "video":
         vm = next((m for m in (mats.get("videos") or []) if str(m.get("id") or "") == mat_id), {})
@@ -6866,6 +7188,24 @@ def update_draft_layer_properties(
                 tm["background_alpha"] = 0.85 if tm["background_color"] else 0.0
             if "border_hex" in updates:
                 tm["border_color"] = str(updates["border_hex"] or "")
+            if "border_width" in updates:
+                bw = max(0.0, min(1.0, float(updates["border_width"])))
+                tm["border_width"] = bw
+                try:
+                    cobj = json.loads(tm.get("content") or "{}")
+                    rgb = _hex_to_norm_rgb(str(tm.get("border_color") or "#0F0F0F"))
+                    for st in (cobj.get("styles") or []):
+                        st["strokes"] = [{"width": bw, "content": {"solid": {"color": rgb}}}] if bw > 0.001 else []
+                    tm["content"] = json.dumps(cobj, ensure_ascii=False)
+                except Exception:
+                    pass
+            if "glow_hex" in updates:
+                gh = str(updates["glow_hex"] or "").strip()
+                tm["has_shadow"] = bool(gh)
+                tm["shadow_color"] = gh
+                tm["shadow_alpha"] = 0.85 if gh else 0.0
+                if gh:
+                    tm["shadow_diffuse"] = max(0.15, float(updates.get("glow_intensity", 0.45) or 0.45))
 
     # Sync CapCut total duration if segment extended past end
     max_end = max(

@@ -74,12 +74,12 @@ def probe_video(video_path: Path) -> tuple[int, int, float, float]:
     return w, h, fps, dur
 
 
-def transcribe_words(video_path: Path, work_dir: Path, model: str = "base") -> list[dict]:
+def transcribe_words(video_path: Path, work_dir: Path, model: str = "base", language: str = "auto") -> list[dict]:
     """Transcribe word-level timestamps using faster-whisper on FFmpeg-decoded PCM audio."""
     import numpy as np
     from faster_whisper import WhisperModel
 
-    print(f"\n[Transcribe] Running Whisper ({model}) on {video_path.name}...")
+    print(f"\n[Transcribe] Running Whisper ({model}, lang={language}) on {video_path.name}...")
     cmd = [
         "ffmpeg",
         "-hide_banner",
@@ -105,7 +105,17 @@ def transcribe_words(video_path: Path, work_dir: Path, model: str = "base") -> l
         return []
 
     whisper = WhisperModel(model, device="cpu", compute_type="int8")
-    segs, _ = whisper.transcribe(audio, word_timestamps=True, vad_filter=True)
+    lang_norm = str(language or "auto").strip().lower()
+    tr_kw: dict = {"word_timestamps": True, "vad_filter": True}
+    if lang_norm == "hinglish":
+        tr_kw["language"] = "en"
+        tr_kw["initial_prompt"] = (
+            "Namaste dosto, aaj hum seekhenge how to edit viral reels fast. "
+            "Dekho ye trick aur step by step follow karo."
+        )
+    elif lang_norm not in ("", "auto", "auto detect"):
+        tr_kw["language"] = lang_norm
+    segs, _ = whisper.transcribe(audio, **tr_kw)
     words = [
         {"w": w.word.strip(), "s": round(w.start, 2), "e": round(w.end, 2)}
         for s in segs

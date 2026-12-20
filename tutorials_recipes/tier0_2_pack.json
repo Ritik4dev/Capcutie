@@ -4,15 +4,16 @@
   "effects": {
     "01-stacked-typography-lockup": {
       "status": "ready",
-      "look": "glow",
+      "look": "pop",
       "tier": 2,
-      "runs": "builds a 3-line stacked display + italic subline lockup, groups them into a native Compound Clip, adds Fade In + whoosh SFX",
+      "runs": "builds a 3-line stacked display + italic subline lockup with feathered red accent highlight block behind text (no built-in Glow), groups into a Compound Clip + whoosh SFX",
       "manual": "swap wording/fonts directly in CapCut compound text",
       "steps": [
-        {"action": "add_text", "save_as": "l1", "text": "STOP", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.16, "size": 15.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F", "glow_color_hex": "#38BDF8", "native_intro": "Pop Out (弹出)"},
+        {"action": "add_shape", "save_as": "hl_bg", "shape": "rounded_rect", "width": 520, "height": 110, "fill_hex": "#B91C1C", "fill_alpha": 0.72, "corner_radius": 24, "start_sec": "@start", "end_sec": "@end", "pos_y": -0.15, "scale": 0.65, "render_index": 14100},
+        {"action": "add_text", "save_as": "l1", "text": "STOP", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.16, "size": 15.0, "color_hex": "#FFFFFF", "border_hex": "#0F0F0F", "native_intro": "Pop Out (弹出)"},
         {"action": "add_text", "save_as": "l2", "text": "guessing edits", "start_sec": "@start", "end_sec": "@end", "pos_y": 0.0, "size": 9.5, "italic": true, "color_hex": "#E4E4E7", "native_intro": "Fade In (渐显)"},
         {"action": "add_text", "save_as": "l3", "text": "START SHIPPING", "start_sec": "@start", "end_sec": "@end", "pos_y": -0.15, "size": 12.0, "color_hex": "#FFD60A", "border_hex": "#0F0F0F", "native_intro": "Slide Up (向上滑动)"},
-        {"action": "create_compound", "layer_ids": ["$l1", "$l2", "$l3"], "name": "Stacked Lockup"},
+        {"action": "create_compound", "layer_ids": ["$hl_bg", "$l1", "$l2", "$l3"], "name": "Stacked Lockup"},
         {"action": "add_sfx", "sound_id": "whoosh-slow-soft", "moment_sec": "@start", "volume": 0.85}
       ]
     },
@@ -374,10 +375,9 @@
     },
     "2jWSEk0maLs-capcut-flash-effect": {
       "status": "executable",
-      "note": "Tier 0-1 CapCut Flash hit: brief whiteout flash envelope + Swoosh native effect + impact SFX.",
+      "note": "Tier 1 native CapCut Flash preset: adds native CapCut Flickery Shots / People Flash effect preset + impact SFX (no flat white shape).",
       "steps": [
-        {"action": "add_shape", "save_as": "fls", "shape": "rect", "width": 720, "height": 1280, "fill_hex": "#FFFFFF", "start_sec": "@start", "end_sec": "@t+0.45", "scale": 1.4, "render_index": 14980},
-        {"action": "set_keyframe", "layer_id": "$fls", "property_type": "alpha", "points": [[0, 0.9], [160000, 0.35], [400000, 0.0]], "curve_profile": "Cubic Out"},
+        {"action": "add_effect", "effect_key": "[Scene] Flickery Shots", "start_sec": "@start", "end_sec": "@t+0.35"},
         {"action": "add_sfx", "sound_id": "impact-light-firm", "moment_sec": "@start", "volume": 0.9}
       ]
     },

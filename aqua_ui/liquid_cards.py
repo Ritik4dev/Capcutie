@@ -12,6 +12,7 @@ from PySide6.QtCore import (
     QPointF,
     QPropertyAnimation,
     QRectF,
+    QTimer,
     Qt,
     Signal,
 )
@@ -412,6 +413,7 @@ class SFXWaveformCard(QWidget):
 
     selected = Signal(str)
     dragToTimelineRequested = Signal(str)
+    hoverAuditionRequested = Signal(str)
 
     def __init__(
         self,
@@ -430,9 +432,45 @@ class SFXWaveformCard(QWidget):
         self._peaks = peaks or [abs(math.sin(i * 0.38) * math.sin(i * 0.09)) for i in range(44)]
         self._active = bool(active)
         self._btn_rect = QRectF()
+        self._drag_start: QPointF | None = None
+        self._hover_timer = QTimer(self)
+        self._hover_timer.setSingleShot(True)
+        self._hover_timer.setInterval(190)
+        self._hover_timer.timeout.connect(lambda: self.hoverAuditionRequested.emit(self.sound_id))
         self.setFixedHeight(78)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def enterEvent(self, event: Any) -> None:
+        self._hover_timer.start()
+        super().enterEvent(event)
+
+    def leaveEvent(self, event: Any) -> None:
+        self._hover_timer.stop()
+        super().leaveEvent(event)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_start = event.position()
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if (
+            self._drag_start is not None
+            and (event.buttons() & Qt.MouseButton.LeftButton)
+            and (event.position() - self._drag_start).manhattanLength() >= 12.0
+        ):
+            from PySide6.QtCore import QMimeData
+            from PySide6.QtGui import QDrag
+            import json
+            drag = QDrag(self)
+            mime = QMimeData()
+            mime.setData("application/x-coffee-item", json.dumps({"drop_kind": "sfx", "id": self.sound_id, "title": self.title}).encode("utf-8"))
+            drag.setMimeData(mime)
+            self._drag_start = None
+            drag.exec(Qt.DropAction.CopyAction)
+            return
+        super().mouseMoveEvent(event)
 
     def set_active(self, active: bool) -> None:
         self._active = bool(active)

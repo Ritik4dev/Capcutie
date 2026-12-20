@@ -314,6 +314,7 @@ class VisualPreviewCard(QFrame):
 
         self._update_bookmark_style()
         self._apply_card_style()
+        self._drag_start_pos: Any = None
         self.set_strip_path(item.get("strip_path"))
 
     # -- Public API --
@@ -459,6 +460,28 @@ class VisualPreviewCard(QFrame):
         super().enterEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if (
+            getattr(self, "_drag_start_pos", None) is not None
+            and (event.buttons() & Qt.MouseButton.LeftButton)
+            and (event.position() - self._drag_start_pos).manhattanLength() >= 12.0
+        ):
+            from PySide6.QtCore import QMimeData
+            from PySide6.QtGui import QDrag
+            import json
+            meta = dict(self._item.get("meta") or {})
+            payload = {
+                "drop_kind": str(meta.get("drop_kind") or "gallery_item"),
+                "id": self._item_id,
+                "label": str(self._item.get("label") or self._item_id),
+                "meta": meta,
+            }
+            drag = QDrag(self)
+            mime = QMimeData()
+            mime.setData("application/x-coffee-item", json.dumps(payload).encode("utf-8"))
+            drag.setMimeData(mime)
+            self._drag_start_pos = None
+            drag.exec(Qt.DropAction.CopyAction)
+            return
         # Hover scrub across card thumbnail frames (#78)
         if self._is_hovered and len(self._frames) > 1 and self.width() > 8:
             frac = max(0.0, min(0.999, float(event.position().x()) / float(self.width())))
@@ -478,6 +501,7 @@ class VisualPreviewCard(QFrame):
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
+            self._drag_start_pos = event.position()
             self.setFocus(Qt.FocusReason.MouseFocusReason)
             self.clicked.emit(self._item_id)
         super().mousePressEvent(event)
@@ -868,7 +892,7 @@ class VisualEffectGalleryWidget(QWidget):
 class SpatialCanvasMixin:
     """Shared interactive spatial HUD (Pick Point, Drag Zoom, Split B/A, Safe Zones, Transform Layer)."""
 
-    VALID_MODES = ("view", "pick_point", "drag_zoom_box", "transform_layer")
+    VALID_MODES = ("view", "pick_point", "drag_zoom_box", "transform_layer", "target_circle")
 
     def _init_spatial_hud(self) -> None:
         self._mode: str = "view"
@@ -879,6 +903,9 @@ class SpatialCanvasMixin:
         self._dragging_split: bool = False
 
         self._picked_point_norm: tuple[float, float] | None = None
+        self._target_circle_norm: tuple[float, float] = (0.0, 0.2)
+        self._dragging_target_circle: bool = False
+        self._target_confirm_rect: QRectF = QRectF()
         self._dragging_box: bool = False
         self._drag_start: QPointF = QPointF()
         self._drag_current: QPointF = QPointF()
@@ -1250,6 +1277,22 @@ class SpatialCanvasMixin:
                     self._transform_start_radius = max(1.0, math.hypot(dx, dy))
                     self._transform_start_angle = math.degrees(math.atan2(dy, dx))
                 return True
+        elif self._mode == "target_circle":
+            if self._target_confirm_rect.isValid() and self._target_confirm_rect.contains(pos):
+                cx, cy = self._target_circle_norm
+                self._picked_point_norm = (cx, cy)
+                self.update()  # type: ignore[attr-defined]
+                if hasattr(self, "targetPointConfirmed"):
+                    self.targetPointConfirmed.emit(cx, cy)  # type: ignore[attr-defined]
+                self.pointPicked.emit(cx, cy)  # type: ignore[attr-defined]
+                return True
+            norm = self.widget_to_capcut_norm(pos)
+            if norm is not None:
+                self._target_circle_norm = norm
+                self._dragging_target_circle = True
+                self.update()  # type: ignore[attr-defined]
+                self.pointPicked.emit(norm[0], norm[1])  # type: ignore[attr-defined]
+                return True
         elif self._mode == "pick_point":
             norm = self.widget_to_capcut_norm(pos)
             if norm is not None:
@@ -1377,6 +1420,12 @@ class SpatialCanvasMixin:
             )
             self.update()  # type: ignore[attr-defined]
             return True
+        if self._dragging_target_circle and self._mode == "target_circle" and rect.isValid():
+            norm = self.widget_to_capcut_norm(self._clamp_to_rect(pos, rect))
+            if norm is not None:
+                self._target_circle_norm = norm
+                self.update()  # type: ignore[attr-defined]
+            return True
         if self._dragging_split and rect.isValid() and rect.width() > 2.0:
             self._split_ratio = _clamp((pos.x() - rect.left()) / rect.width(), 0.02, 0.98)
             self.update()  # type: ignore[attr-defined]
@@ -1433,6 +1482,10 @@ class SpatialCanvasMixin:
             self._dragging_transform = False
             self._transform_drag_kind = ""
             return True
+        if self._dragging_target_circle:
+            self._dragging_target_circle = False
+            self.pointPicked.emit(self._target_circle_norm[0], self._target_circle_norm[1])  # type: ignore[attr-defined]
+            return True
         if self._dragging_split:
             self._dragging_split = False
             return True
@@ -1467,6 +1520,7 @@ class SpatialCanvasMixin:
             self._split_enabled
             or self._safe_zones
             or (self._mode == "pick_point" and self._picked_point_norm is not None)
+            or (self._mode == "target_circle")
             or (self._mode == "drag_zoom_box" and (self._dragging_box or self._last_zoom_box is not None))
             or self._transform_layer is not None
             or bool(self._selected_layer_id)
@@ -1480,6 +1534,24 @@ class SpatialCanvasMixin:
             self._paint_safe_zones(painter, rect)
         if self._mode == "pick_point" and self._picked_point_norm is not None:
             self._paint_crosshair(painter, rect, self._picked_point_norm)
+        if self._mode == "target_circle":
+            pt_w = self.capcut_norm_to_widget(self._target_circle_norm[0], self._target_circle_norm[1])
+            painter.save()
+            painter.setPen(QPen(QColor("#22D3EE"), 2.2))
+            painter.setBrush(QColor(34, 211, 238, 36))
+            painter.drawEllipse(pt_w, 22.0, 22.0)
+            painter.setBrush(QColor("#22D3EE"))
+            painter.drawEllipse(pt_w, 4.0, 4.0)
+            btn_x = min(rect.right() - 88.0, max(rect.left() + 6.0, pt_w.x() + 26.0))
+            btn_y = max(rect.top() + 6.0, min(rect.bottom() - 28.0, pt_w.y() - 12.0))
+            self._target_confirm_rect = QRectF(btn_x, btn_y, 80.0, 24.0)
+            painter.setBrush(QColor(14, 165, 233, 235))
+            painter.setPen(QPen(QColor("#E0F2FE"), 1.2))
+            painter.drawRoundedRect(self._target_confirm_rect, 6.0, 6.0)
+            painter.setFont(QFont("Segoe UI", 9, QFont.Weight.Bold))
+            painter.setPen(QColor("#FFFFFF"))
+            painter.drawText(self._target_confirm_rect, Qt.AlignmentFlag.AlignCenter, "✓ Track")
+            painter.restore()
         if self._mode == "drag_zoom_box":
             self._paint_zoom_box(painter, rect)
         if self._transform_layer is not None:
@@ -1695,6 +1767,7 @@ class InteractiveFrameCanvas(SpatialCanvasMixin, QLabel):
     """Drop-in QLabel fallback canvas for LiveVideoPlayerWidget with CapCut spatial tools."""
 
     pointPicked = Signal(float, float)
+    targetPointConfirmed = Signal(float, float)
     zoomBoxPicked = Signal(float, float, float)
     splitRatioChanged = Signal(float)
     layerTransformChanged = Signal(float, float, float, float)
@@ -1760,6 +1833,53 @@ class InteractiveFrameCanvas(SpatialCanvasMixin, QLabel):
             return
         super().mouseReleaseEvent(event)
 
+    def _paint_soft_overlay_item(self, painter: QPainter, rect: QRectF, ov: dict[str, Any], st: Any, cache: dict[str, QPixmap]) -> None:
+        p_str = str(ov.get("path") or "")
+        if not p_str:
+            return
+        pm: QPixmap | None = None
+        if ov.get("is_video") or Path(p_str).suffix.lower() in (".mp4", ".mov", ".mkv", ".webm", ".avi"):
+            import timeline_dag as tdag
+
+            rgba = tdag.sample_overlay_rgba(p_str, float(ov.get("local_sec", 0.0)))
+            if rgba is not None:
+                h, w = int(rgba.shape[0]), int(rgba.shape[1])
+                pm = QPixmap.fromImage(QImage(rgba.data, w, h, 4 * w, QImage.Format.Format_RGBA8888).copy())
+        elif Path(p_str).exists():
+            if p_str not in cache:
+                loaded = QPixmap(p_str)
+                if not loaded.isNull():
+                    cache[p_str] = loaded
+            pm = cache.get(p_str)
+        if pm is None or pm.isNull():
+            return
+        alpha = max(0.0, min(1.0, float(ov.get("alpha", 1.0))))
+        if alpha <= 0.005:
+            return
+        cx = rect.left() + (float(ov.get("x_norm", 0.0)) + 1.0) * 0.5 * rect.width()
+        cy = rect.top() + (1.0 - float(ov.get("y_norm", 0.0))) * 0.5 * rect.height()
+        sx = max(0.05, float(ov.get("scale_x", 1.0)))
+        sy = max(0.05, float(ov.get("scale_y", 1.0)))
+        tname = str(ov.get("track_name") or "")
+        if tname.startswith("studio_claude_fx") or tname.startswith("studio_fx_subject_cutout") or tname == "subject_cutout_overlay":
+            tw = rect.width() * sx
+            th = rect.height() * sy
+        elif int(ov.get("render_index", 14200)) >= 14200 and tname.startswith("studio_fx_photo"):
+            cw = float(getattr(st, "canvas_width", 1080) or 1080)
+            ch = float(getattr(st, "canvas_height", 1920) or 1920)
+            fit_scale = min(cw / max(1.0, pm.width()), ch / max(1.0, pm.height()))
+            tw = max(12.0, rect.width() * ((pm.width() * fit_scale * sx) / cw))
+            th = tw * (pm.height() / max(1.0, pm.width())) * (sy / sx)
+        else:
+            tw = rect.width() * 0.34 * sx
+            th = tw * (pm.height() / max(1.0, pm.width())) * (sy / sx)
+        painter.save()
+        painter.translate(cx, cy)
+        painter.rotate(float(ov.get("rotation_deg", 0.0)))
+        painter.setOpacity(alpha)
+        painter.drawPixmap(QRectF(-tw * 0.5, -th * 0.5, tw, th), pm, QRectF(pm.rect()))
+        painter.restore()
+
     def _paint_soft_scene_layers(self, painter: QPainter, rect: QRectF) -> None:
         st = getattr(self, "_state", None)
         if st is None:
@@ -1768,28 +1888,44 @@ class InteractiveFrameCanvas(SpatialCanvasMixin, QLabel):
         if cache is None:
             cache = {}
             setattr(self, "_soft_ov_pixmaps", cache)
-        for ov in (getattr(st, "active_overlays", None) or []):
-            p_str = str(ov.get("path") or "")
-            if not p_str or not Path(p_str).exists():
-                continue
-            if p_str not in cache:
-                pm = QPixmap(p_str)
-                if pm.isNull():
-                    continue
-                cache[p_str] = pm
-            pm = cache[p_str]
-            cx = rect.left() + (float(ov.get("x_norm", 0.0)) + 1.0) * 0.5 * rect.width()
-            cy = rect.top() + (1.0 - float(ov.get("y_norm", 0.0))) * 0.5 * rect.height()
-            sx = max(0.05, float(ov.get("scale_x", 1.0)))
-            sy = max(0.05, float(ov.get("scale_y", 1.0)))
-            tw = rect.width() * 0.34 * sx
-            th = tw * (pm.height() / max(1.0, pm.width())) * (sy / sx)
-            painter.save()
-            painter.translate(cx, cy)
-            painter.rotate(float(ov.get("rotation_deg", 0.0)))
-            painter.setOpacity(max(0.0, min(1.0, float(ov.get("alpha", 1.0)))))
-            painter.drawPixmap(QRectF(-tw * 0.5, -th * 0.5, tw, th), pm, QRectF(pm.rect()))
-            painter.restore()
+        cutout_drawn = False
+        cut_path = getattr(st, "subject_cutout_path", None)
+        cut_start = float(getattr(st, "subject_cutout_start_sec", 0.0) or 0.0)
+        active_ovs = list(getattr(st, "active_overlays", None) or [])
+        for ov in active_ovs:
+            if (not cutout_drawn) and int(ov.get("render_index", 14200)) >= 14500 and cut_path is not None and Path(cut_path).exists():
+                self._paint_soft_overlay_item(
+                    painter,
+                    rect,
+                    {
+                        "path": str(cut_path),
+                        "is_video": True,
+                        "local_sec": max(0.0, float(getattr(st, "tl_sec", 0.0)) - cut_start),
+                        "track_name": "studio_fx_subject_cutout",
+                        "render_index": 14500,
+                    },
+                    st,
+                    cache,
+                )
+                cutout_drawn = True
+            self._paint_soft_overlay_item(painter, rect, ov, st, cache)
+        if (not cutout_drawn) and cut_path is not None and Path(cut_path).exists() and any(
+            str(o.get("track_name") or "").startswith("studio_fx_photo") and int(o.get("render_index", 14200)) < 14500
+            for o in active_ovs
+        ):
+            self._paint_soft_overlay_item(
+                painter,
+                rect,
+                {
+                    "path": str(cut_path),
+                    "is_video": True,
+                    "local_sec": max(0.0, float(getattr(st, "tl_sec", 0.0)) - cut_start),
+                    "track_name": "studio_fx_subject_cutout",
+                    "render_index": 14500,
+                },
+                st,
+                cache,
+            )
         for cap in (getattr(st, "active_captions", None) or []):
             cx = rect.left() + (float(cap.x_norm) + 1.0) * 0.5 * rect.width()
             cy = rect.top() + (1.0 - float(cap.y_norm)) * 0.5 * rect.height()

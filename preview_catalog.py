@@ -2003,6 +2003,8 @@ class SFXBookmarkStore:
                 "transition_sfx": "",
                 "always_apply_caption_sfx": False,
                 "always_apply_transition_sfx": False,
+                "caption_sfx_pool": [],
+                "caption_sfx_mode": "single",
             },
         }
 
@@ -2022,6 +2024,8 @@ class SFXBookmarkStore:
                 "transition_sfx": str(pd.get("transition_sfx") or "").strip(),
                 "always_apply_caption_sfx": bool(pd.get("always_apply_caption_sfx", False)),
                 "always_apply_transition_sfx": bool(pd.get("always_apply_transition_sfx", False)),
+                "caption_sfx_pool": [str(x).strip() for x in (pd.get("caption_sfx_pool") or []) if str(x).strip()][:5],
+                "caption_sfx_mode": str(pd.get("caption_sfx_mode") or "single"),
             }
         )
         return out
@@ -2072,6 +2076,32 @@ class SFXBookmarkStore:
             pd[flag_key] = bool(always_apply)
         _atomic_write_json(self.path, data)
         return dict(pd)
+
+    def set_caption_sfx_pool(self, sfx_ids: list[str], mode: str = "random_pool") -> dict[str, Any]:
+        """Store up to 5 non-repeating SFX IDs for caption cues ('single' vs 'random_pool')."""
+        clean_pool = [str(x).strip() for x in sfx_ids if str(x).strip()][:5]
+        data = self._load()
+        pd = data["pinned_defaults"]
+        pd["caption_sfx_pool"] = clean_pool
+        pd["caption_sfx_mode"] = "random_pool" if mode == "random_pool" else "single"
+        _atomic_write_json(self.path, data)
+        return dict(pd)
+
+    def pick_next_caption_sfx(self, cue_idx: int, prev_id: str = "") -> str:
+        """Select a non-repeating SFX ID from caption_sfx_pool (falling back to bookmarks or caption_sfx)."""
+        pd = self.get_pinned_defaults()
+        mode = str(pd.get("caption_sfx_mode") or "single")
+        pool = [str(x).strip() for x in (pd.get("caption_sfx_pool") or []) if str(x).strip()]
+        if mode != "random_pool":
+            return str(pd.get("caption_sfx") or "")
+        if not pool:
+            pool = self.list_bookmarks()[:5]
+        if not pool:
+            return str(pd.get("caption_sfx") or "")
+        if len(pool) == 1:
+            return pool[0]
+        candidates = [x for x in pool if x != prev_id] or pool
+        return candidates[int(cue_idx) % len(candidates)]
 
 
 # ---------------------------------------------------------------------------

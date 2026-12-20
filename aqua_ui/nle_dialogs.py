@@ -19,7 +19,7 @@ from typing import Any
 
 import cv2
 import numpy as np
-from PySide6.QtCore import QMimeData, QPointF, QRectF, QSettings, QSize, Qt, Signal
+from PySide6.QtCore import QMimeData, QPointF, QRectF, QSettings, QSize, QTimer, Qt, Signal
 from PySide6.QtGui import QColor, QDrag, QFont, QIcon, QImage, QKeySequence, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -309,9 +309,10 @@ class ProjectMediaBinWidget(QFrame):
         imp_b.setObjectName("PrimaryBtn")
         imp_b.clicked.connect(self.importMediaRequested.emit)
         top_m.addWidget(imp_b, 1)
-        self.view_mode_btn = QPushButton("Grid")
+        self.view_mode_btn = QPushButton("List")
         self.view_mode_btn.setObjectName("AquaToolBtn")
         self.view_mode_btn.setCheckable(True)
+        self.view_mode_btn.setChecked(True)
         self.view_mode_btn.toggled.connect(self._toggle_view_mode)
         top_m.addWidget(self.view_mode_btn)
         self.trash_btn = QPushButton("Trash (0)")
@@ -322,8 +323,22 @@ class ProjectMediaBinWidget(QFrame):
         ml.addLayout(top_m)
 
         self._trash_items: list[dict[str, Any]] = []
+        self._thumb_frames_cache: dict[str, list[QIcon]] = {}
+        self._hover_media_row: int = -1
+        self._hover_media_frame: int = 0
+        self._hover_play_timer = QTimer(self)
+        self._hover_play_timer.setInterval(240)
+        self._hover_play_timer.timeout.connect(self._advance_hover_thumbnail)
+
         self.media_list = _DraggableAssetList("media")
-        self.media_list.setIconSize(QSize(56, 36))
+        self.media_list.setViewMode(QListWidget.ViewMode.IconMode)
+        self.media_list.setResizeMode(QListWidget.ResizeMode.Adjust)
+        self.media_list.setSpacing(8)
+        self.media_list.setIconSize(QSize(112, 68))
+        self.media_list.setGridSize(QSize(126, 98))
+        self.media_list.setWordWrap(True)
+        self.media_list.setMouseTracking(True)
+        self.media_list.itemEntered.connect(self._on_media_item_hovered)
         self.media_list.itemDoubleClicked.connect(lambda it: self.mediaActivated.emit(dict(it.data(Qt.ItemDataRole.UserRole) or {})))
         ml.addWidget(self.media_list, 1)
         self.stack.addWidget(m_page)
@@ -359,6 +374,60 @@ class ProjectMediaBinWidget(QFrame):
     def _toggle_view_mode(self, grid: bool) -> None:
         self.view_mode_btn.setText("List" if grid else "Grid")
         self.media_list.setViewMode(QListWidget.ViewMode.IconMode if grid else QListWidget.ViewMode.ListMode)
+        self.media_list.setIconSize(QSize(112, 68) if grid else QSize(56, 36))
+        self.media_list.setGridSize(QSize(126, 98) if grid else QSize())
+
+    def _sample_video_icons(self, vid_path: str) -> list[QIcon]:
+        if vid_path in self._thumb_frames_cache:
+            return self._thumb_frames_cache[vid_path]
+        icons: list[QIcon] = []
+        p = Path(vid_path)
+        if p.exists() and p.suffix.lower() in (".mp4", ".mov", ".mkv", ".webm", ".avi"):
+            cap = cv2.VideoCapture(str(p))
+            try:
+                if cap.isOpened():
+                    n_f = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 1))
+                    for frac in (0.08, 0.25, 0.45, 0.65, 0.85):
+                        cap.set(cv2.CAP_PROP_POS_FRAMES, min(n_f - 1, int(round(frac * n_f))))
+                        ok, frm = cap.read()
+                        if ok and frm is not None:
+                            rgb = cv2.cvtColor(frm, cv2.COLOR_BGR2RGB)
+                            h, w = rgb.shape[:2]
+                            qi = QImage(rgb.data, w, h, w * 3, QImage.Format.Format_RGB888).copy()
+                            pm = QPixmap.fromImage(qi).scaled(112, 68, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)
+                            icons.append(QIcon(pm))
+            finally:
+                cap.release()
+        elif p.exists() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".webp", ".bmp"):
+            pm = QPixmap(str(p))
+            if not pm.isNull():
+                icons.append(QIcon(pm.scaled(112, 68, Qt.AspectRatioMode.KeepAspectRatioByExpanding, Qt.TransformationMode.SmoothTransformation)))
+        self._thumb_frames_cache[vid_path] = icons
+        return icons
+
+    def _on_media_item_hovered(self, item: QListWidgetItem) -> None:
+        self._hover_media_row = self.media_list.row(item)
+        self._hover_media_frame = 0
+        payload = dict(item.data(Qt.ItemDataRole.UserRole) or {})
+        vp = str(payload.get("path") or "")
+        icons = self._sample_video_icons(vp)
+        if len(icons) > 1:
+            self._hover_play_timer.start()
+        else:
+            self._hover_play_timer.stop()
+
+    def _advance_hover_thumbnail(self) -> None:
+        if not self.media_list.underMouse() or self._hover_media_row < 0 or self._hover_media_row >= self.media_list.count():
+            self._hover_play_timer.stop()
+            return
+        it = self.media_list.item(self._hover_media_row)
+        if it is None:
+            return
+        vp = str((it.data(Qt.ItemDataRole.UserRole) or {}).get("path") or "")
+        icons = self._thumb_frames_cache.get(vp) or []
+        if icons:
+            self._hover_media_frame = (self._hover_media_frame + 1) % len(icons)
+            it.setIcon(icons[self._hover_media_frame])
 
     def _apply_filter(self, txt: str) -> None:
         q = txt.strip().lower()
@@ -382,17 +451,18 @@ class ProjectMediaBinWidget(QFrame):
             self.trash_btn.setText(f"Trash ({len(self._trash_items)})" if not self._trash_items else f"Restore ({len(self._trash_items)})")
 
     def set_media_items(self, items: list[dict[str, Any]]) -> None:
+        self._hover_play_timer.stop()
         self.media_list.clear()
         for m in items:
             name = str(m.get("name") or Path(str(m.get("path") or "Clip")).name)
-            res = str(m.get("resolution") or "")
-            used = int(m.get("used_count", 0))
-            badge = f"  [Used {used}x]" if used > 0 else "  [Unused]"
-            it = QListWidgetItem(f"{name}  {res}{badge}".strip())
+            it = QListWidgetItem(name[:22])
+            it.setToolTip(f"{name}\n{m.get('resolution', '')} · Hover to preview, double-click to open")
             it.setData(Qt.ItemDataRole.UserRole, dict(m))
             thumb_p = str(m.get("path") or "")
-            if thumb_p.lower().endswith((".png", ".jpg", ".jpeg", ".webp")) and Path(thumb_p).exists():
-                it.setIcon(QIcon(thumb_p))
+            if thumb_p:
+                icons = self._sample_video_icons(thumb_p)
+                if icons:
+                    it.setIcon(icons[0])
             self.media_list.addItem(it)
 
 
@@ -494,21 +564,25 @@ class ExportSettingsDialog(QDialog):
 
 
 class ProjectHomeDialog(QDialog):
-    """Recent Drafts Project Browser with card view & New Blank Sequence button (#97)."""
+    """Recent Drafts Project Browser with card view, Video Import & Blank Sequence button (#97)."""
 
     projectPicked = Signal(object)  # Path
     newSequenceRequested = Signal()
+    blankSequenceRequested = Signal()
 
     def __init__(self, drafts: list[Any], parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Projects — Coffee NLE Studio")
-        self.resize(620, 400)
+        self.resize(640, 420)
         lay = QVBoxLayout(self)
 
         top = QHBoxLayout()
         top.addWidget(QLabel("Select a Draft Project or Start Clean"))
         top.addStretch(1)
-        new_b = QPushButton("+ New Sequence")
+        blank_b = QPushButton("+ Blank Project")
+        blank_b.clicked.connect(lambda: (self.blankSequenceRequested.emit(), self.accept()))
+        top.addWidget(blank_b)
+        new_b = QPushButton("+ Import Video Project...")
         new_b.setObjectName("PrimaryBtn")
         new_b.clicked.connect(lambda: (self.newSequenceRequested.emit(), self.accept()))
         top.addWidget(new_b)

@@ -315,10 +315,11 @@ class BezierSpeedGraphCanvas(QWidget):
 class SourceEffectControlsPanel(QFrame):
     """AQUA PRO Center-Left Source & Effect Controls + Layer Inspector unified panel."""
 
-    transformParamChanged = Signal(str, float)       # field ('pos_x'|'pos_y'|'scale'|'rotation'|'alpha'), value
+    transformParamChanged = Signal(str, float)       # field ('pos_x'|'pos_y'|'scale'|'rotation_deg'|'alpha'), value
     blendModeChanged = Signal(str)
     speedCurveAdjusted = Signal(float, float, float)
     playheadScrubRequested = Signal(float)
+    keyframeToggleRequested = Signal(str, float)     # prop_name, current_value
 
     def __init__(self, inspector_panel: nlew.ContextualInspectorPanel, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -465,6 +466,8 @@ class SourceEffectControlsPanel(QFrame):
         b_kf1.setIcon(kf_icon)
         b_kf1.setFixedSize(20, 20)
         b_kf1.setFlat(True)
+        b_kf1.setToolTip("Toggle Position keyframe at playhead")
+        b_kf1.clicked.connect(lambda: (self.keyframeToggleRequested.emit("PositionX", float(self.ec_pos_x.value())), self.keyframeToggleRequested.emit("PositionY", float(self.ec_pos_y.value()))))
         grid.addWidget(b_kf1, 1, 2)
 
         grid.addWidget(QLabel("Scale"), 2, 0)
@@ -475,18 +478,34 @@ class SourceEffectControlsPanel(QFrame):
         b_kf2.setIcon(kf_icon)
         b_kf2.setFixedSize(20, 20)
         b_kf2.setFlat(True)
+        b_kf2.setToolTip("Toggle Scale keyframe at playhead")
+        b_kf2.clicked.connect(lambda: self.keyframeToggleRequested.emit("Scale", float(self.ec_scale.value()) / 100.0))
         grid.addWidget(b_kf2, 2, 2)
 
         grid.addWidget(QLabel("Rotation"), 3, 0)
         self.ec_rot = self._make_cyan_spin(-180.0, 180.0, 0.0, 1.0, "°")
-        self.ec_rot.valueChanged.connect(lambda v: (not self._syncing) and self.transformParamChanged.emit("rotation", float(v)))
+        self.ec_rot.valueChanged.connect(lambda v: (not self._syncing) and self.transformParamChanged.emit("rotation_deg", float(v)))
         grid.addWidget(self.ec_rot, 3, 1)
+        b_kf3 = QPushButton()
+        b_kf3.setIcon(kf_icon)
+        b_kf3.setFixedSize(20, 20)
+        b_kf3.setFlat(True)
+        b_kf3.setToolTip("Toggle Rotation keyframe at playhead")
+        b_kf3.clicked.connect(lambda: self.keyframeToggleRequested.emit("Rotation", float(self.ec_rot.value())))
+        grid.addWidget(b_kf3, 3, 2)
 
         _sec_header(4, "Opacity")
         grid.addWidget(QLabel("Opacity"), 5, 0)
         self.ec_alpha = self._make_cyan_spin(0.0, 100.0, 100.0, 2.0, "%")
         self.ec_alpha.valueChanged.connect(lambda v: (not self._syncing) and self.transformParamChanged.emit("alpha", float(v) / 100.0))
         grid.addWidget(self.ec_alpha, 5, 1)
+        b_kf4 = QPushButton()
+        b_kf4.setIcon(kf_icon)
+        b_kf4.setFixedSize(20, 20)
+        b_kf4.setFlat(True)
+        b_kf4.setToolTip("Toggle Opacity keyframe at playhead")
+        b_kf4.clicked.connect(lambda: self.keyframeToggleRequested.emit("Opacity", float(self.ec_alpha.value()) / 100.0))
+        grid.addWidget(b_kf4, 5, 2)
 
         grid.addWidget(QLabel("Blend Mode"), 6, 0)
         self.ec_blend = QComboBox()
@@ -514,8 +533,19 @@ class SourceEffectControlsPanel(QFrame):
         # Right Keyframe Diamond Timeline
         self.kf_track = KeyframeDiamondTrackWidget()
         self.kf_track.playheadMoved.connect(self.playheadScrubRequested.emit)
+        self.kf_track.diamondAdded.connect(self._on_track_diamond_added)
         outer.addWidget(self.kf_track, 4)
         return w
+
+    def _on_track_diamond_added(self, prop_name: str, _t_sec: float) -> None:
+        val_map = {
+            "Position": float(self.ec_pos_x.value()),
+            "Scale": float(self.ec_scale.value()) / 100.0,
+            "Rotation": float(self.ec_rot.value()),
+            "Opacity": float(self.ec_alpha.value()) / 100.0,
+        }
+        if prop_name in val_map:
+            self.keyframeToggleRequested.emit(prop_name, val_map[prop_name])
 
     def _on_speed_curve_changed(self, s0: float, peak: float, pt: float) -> None:
         self.speed_pct_lbl.setText(f"{peak:.0f}% Retime")

@@ -237,6 +237,49 @@ def build_aqua_pro_qss() -> str:
     QSplitter::handle:hover {{
         background: rgba(56, 189, 248, 0.65);
     }}
+    QSpinBox, QDoubleSpinBox {{
+        background: #131823;
+        color: {TEXT_DARK_PRIMARY};
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 5px;
+        padding: 3px 22px 3px 7px;
+        font-family: "JetBrains Mono", "Consolas";
+        font-size: 11px;
+        min-height: 22px;
+    }}
+    QSpinBox:focus, QDoubleSpinBox:focus {{
+        border-color: {AQUA_CYAN};
+    }}
+    QSpinBox::up-button, QDoubleSpinBox::up-button {{
+        subcontrol-origin: border;
+        subcontrol-position: top right;
+        width: 18px;
+        background: rgba(255, 255, 255, 0.06);
+        border-left: 1px solid rgba(255, 255, 255, 0.10);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        border-top-right-radius: 5px;
+    }}
+    QSpinBox::down-button, QDoubleSpinBox::down-button {{
+        subcontrol-origin: border;
+        subcontrol-position: bottom right;
+        width: 18px;
+        background: rgba(255, 255, 255, 0.06);
+        border-left: 1px solid rgba(255, 255, 255, 0.10);
+        border-bottom-right-radius: 5px;
+    }}
+    QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+    QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {{
+        background: rgba(56, 189, 248, 0.25);
+    }}
+    QDialog, QMessageBox, QFileDialog {{
+        background-color: #121822;
+        color: {TEXT_DARK_PRIMARY};
+    }}
+    QDialog QListWidget, QDialog QTableWidget, QDialog QTreeView, QFileDialog QListView, QFileDialog QTreeView {{
+        background-color: #18202E;
+        color: {TEXT_DARK_PRIMARY};
+        border: 1px solid rgba(255, 255, 255, 0.14);
+    }}
     """
 
 
@@ -268,8 +311,17 @@ class StaggeredRevealOrchestrator(QObject):
             self._active_group.stop()
             self._active_group.deleteLater()
 
+        from PySide6.QtOpenGLWidgets import QOpenGLWidget
+
         seq = QSequentialAnimationGroup(self)
+        anim_widgets: list[QWidget] = []
         for idx, w in enumerate(widgets):
+            # Never apply QGraphicsOpacityEffect to a QOpenGLWidget ancestor on Windows
+            # (causes broken DWM/FBO backing store and solid black monitor/dialogs).
+            if isinstance(w, QOpenGLWidget) or w.findChildren(QOpenGLWidget):
+                w.show()
+                continue
+            anim_widgets.append(w)
             eff = w.graphicsEffect()
             if not isinstance(eff, QGraphicsOpacityEffect):
                 eff = QGraphicsOpacityEffect(w)
@@ -285,12 +337,14 @@ class StaggeredRevealOrchestrator(QObject):
                 seq.addPause(int(overlap_pause_ms))
 
         def _cleanup() -> None:
-            for w in widgets:
+            for w in anim_widgets:
                 try:
                     w.setGraphicsEffect(None)
                 except RuntimeError:
                     pass
 
+        if not anim_widgets:
+            return
         seq.finished.connect(_cleanup)
         self._active_group = seq
         seq.start()

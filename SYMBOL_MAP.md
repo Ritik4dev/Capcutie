@@ -69,3 +69,17 @@
 | `frame_server.py` | `FrameServer` (PyAV GOP decoder + 180-frame LRU RAM cache), `extract_slice_frames_pyav` |
 | `audio_engine.py` | `pack_pcm_wav_bytes`, `MemoryAudioEngine` (`play_range`, `play_scrub_blip`, `stop` via `SND_MEMORY`) |
 | `gl_preview_canvas.py` | `GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget)`, `is_gpu_canvas_supported`, `build_shader_source`; shaders in `shaders/nle_compositor.vert` & `shaders/nle_compositor.frag` |
+
+---
+
+## Coffee v3 Overhaul (Waves 1–5 Additions)
+- **`coffee_cli.py`**: Universal AI CLI & JSON control bus (`--describe-ai`, `inspect-draft`, `transcribe`, `apply-captions`, `apply-fx`, `analyze-target`, `apply-tutorial`, `edit-layer`, `keyframe`, `undo`, `redo`, `export`).
+- **`capcut_draft_ops.py`**: `load_compound_fx_groups()`, `save_compound_fx_groups()` (`_studio_backups/compounds.json`), `_split_cue_into_lines()`, `lines_per_cue` + `line_styles` + `apply_to_all` in `apply_captions_to_draft()`, `language` (`hinglish`) in `transcribe_to_srt_cues()`, `glow_hex`/`border_width` persistence in `update_draft_layer_properties()`, relativity/target anchor scaling in `_apply_editable_card_fx_to_draft()`.
+- **`body_tracker.py`**: `analyze_frame_relativity()` returning `{anchor_x, anchor_y, face_ratio, relativity_scale, distance_tag, detected}`.
+- **`studio_preview.py`**: `_unique_preview_path()` preventing Windows `WinError 32` file locks when previewing rapidly.
+- **`visual_widgets.py` / `gl_preview_canvas.py`**: `"target_circle"` interactive canvas mode (`targetPointConfirmed` signal) + MIME drag support on `VisualPreviewCard`.
+- **`aqua_ui/pro_timeline.py`**: Compound FX single-layer collapse + double-click Breakdown Sub-Timeline (`enter_compound_breakdown()`, `exit_compound_breakdown()`, `"← Back to Main Timeline"`), vertical gutter track reorder (`trackReordered`), playhead scrub anywhere.
+- **`aqua_ui/nle_dialogs.py`**: `ProjectMediaBinWidget` 112x68 `IconMode` grid + 5-frame cached hover scrub thumbnails (`_sample_video_icons`, `_advance_hover_thumbnail`).
+- **`nle_workspace.py`**: `ContextualInspectorPanel.mask_group` (deep Masking shape/feather/roundness/center/invert + `◆ Mask KF`) and `border_width_spin` + `glow_btn` controls.
+- **`preview_catalog.py`**: `SFXBookmarkStore.set_caption_sfx_pool()` & `pick_next_caption_sfx()` (non-repeating 4–5 sound caption pool).
+- **`capcut_studio_dock.py`**: CapCut Single-Panel Adaptive Context Mode (`_set_single_panel_mode`, `_show_context_inspector`), Target Circle & Master Size/Speed sliders, Hinglish Whisper selector, Multi-Line per-line caption editor, Random SFX Pool, and searchable `202 Tutorials` browser (`_build_tutorials_browser_page`).

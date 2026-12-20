@@ -852,3 +852,66 @@ def build_roi_follow_kfs(
         build_capcut_curved_kf_list("KFTypePositionX", px_pts, "Ease In-Out"),
         build_capcut_curved_kf_list("KFTypePositionY", py_pts, "Ease In-Out"),
     ]
+
+
+def analyze_frame_relativity(
+    video_path: Path,
+    time_sec: float = 0.0,
+    target_norm: tuple[float, float] = (0.0, 0.2),
+) -> dict[str, Any]:
+    """Measure subject face/person proportion at ``time_sec`` for camera-distance relativity scaling.
+
+    Returns proportional scale relative to a canonical talking-head face height ratio (0.34),
+    so wide/far shots shrink overlays cleanly while close-ups scale proportionally.
+    """
+    tx, ty = float(target_norm[0]), float(target_norm[1])
+    out: dict[str, Any] = {
+        "anchor_x": round(max(-0.95, min(0.95, tx)), 3),
+        "anchor_y": round(max(-0.95, min(0.95, ty)), 3),
+        "face_ratio": 0.34,
+        "relativity_scale": 1.0,
+        "distance_tag": "medium",
+        "detected": False,
+    }
+    vp = Path(video_path)
+    if not vp.exists():
+        return out
+    try:
+        import frame_server as fs
+        srv = fs.FrameServer(vp, max_cache_frames=8)
+        try:
+            rgb, _ = srv.get_frame(max(0.0, float(time_sec)))
+        finally:
+            srv.close()
+        fh, fw = rgb.shape[:2]
+        if fh <= 4 or fw <= 4:
+            return out
+        bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+        yunet_p = Path(__file__).resolve().parent / "repos" / "claude-video-effects" / "models" / "yunet.onnx"
+        face_ratio = 0.0
+        if yunet_p.exists():
+            det = cv2.FaceDetectorYN.create(str(yunet_p), "", (fw, fh), 0.45, 0.3, 10)
+            _ok, faces = det.detect(bgr)
+            if faces is not None and len(faces) > 0:
+                px_t = (tx + 1.0) * 0.5 * fw
+                py_t = (1.0 - ty) * 0.5 * fh
+                best = min(
+                    faces,
+                    key=lambda f: math.hypot((float(f[0]) + float(f[2]) * 0.5) - px_t, (float(f[1]) + float(f[3]) * 0.5) - py_t),
+                )
+                bx, by, bw, bh = float(best[0]), float(best[1]), float(best[2]), float(best[3])
+                face_ratio = max(0.06, min(0.95, bh / float(fh)))
+                out["detected"] = True
+                if math.hypot((bx + bw * 0.5) - px_t, (by + bh * 0.5) - py_t) < max(fw, fh) * 0.25:
+                    out["anchor_x"] = round(max(-0.95, min(0.95, ((bx + bw * 0.5) / fw) * 2.0 - 1.0)), 3)
+                    out["anchor_y"] = round(max(-0.95, min(0.95, 1.0 - ((by + bh * 0.5) / fh) * 2.0)), 3)
+        if face_ratio <= 0.0:
+            return out
+        rel_scale = round(max(0.45, min(2.1, face_ratio / 0.34)), 3)
+        dist_tag = "far" if rel_scale < 0.78 else ("close" if rel_scale > 1.22 else "medium")
+        out["face_ratio"] = round(face_ratio, 4)
+        out["relativity_scale"] = rel_scale
+        out["distance_tag"] = dist_tag
+        return out
+    except Exception:
+        return out

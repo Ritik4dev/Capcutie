@@ -59,6 +59,7 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
     """Hardware GPU shader canvas matching InteractiveFrameCanvas's API and signals."""
 
     pointPicked = Signal(float, float)
+    targetPointConfirmed = Signal(float, float)
     zoomBoxPicked = Signal(float, float, float)
     splitRatioChanged = Signal(float)
     layerTransformChanged = Signal(float, float, float, float)
@@ -84,6 +85,7 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
         self._tex: QOpenGLTexture | None = None
         self._tex_w: int = 0
         self._tex_h: int = 0
+        self._uniform_locs: dict[str, int] = {}
 
         self._overlay_pixmaps: dict[str, QPixmap] = {}
 
@@ -186,7 +188,14 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
 
         self._vbo.release()
         self._vao.release()
+        self._uniform_locs.clear()
         self._gl_ready = True
+
+    def resizeGL(self, w: int, h: int) -> None:
+        ctx = QOpenGLContext.currentContext()
+        if ctx is not None:
+            dpr = float(self.devicePixelRatioF() or 1.0)
+            ctx.functions().glViewport(0, 0, max(1, int(round(w * dpr))), max(1, int(round(h * dpr))))
 
     def _upload_frame_texture(self) -> None:
         if self._frame_rgb is None or not self._tex_dirty:
@@ -218,86 +227,106 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
         )
         self._tex_dirty = False
 
+    def _set_uniform(self, prog: QOpenGLShaderProgram, name: str, *vals: int | float) -> None:
+        loc = self._uniform_locs.get(name)
+        if loc is None:
+            loc = int(prog.uniformLocation(name))
+            self._uniform_locs[name] = loc
+        if loc < 0:
+            return
+        if len(vals) == 1:
+            v = vals[0]
+            if isinstance(v, bool):
+                prog.setUniformValue1i(loc, 1 if v else 0)
+            elif isinstance(v, int):
+                prog.setUniformValue1i(loc, v)
+            else:
+                prog.setUniformValue1f(loc, float(v))
+        elif len(vals) == 2:
+            prog.setUniformValue(loc, float(vals[0]), float(vals[1]))
+        elif len(vals) == 3:
+            prog.setUniformValue(loc, float(vals[0]), float(vals[1]), float(vals[2]))
+
     def _apply_uniforms(self, prog: QOpenGLShaderProgram, rect: QRectF) -> None:
         w = max(1.0, float(self.width()))
         h = max(1.0, float(self.height()))
-        prog.setUniformValue("u_viewport_scale", float(rect.width() / w), float(rect.height() / h))
-        prog.setUniformValue("u_tex", 0)
-        prog.setUniformValue("u_texel_size", 1.0 / max(1, self._tex_w), 1.0 / max(1, self._tex_h))
+        self._set_uniform(prog, "u_viewport_scale", float(rect.width() / w), float(rect.height() / h))
+        self._set_uniform(prog, "u_tex", 0)
+        self._set_uniform(prog, "u_texel_size", 1.0 / max(1, self._tex_w), 1.0 / max(1, self._tex_h))
         aspect = float(self._tex_w) / max(1.0, float(self._tex_h))
-        prog.setUniformValue("u_aspect", aspect)
+        self._set_uniform(prog, "u_aspect", aspect)
 
         st = self._state
-        prog.setUniformValue("u_time", float(st.tl_sec) if st else 0.0)
-        prog.setUniformValue("u_split_enabled", 1 if self._split_enabled else 0)
-        prog.setUniformValue("u_split_ratio", float(self._split_ratio))
+        self._set_uniform(prog, "u_time", float(st.tl_sec) if st else 0.0)
+        self._set_uniform(prog, "u_split_enabled", 1 if self._split_enabled else 0)
+        self._set_uniform(prog, "u_split_ratio", float(self._split_ratio))
 
         if st is None:
-            prog.setUniformValue("u_pos", 0.0, 0.0)
-            prog.setUniformValue("u_scale", 1.0, 1.0)
-            prog.setUniformValue("u_rot_rad", 0.0)
-            prog.setUniformValue("u_alpha", 1.0)
-            prog.setUniformValue("u_chroma_on", 0)
-            prog.setUniformValue("u_chroma_color", 0.0, 0.85, 0.0)
-            prog.setUniformValue("u_chroma_intensity", 0.2)
-            prog.setUniformValue("u_chroma_shadow", 0.0)
-            prog.setUniformValue("u_chroma_edge", 0.05)
-            prog.setUniformValue("u_chroma_spill", 0.1)
-            prog.setUniformValue("u_mask_shape", 0)
-            prog.setUniformValue("u_mask_center", 0.0, 0.0)
-            prog.setUniformValue("u_mask_size", 0.5, 0.5)
-            prog.setUniformValue("u_mask_rot_rad", 0.0)
-            prog.setUniformValue("u_mask_feather", 0.05)
-            prog.setUniformValue("u_mask_round", 0.0)
-            prog.setUniformValue("u_mask_invert", 0)
-            prog.setUniformValue("u_brightness", 0.0)
-            prog.setUniformValue("u_contrast", 1.0)
-            prog.setUniformValue("u_saturation", 1.0)
-            prog.setUniformValue("u_temperature", 0.0)
-            prog.setUniformValue("u_tint", 0.0)
-            prog.setUniformValue("u_fade", 0.0)
-            prog.setUniformValue("u_vignette", 0.0)
-            prog.setUniformValue("u_sharpen", 0.0)
-            prog.setUniformValue("u_fx_mode", 0)
-            prog.setUniformValue("u_fx_intensity", 0.5)
+            self._set_uniform(prog, "u_pos", 0.0, 0.0)
+            self._set_uniform(prog, "u_scale", 1.0, 1.0)
+            self._set_uniform(prog, "u_rot_rad", 0.0)
+            self._set_uniform(prog, "u_alpha", 1.0)
+            self._set_uniform(prog, "u_chroma_on", 0)
+            self._set_uniform(prog, "u_chroma_color", 0.0, 0.85, 0.0)
+            self._set_uniform(prog, "u_chroma_intensity", 0.2)
+            self._set_uniform(prog, "u_chroma_shadow", 0.0)
+            self._set_uniform(prog, "u_chroma_edge", 0.05)
+            self._set_uniform(prog, "u_chroma_spill", 0.1)
+            self._set_uniform(prog, "u_mask_shape", 0)
+            self._set_uniform(prog, "u_mask_center", 0.0, 0.0)
+            self._set_uniform(prog, "u_mask_size", 0.5, 0.5)
+            self._set_uniform(prog, "u_mask_rot_rad", 0.0)
+            self._set_uniform(prog, "u_mask_feather", 0.05)
+            self._set_uniform(prog, "u_mask_round", 0.0)
+            self._set_uniform(prog, "u_mask_invert", 0)
+            self._set_uniform(prog, "u_brightness", 0.0)
+            self._set_uniform(prog, "u_contrast", 1.0)
+            self._set_uniform(prog, "u_saturation", 1.0)
+            self._set_uniform(prog, "u_temperature", 0.0)
+            self._set_uniform(prog, "u_tint", 0.0)
+            self._set_uniform(prog, "u_fade", 0.0)
+            self._set_uniform(prog, "u_vignette", 0.0)
+            self._set_uniform(prog, "u_sharpen", 0.0)
+            self._set_uniform(prog, "u_fx_mode", 0)
+            self._set_uniform(prog, "u_fx_intensity", 0.5)
             return
 
         tf = st.transform
-        prog.setUniformValue("u_pos", float(tf.pos_x), float(tf.pos_y))
-        prog.setUniformValue("u_scale", float(tf.scale_x), float(tf.scale_y))
-        prog.setUniformValue("u_rot_rad", math.radians(float(tf.rotation_deg)))
-        prog.setUniformValue("u_alpha", float(tf.alpha))
+        self._set_uniform(prog, "u_pos", float(tf.pos_x), float(tf.pos_y))
+        self._set_uniform(prog, "u_scale", float(tf.scale_x), float(tf.scale_y))
+        self._set_uniform(prog, "u_rot_rad", math.radians(float(tf.rotation_deg)))
+        self._set_uniform(prog, "u_alpha", float(tf.alpha))
 
         ch = st.chroma
-        prog.setUniformValue("u_chroma_on", 1 if ch.enabled else 0)
-        prog.setUniformValue("u_chroma_color", float(ch.color_rgb[0]), float(ch.color_rgb[1]), float(ch.color_rgb[2]))
-        prog.setUniformValue("u_chroma_intensity", float(ch.intensity))
-        prog.setUniformValue("u_chroma_shadow", float(ch.shadow))
-        prog.setUniformValue("u_chroma_edge", float(ch.edge_smooth))
-        prog.setUniformValue("u_chroma_spill", float(ch.spill))
+        self._set_uniform(prog, "u_chroma_on", 1 if ch.enabled else 0)
+        self._set_uniform(prog, "u_chroma_color", float(ch.color_rgb[0]), float(ch.color_rgb[1]), float(ch.color_rgb[2]))
+        self._set_uniform(prog, "u_chroma_intensity", float(ch.intensity))
+        self._set_uniform(prog, "u_chroma_shadow", float(ch.shadow))
+        self._set_uniform(prog, "u_chroma_edge", float(ch.edge_smooth))
+        self._set_uniform(prog, "u_chroma_spill", float(ch.spill))
 
         mk = st.mask
-        prog.setUniformValue("u_mask_shape", int(mk.shape_id))
-        prog.setUniformValue("u_mask_center", float(mk.center_x), float(mk.center_y))
-        prog.setUniformValue("u_mask_size", float(mk.width), float(mk.height))
-        prog.setUniformValue("u_mask_rot_rad", math.radians(float(mk.rotation_deg)))
-        prog.setUniformValue("u_mask_feather", float(mk.feather))
-        prog.setUniformValue("u_mask_round", float(mk.round_corner))
-        prog.setUniformValue("u_mask_invert", 1 if mk.invert else 0)
+        self._set_uniform(prog, "u_mask_shape", int(mk.shape_id))
+        self._set_uniform(prog, "u_mask_center", float(mk.center_x), float(mk.center_y))
+        self._set_uniform(prog, "u_mask_size", float(mk.width), float(mk.height))
+        self._set_uniform(prog, "u_mask_rot_rad", math.radians(float(mk.rotation_deg)))
+        self._set_uniform(prog, "u_mask_feather", float(mk.feather))
+        self._set_uniform(prog, "u_mask_round", float(mk.round_corner))
+        self._set_uniform(prog, "u_mask_invert", 1 if mk.invert else 0)
 
         col = st.color
-        prog.setUniformValue("u_brightness", float(col.brightness))
-        prog.setUniformValue("u_contrast", float(col.contrast))
-        prog.setUniformValue("u_saturation", float(col.saturation))
-        prog.setUniformValue("u_temperature", float(col.temperature))
-        prog.setUniformValue("u_tint", float(col.tint))
-        prog.setUniformValue("u_fade", float(col.fade))
-        prog.setUniformValue("u_vignette", float(col.vignette))
-        prog.setUniformValue("u_sharpen", float(col.sharpen))
+        self._set_uniform(prog, "u_brightness", float(col.brightness))
+        self._set_uniform(prog, "u_contrast", float(col.contrast))
+        self._set_uniform(prog, "u_saturation", float(col.saturation))
+        self._set_uniform(prog, "u_temperature", float(col.temperature))
+        self._set_uniform(prog, "u_tint", float(col.tint))
+        self._set_uniform(prog, "u_fade", float(col.fade))
+        self._set_uniform(prog, "u_vignette", float(col.vignette))
+        self._set_uniform(prog, "u_sharpen", float(col.sharpen))
 
         fx = st.fx
-        prog.setUniformValue("u_fx_mode", int(fx.mode_id))
-        prog.setUniformValue("u_fx_intensity", float(fx.intensity))
+        self._set_uniform(prog, "u_fx_mode", int(fx.mode_id))
+        self._set_uniform(prog, "u_fx_intensity", float(fx.intensity))
 
     def _get_cached_overlay_pixmap(self, path_str: str) -> QPixmap | None:
         if path_str in self._overlay_pixmaps:
@@ -313,26 +342,92 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
         self._overlay_pixmaps[path_str] = pm
         return pm
 
+    def _overlay_to_pixmap(self, ov: dict[str, Any]) -> QPixmap | None:
+        path_str = str(ov.get("path") or "")
+        if not path_str:
+            return None
+        if ov.get("is_video") or Path(path_str).suffix.lower() in (".mp4", ".mov", ".mkv", ".webm", ".avi"):
+            import timeline_dag as tdag
+
+            rgba = tdag.sample_overlay_rgba(path_str, float(ov.get("local_sec", 0.0)))
+            if rgba is None:
+                return None
+            h, w = int(rgba.shape[0]), int(rgba.shape[1])
+            qim = QImage(rgba.data, w, h, 4 * w, QImage.Format.Format_RGBA8888).copy()
+            return QPixmap.fromImage(qim)
+        return self._get_cached_overlay_pixmap(path_str)
+
+    def _paint_single_overlay(self, painter: QPainter, rect: QRectF, ov: dict[str, Any], st: Any) -> None:
+        pm = self._overlay_to_pixmap(ov)
+        if pm is None or pm.isNull():
+            return
+        alpha = max(0.0, min(1.0, float(ov.get("alpha", 1.0))))
+        if alpha <= 0.005:
+            return
+        cx = rect.left() + (float(ov.get("x_norm", 0.0)) + 1.0) * 0.5 * rect.width()
+        cy = rect.top() + (1.0 - float(ov.get("y_norm", 0.0))) * 0.5 * rect.height()
+        sx = max(0.05, float(ov.get("scale_x", 1.0)))
+        sy = max(0.05, float(ov.get("scale_y", 1.0)))
+        tname = str(ov.get("track_name") or "")
+        if tname.startswith("studio_claude_fx") or tname.startswith("studio_fx_subject_cutout") or tname == "subject_cutout_overlay":
+            tw = rect.width() * sx
+            th = rect.height() * sy
+        elif int(ov.get("render_index", 14200)) >= 14200 and tname.startswith("studio_fx_photo"):
+            cw = float(getattr(st, "canvas_width", 1080) or 1080)
+            ch = float(getattr(st, "canvas_height", 1920) or 1920)
+            fit_scale = min(cw / max(1.0, pm.width()), ch / max(1.0, pm.height()))
+            tw = max(12.0, rect.width() * ((pm.width() * fit_scale * sx) / cw))
+            th = tw * (pm.height() / max(1.0, pm.width())) * (sy / sx)
+        else:
+            tw = rect.width() * 0.34 * sx
+            th = tw * (pm.height() / max(1.0, pm.width())) * (sy / sx)
+        painter.save()
+        painter.translate(cx, cy)
+        painter.rotate(float(ov.get("rotation_deg", 0.0)))
+        painter.setOpacity(alpha)
+        painter.drawPixmap(QRectF(-tw * 0.5, -th * 0.5, tw, th), pm, QRectF(pm.rect()))
+        painter.restore()
+
     def _paint_active_layers_hud(self, painter: QPainter, rect: QRectF) -> None:
         st = self._state
         if st is None:
             return
+        cutout_drawn = False
+        cut_path = getattr(st, "subject_cutout_path", None)
+        cut_start = float(getattr(st, "subject_cutout_start_sec", 0.0) or 0.0)
         for ov in st.active_overlays:
-            pm = self._get_cached_overlay_pixmap(str(ov.get("path") or ""))
-            if pm is None:
-                continue
-            cx = rect.left() + (float(ov.get("x_norm", 0.0)) + 1.0) * 0.5 * rect.width()
-            cy = rect.top() + (1.0 - float(ov.get("y_norm", 0.0))) * 0.5 * rect.height()
-            sx = max(0.05, float(ov.get("scale_x", 1.0)))
-            sy = max(0.05, float(ov.get("scale_y", 1.0)))
-            tw = rect.width() * 0.34 * sx
-            th = tw * (pm.height() / max(1.0, pm.width())) * (sy / sx)
-            painter.save()
-            painter.translate(cx, cy)
-            painter.rotate(float(ov.get("rotation_deg", 0.0)))
-            painter.setOpacity(max(0.0, min(1.0, float(ov.get("alpha", 1.0)))))
-            painter.drawPixmap(QRectF(-tw * 0.5, -th * 0.5, tw, th), pm, QRectF(pm.rect()))
-            painter.restore()
+            r_idx = int(ov.get("render_index", 14200))
+            if (not cutout_drawn) and r_idx >= 14500 and cut_path is not None and Path(cut_path).exists():
+                self._paint_single_overlay(
+                    painter,
+                    rect,
+                    {
+                        "path": str(cut_path),
+                        "is_video": True,
+                        "local_sec": max(0.0, float(getattr(st, "tl_sec", 0.0)) - cut_start),
+                        "track_name": "studio_fx_subject_cutout",
+                        "render_index": 14500,
+                    },
+                    st,
+                )
+                cutout_drawn = True
+            self._paint_single_overlay(painter, rect, ov, st)
+        if (not cutout_drawn) and cut_path is not None and Path(cut_path).exists() and any(
+            str(o.get("track_name") or "").startswith("studio_fx_photo") and int(o.get("render_index", 14200)) < 14500
+            for o in st.active_overlays
+        ):
+            self._paint_single_overlay(
+                painter,
+                rect,
+                {
+                    "path": str(cut_path),
+                    "is_video": True,
+                    "local_sec": max(0.0, float(getattr(st, "tl_sec", 0.0)) - cut_start),
+                    "track_name": "studio_fx_subject_cutout",
+                    "render_index": 14500,
+                },
+                st,
+            )
 
         for cap in st.active_captions:
             cx = rect.left() + (float(cap.x_norm) + 1.0) * 0.5 * rect.width()
@@ -367,6 +462,7 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
             fn.glClear(_GL_COLOR_BUFFER_BIT)
 
         rect = self.displayed_pixmap_rect()
+        rendered_gl = False
         if self._gl_ready and self._program is not None and self._vao is not None and self._frame_rgb is not None:
             self._upload_frame_texture()
             if self._tex is not None:
@@ -376,15 +472,26 @@ class GLPreviewCanvas(SpatialCanvasMixin, QOpenGLWidget):
                 self._apply_uniforms(self._program, rect)
                 if ctx is not None:
                     ctx.functions().glDrawArrays(_GL_TRIANGLE_STRIP, 0, 4)
+                    rendered_gl = True
                 self._tex.release(0)
                 self._program.release()
                 self._vao.release()
 
         painter = QPainter(self)
         if self._frame_rgb is None:
-            painter.setPen(QColor(TEXT_MUTED))
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, self._placeholder_text)
+            painter.fillRect(self.rect(), QColor("#0E121B"))
+            painter.setPen(QColor("#CBD5E1"))
+            painter.drawText(self.rect().adjusted(16, 16, -16, -16), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap, self._placeholder_text)
         else:
+            if not rendered_gl:
+                qimg = QImage(
+                    self._frame_rgb.data,
+                    self._frame_w,
+                    self._frame_h,
+                    self._frame_w * 3,
+                    QImage.Format.Format_RGB888,
+                )
+                painter.drawImage(rect, qimg)
             self._paint_active_layers_hud(painter, rect)
             self._paint_hud_overlays(painter, rect, draw_split_pixmap=False)
         painter.end()
